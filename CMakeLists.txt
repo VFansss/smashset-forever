@@ -26,6 +26,8 @@ add_library(smashset_core STATIC
     src/core/bmp_loader.cpp
     src/core/engine.cpp
     src/core/framebuffer.cpp
+    src/core/input.cpp
+    src/core/key_config.cpp
     src/core/palette_config.cpp
 )
 target_include_directories(smashset_core PUBLIC
@@ -81,6 +83,8 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_asset_locator.cpp
         tests/test_bmp_loader.cpp
         tests/test_framebuffer.cpp
+        tests/test_input.cpp
+        tests/test_key_config.cpp
         tests/test_main.cpp
         tests/test_palette_config.cpp
     )

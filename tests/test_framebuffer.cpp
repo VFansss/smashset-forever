@@ -93,3 +93,27 @@ TEST_CASE("Framebuffer fnv1a_hash is deterministic and sensitive to single-pixel
     fb2.set_pixel(15, 15, smashset::Color32{5, 10, 16, 255});
     CHECK(fb1.fnv1a_hash() != fb2.fnv1a_hash());
 }
+
+TEST_CASE("Framebuffer blit_image_color_key skips RGB(0,0,0) across multiple palette indices") {
+    smashset::Framebuffer fb(4, 2);
+    const smashset::Color32 bg{25, 50, 75, 255};
+    fb.clear(bg);
+
+    smashset::BmpImage img;
+    img.width = 4;
+    img.height = 1;
+    img.bpp = 8;
+    img.palette.resize(256, smashset::Color32{0, 0, 0, 255});
+    const smashset::Color32 fg{240, 180, 40, 255};
+    img.palette[0] = smashset::Color32{0, 0, 0, 255};
+    img.palette[64] = smashset::Color32{0, 0, 0, 255};
+    img.palette[5] = fg;
+    img.indices = {0, 64, 5, 64};
+    img.pixels = {img.palette[0], img.palette[64], img.palette[5], img.palette[64]};
+
+    fb.blit_image_color_key(img, smashset::Rect{0, 0, 4, 1}, 0, 0);
+    CHECK(fb.get_pixel(0, 0) == bg);
+    CHECK(fb.get_pixel(1, 0) == bg);
+    CHECK(fb.get_pixel(2, 0) == fg);
+    CHECK(fb.get_pixel(3, 0) == bg);
+}

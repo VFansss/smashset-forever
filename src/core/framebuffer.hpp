@@ -29,6 +29,12 @@ public:
                     std::int32_t dst_y,
                     std::optional<std::uint8_t> color_key_index = std::nullopt) noexcept;
 
+    void blit_image_color_key(const BmpImage& src,
+                              Rect src_rect,
+                              std::int32_t dst_x,
+                              std::int32_t dst_y,
+                              Color32 transparent_rgb = Color32{0, 0, 0, 255}) noexcept;
+
     [[nodiscard]] std::uint64_t fnv1a_hash() const noexcept;
 
 private:

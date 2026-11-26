@@ -12,10 +12,11 @@
 
 namespace smashset {
 
-// Provisional display & timing constants pending Phase 1 RE verification of SmashSet.exe.
+// Display, timing, and color-key constants verified from SmashSet.exe (0x0044185f, 0x00450437).
 inline constexpr std::int32_t kDefaultScreenWidth = 640;
 inline constexpr std::int32_t kDefaultScreenHeight = 480;
 inline constexpr std::uint32_t kFixedTickHz = 60;
+inline constexpr Color32 kDefaultColorKey{0, 0, 0, 255};
 
 class Engine {
 public:

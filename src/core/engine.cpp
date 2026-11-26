@@ -61,11 +61,11 @@ void Engine::render() {
 
         const std::int32_t title_x = (framebuffer_.width() - title_image_->width) / 2;
         const std::int32_t title_y = (framebuffer_.height() - title_image_->height) / 2;
-        framebuffer_.blit_image(*title_image_,
-                                Rect{0, 0, title_image_->width, title_image_->height},
-                                title_x,
-                                title_y,
-                                std::uint8_t{0});
+        framebuffer_.blit_image_color_key(*title_image_,
+                                          Rect{0, 0, title_image_->width, title_image_->height},
+                                          title_x,
+                                          title_y,
+                                          kDefaultColorKey);
         return;
     }
 
