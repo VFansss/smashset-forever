@@ -28,7 +28,23 @@ cmake --build --preset win-mingw-debug
 ctest --preset win-mingw-debug --output-on-failure
 ```
 
-## Running the Phase 0 POC
+### Building the executable (`smashset.exe`)
+
+```powershell
+# Optimized Release build (recommended for playing):
+cmake --preset win-mingw-release
+cmake --build --preset win-mingw-release --target smashset
+# Output: build\win-mingw-release\smashset.exe
+
+# Debug build (with debug symbols, larger exe):
+cmake --preset win-mingw-debug
+cmake --build --preset win-mingw-debug --target smashset
+# Output: build\win-mingw-debug\smashset.exe
+```
+
+`smashset.exe` is statically linked against SDL3 (no extra DLLs required). It never contains original game assets: place it anywhere and pass `--data-dir` pointing to your own *SmashSet* folder (the one containing `Data/`, `Save/` and `SmashSet.exe`), or set `SMASHSET_DATA_DIR`.
+
+## Running the game
 
 Point the executable at an existing *SmashSet* directory (containing `Data/`):
 
@@ -40,6 +56,7 @@ Useful CLI options:
 - `--data-dir <path>`: Explicit directory containing `Data/` (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data` or `./_original_gamefiles` in local dev).
 - `--lang <en|ja>`: Select initial UI language (`en` default, or `ja` to extract original Shift-JIS text from `SmashSet.exe` at runtime; can also be toggled live with `F2`).
 - `--debug`: Enable one-way Debug Unlock Mode (unlocks all Play modes and Key Items in memory; suppresses disk save writes). Can also be activated on the Main Menu by typing `smashdebug`.
+- `--infinite-items`: Enable the one-way infinite Key Items cheat (hotbar `1`-`8` consumables and passive shields never lose charges). Can also be activated at any time (menu or live in TRIAL) by typing `smashitem`. Does not unlock content and does not block saves.
 - `--smoke-frames <N>`: Render `N` frames and exit cleanly (for automated verification).
 - `--play-midi`: Allow MIDI sequencer playback even during `--smoke-frames`.
 - `--no-audio`: Disable both MIDI BGM and SDL3 SFX playback.
