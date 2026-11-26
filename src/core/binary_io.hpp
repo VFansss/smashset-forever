@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "core/types.hpp"
@@ -67,6 +68,40 @@ inline void write_le_i32(std::span<std::uint8_t> bytes,
     }
 
     return Result<std::vector<std::uint8_t>>::success(std::move(bytes));
+}
+
+[[nodiscard]] inline Result<bool> write_binary_file(const std::filesystem::path& path,
+                                                    std::span<const std::uint8_t> bytes,
+                                                    std::string_view label) {
+    const std::filesystem::path parent = path.parent_path();
+    if (!parent.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(parent, ec);
+        if (ec) {
+            return Result<bool>::failure("Failed to create parent directory for " +
+                                         std::string(label) + ": " + ec.message());
+        }
+    }
+
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file) {
+        return Result<bool>::failure(
+            "Failed to open " + std::string(label) + " file for writing: " + path.string());
+    }
+
+    if (!bytes.empty() &&
+        !file.write(reinterpret_cast<const char*>(bytes.data()),
+                    static_cast<std::streamsize>(bytes.size()))) {
+        return Result<bool>::failure(
+            "Failed to write " + std::string(label) + " file: " + path.string());
+    }
+
+    file.flush();
+    if (!file) {
+        return Result<bool>::failure(
+            "Failed to flush " + std::string(label) + " file: " + path.string());
+    }
+    return Result<bool>::success(true);
 }
 
 }  // namespace smashset::detail

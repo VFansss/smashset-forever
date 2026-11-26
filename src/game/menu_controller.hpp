@@ -42,6 +42,10 @@ public:
                    WindowRect restored_window,
                    std::vector<MenuItem> items);
 
+    void close_from(WindowRect restored_window,
+                    std::int32_t center_x = 320,
+                    std::int32_t center_y = 240);
+
     [[nodiscard]] MenuUpdateResult tick(const KeyStateTracker& keys,
                                         const KeyConfig& config,
                                         std::vector<AudioCommand>& audio_out);

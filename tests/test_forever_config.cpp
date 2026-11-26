@@ -1,0 +1,67 @@
+#include <filesystem>
+#include <system_error>
+
+#include "core/forever_config.hpp"
+#include "test_harness.hpp"
+
+namespace {
+
+struct TempDirGuard {
+    std::filesystem::path path;
+
+    explicit TempDirGuard(std::filesystem::path p) : path(std::move(p)) {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+        std::filesystem::create_directories(path, ec);
+    }
+
+    ~TempDirGuard() {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("ForeverConfig defaults, serialization, and parsing round-trip cleanly") {
+    smashset::ForeverConfig cfg = smashset::default_forever_config();
+    CHECK(cfg.format_version == 1);
+    CHECK(cfg.language == smashset::Language::English);
+
+    cfg.language = smashset::Language::Japanese;
+    const std::string text = smashset::serialize_forever_config(cfg);
+    const auto parsed = smashset::parse_forever_config(text);
+    REQUIRE(parsed.ok());
+    CHECK(parsed.value() == cfg);
+}
+
+TEST_CASE("ForeverConfig handles comments, whitespace, case-insensitivity, and unknown keys") {
+    const std::string sample =
+        "# comment line\n"
+        "\n"
+        "  VERSION = 2\r\n"
+        "  LaNgUaGe = JA  \n"
+        "future_option = enabled\n";
+
+    const auto parsed = smashset::parse_forever_config(sample);
+    REQUIRE(parsed.ok());
+    CHECK(parsed.value().format_version == 2);
+    CHECK(parsed.value().language == smashset::Language::Japanese);
+
+    CHECK(!smashset::parse_forever_config("missing_equals_line").ok());
+    CHECK(!smashset::parse_forever_config("version=0").ok());
+}
+
+TEST_CASE("ForeverConfig file save and load round-trip cleanly") {
+    const TempDirGuard tmp(std::filesystem::temp_directory_path() /
+                           "smashset_forever_config_test");
+    const auto cfg_path = tmp.path / "Save" / "forever.dat";
+
+    smashset::ForeverConfig cfg;
+    cfg.language = smashset::Language::Japanese;
+    REQUIRE(smashset::save_forever_config_to_file(cfg_path, cfg).ok());
+
+    const auto loaded = smashset::load_forever_config_from_file(cfg_path);
+    REQUIRE(loaded.ok());
+    CHECK(loaded.value() == cfg);
+}

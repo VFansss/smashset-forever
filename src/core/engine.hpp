@@ -9,16 +9,18 @@
 
 #include "core/asset_locator.hpp"
 #include "core/audio_events.hpp"
+#include "core/forever_config.hpp"
 #include "core/framebuffer.hpp"
 #include "core/game_data.hpp"
 #include "core/input.hpp"
 #include "core/key_config.hpp"
-#include "core/localization.hpp"
+#include "core/key_item_set.hpp"
 #include "core/ranking.hpp"
 #include "core/text_renderer.hpp"
 #include "core/types.hpp"
 #include "game/menu_assets.hpp"
 #include "game/scenes.hpp"
+#include "translations/localization.hpp"
 
 namespace smashset {
 
@@ -41,13 +43,18 @@ public:
                         RankingData ranking = default_ranking_data(),
                         KeyConfig key_config = default_key_config(),
                         std::uint32_t rng_seed = 0x534D5348U,
-                        Localization localization = Localization{});
+                        Localization localization = Localization{},
+                        KeyItemSet key_item_set = default_key_item_set(),
+                        std::optional<std::filesystem::path> writable_save_root = std::nullopt);
 
     void set_text_renderer(ITextRenderer* renderer) noexcept { text_renderer_ = renderer; }
     void set_language(Language lang) {
         localization_.set_language(lang);
-        session_.refresh_description(ranking_, localization_);
+        session_.refresh_description(ranking_, key_item_set_, localization_);
     }
+
+    /// One-way debug unlock activation: unlocks all modes/key items in RAM and disables disk saves.
+    void enable_debug_mode(bool play_sfx = true);
 
     void tick(const InputState& input);
     void render();
@@ -59,13 +66,20 @@ public:
 
     [[nodiscard]] SceneId current_scene() const noexcept { return session_.current_scene(); }
     [[nodiscard]] std::size_t current_cursor() const noexcept { return session_.current_cursor(); }
+    [[nodiscard]] std::size_t option_cursor() const noexcept { return session_.option_cursor(); }
+    [[nodiscard]] std::size_t key_item_cursor() const noexcept {
+        return session_.key_item_cursor();
+    }
     [[nodiscard]] bool is_menu_open() const noexcept { return session_.is_menu_open(); }
+    [[nodiscard]] bool debug_mode() const noexcept { return session_.debug_mode(); }
     [[nodiscard]] MenuAction last_action() const noexcept { return session_.last_action(); }
     [[nodiscard]] Language language() const noexcept { return localization_.language(); }
 
     [[nodiscard]] const GameData& game_data() const noexcept { return game_data_; }
     [[nodiscard]] const RankingData& ranking_data() const noexcept { return ranking_; }
     [[nodiscard]] const KeyConfig& key_config() const noexcept { return key_config_; }
+    [[nodiscard]] const KeyItemSet& key_item_set() const noexcept { return key_item_set_; }
+    [[nodiscard]] const ForeverConfig& forever_config() const noexcept { return forever_config_; }
     [[nodiscard]] const Localization& localization() const noexcept { return localization_; }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return session_.bg_scroller(); }
     [[nodiscard]] const MessageLog& message_log() const noexcept {
@@ -78,6 +92,7 @@ public:
         std::string_view relative_path) const;
 
 private:
+    void flush_save_requests(const SessionSaveRequests& requests);
     void render_diagnostic_fallback() noexcept;
 
     Framebuffer framebuffer_;
@@ -86,6 +101,8 @@ private:
     GameData game_data_;
     RankingData ranking_;
     KeyConfig key_config_;
+    KeyItemSet key_item_set_;
+    ForeverConfig forever_config_;
     Localization localization_;
     ITextRenderer* text_renderer_ = nullptr;
     KeyStateTracker key_tracker_;

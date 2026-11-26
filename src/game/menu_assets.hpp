@@ -6,13 +6,14 @@
 
 #include "core/bitmap_font.hpp"
 #include "core/bmp_loader.hpp"
+#include "core/key_item_set.hpp"
 
 namespace smashset {
 
 inline constexpr std::size_t kBackgroundTileCount = 40;
 inline constexpr std::size_t kMenuFontCount = 4;
 
-/// Holds loaded UI/background images and bitmap fonts required by menu scenes.
+/// Holds loaded UI/background images, Key Item sprites, and bitmap fonts for menu scenes.
 struct MenuAssets {
     std::optional<BmpImage> title_logo;
     std::optional<BmpImage> panel1;
@@ -26,6 +27,14 @@ struct MenuAssets {
     std::array<std::optional<BmpImage>, kBackgroundTileCount> bg_tiles;
     std::array<BitmapFont, kMenuFontCount> menu_fonts;  // Font1..Font4.
     BitmapFont mini_font;                               // FontMini.
+
+    std::optional<BmpImage> floor_default;
+    std::optional<BmpImage> floor_normal00;
+    std::optional<BmpImage> floor_keyitem_tile;
+    std::optional<BmpImage> key_item_null_slot;
+    std::optional<BmpImage> key_item_cursor;
+    std::array<std::optional<BmpImage>, kKeyItemCount> key_item_icons;
+    std::array<std::optional<BmpImage>, kKeyItemCount> key_item_equipped_icons;
 
     [[nodiscard]] const BmpImage* resolve_bg_tile(std::size_t index) const noexcept {
         if (index < bg_tiles.size() && bg_tiles[index].has_value()) {

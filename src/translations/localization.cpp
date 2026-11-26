@@ -1,4 +1,4 @@
-#include "core/localization.hpp"
+#include "translations/localization.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "core/binary_io.hpp"
-#include "core/original_text_map.hpp"
-#include "core/translations_en.hpp"
+#include "translations/original_text_map.hpp"
+#include "translations/translations_en.hpp"
 
 namespace smashset {
 

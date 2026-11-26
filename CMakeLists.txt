@@ -26,12 +26,14 @@ add_library(smashset_core STATIC
     src/core/audio_events.cpp
     src/core/bitmap_font.cpp
     src/core/bmp_loader.cpp
+    src/core/debug_cheat.cpp
     src/core/engine.cpp
+    src/core/forever_config.cpp
     src/core/framebuffer.cpp
     src/core/game_data.cpp
     src/core/input.cpp
     src/core/key_config.cpp
-    src/core/localization.cpp
+    src/core/key_item_set.cpp
     src/core/palette_config.cpp
     src/core/ranking.cpp
     src/game/bg_scroller.cpp
@@ -39,6 +41,7 @@ add_library(smashset_core STATIC
     src/game/menu_window.cpp
     src/game/message_log.cpp
     src/game/scenes.cpp
+    src/translations/localization.cpp
 )
 target_include_directories(smashset_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -100,10 +103,13 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_asset_locator.cpp
         tests/test_bitmap_font.cpp
         tests/test_bmp_loader.cpp
+        tests/test_debug_mode.cpp
+        tests/test_forever_config.cpp
         tests/test_framebuffer.cpp
         tests/test_game_data.cpp
         tests/test_input.cpp
         tests/test_key_config.cpp
+        tests/test_key_item_set.cpp
         tests/test_localization.cpp
         tests/test_main.cpp
         tests/test_menu_scenes.cpp

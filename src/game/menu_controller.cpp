@@ -28,6 +28,20 @@ void MenuController::configure(std::int32_t center_x,
     window_.animate_to(WindowRect{center_x_, center_y_, width_, height_});
 }
 
+void MenuController::close_from(WindowRect restored_window,
+                                std::int32_t center_x,
+                                std::int32_t center_y) {
+    center_x_ = center_x;
+    center_y_ = center_y;
+    items_.clear();
+    width_ = 0;
+    height_ = 0;
+    cursor_ = 0;
+    repeat_timer_ = 0;
+    window_.set_current(restored_window);
+    window_.animate_to(WindowRect{center_x_, center_y_, 0, 0});
+}
+
 void MenuController::move_cursor(std::ptrdiff_t delta, std::vector<AudioCommand>& audio_out) {
     if (items_.empty()) {
         return;

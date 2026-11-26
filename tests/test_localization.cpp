@@ -2,13 +2,15 @@
 #include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <set>
 #include <string>
 #include <vector>
 
-#include "core/localization.hpp"
-#include "core/original_text_map.hpp"
-#include "core/text_keys.hpp"
 #include "test_harness.hpp"
+#include "translations/localization.hpp"
+#include "translations/original_text_map.hpp"
+#include "translations/text_keys.hpp"
+#include "translations/translations_en.hpp"
 
 namespace {
 
@@ -67,15 +69,23 @@ void write_pe_cstr(std::vector<std::uint8_t>& pe,
 
 }  // namespace
 
-TEST_CASE("Localization defaults to English and populates every TextKey") {
+TEST_CASE("Localization defaults to English and keeps TextKey alignment exact") {
     smashset::Localization loc;
     CHECK(loc.language() == smashset::Language::English);
     CHECK(loc.original_japanese_count() == 0U);
 
     for (std::uint16_t i = 0; i < static_cast<std::uint16_t>(smashset::TextKey::kCount); ++i) {
         const auto key = static_cast<smashset::TextKey>(i);
+        CHECK(smashset::kEnglishTranslations[i].key == key);
         CHECK(!loc.get(smashset::Language::English, key).empty());
         CHECK(!loc.get(key).empty());
+    }
+
+    std::set<smashset::TextKey> seen_keys;
+    for (const auto& ref : smashset::kOriginalJaStringRefs) {
+        CHECK(static_cast<std::size_t>(ref.key) <
+              static_cast<std::size_t>(smashset::TextKey::kCount));
+        CHECK(seen_keys.insert(ref.key).second);
     }
 }
 
@@ -104,6 +114,7 @@ TEST_CASE("Localization extracts VA strings from PE32 bytes and falls back to EN
 
     // Keys without a VA override in the synthetic binary must still fall back cleanly to English.
     CHECK(loc.get(smashset::TextKey::HintLangToggle) == "Language: F2 (EN/JA)");
+    CHECK(loc.get(smashset::TextKey::KeyItemHintAssign) == "Set Slot: 1 - 8");
 }
 
 TEST_CASE("Localization handles invalid or truncated PE buffers gracefully") {

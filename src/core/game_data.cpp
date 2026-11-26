@@ -46,4 +46,9 @@ Result<GameData> load_game_data_from_file(const std::filesystem::path& path) {
     return parse_game_data(bytes.value());
 }
 
+Result<bool> save_game_data_to_file(const std::filesystem::path& path, const GameData& data) {
+    const auto bytes = serialize_game_data(data);
+    return detail::write_binary_file(path, bytes, "GameData");
+}
+
 }  // namespace smashset

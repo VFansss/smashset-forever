@@ -16,13 +16,13 @@
 #include "core/audio_events.hpp"
 #include "core/engine.hpp"
 #include "core/input.hpp"
-#include "core/original_text_map.hpp"
-#include "core/text_keys.hpp"
 #include "core/text_renderer.hpp"
 #include "core/types.hpp"
 #include "platform/audio/music_player.hpp"
 #include "platform/audio/sound_player.hpp"
 #include "platform/text/text_renderer_factory.hpp"
+#include "translations/original_text_map.hpp"
+#include "translations/text_keys.hpp"
 
 namespace {
 
@@ -36,6 +36,7 @@ struct CliOptions {
     std::optional<smashset::Language> lang;
     bool play_midi = false;
     bool no_audio = false;
+    bool debug_mode = false;
 };
 
 struct AppContext {
@@ -107,6 +108,8 @@ struct AppContext {
             opts.play_midi = true;
         } else if (arg == "--no-audio") {
             opts.no_audio = true;
+        } else if (arg == "--debug") {
+            opts.debug_mode = true;
         }
     }
     return opts;
@@ -285,6 +288,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     if (requested_lang.has_value()) {
         ctx->engine.set_language(*requested_lang);
     }
+    if (opts.debug_mode) {
+        ctx->engine.enable_debug_mode(true);
+    }
 
     std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
@@ -294,6 +300,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
               << "/" << smashset::kOriginalJaStringRefs.size()
               << ", Text renderer: "
               << (ctx->text_renderer ? ctx->text_renderer->name() : "BitmapFont") << ")\n";
+    if (ctx->engine.debug_mode()) {
+        std::cout
+            << "[smashset] Debug mode: enabled (in-memory unlock; disk saves disabled)\n";
+    }
 
     if (want_audio && audio_ready) {
         ctx->music_player = smashset::platform::create_platform_music_player();

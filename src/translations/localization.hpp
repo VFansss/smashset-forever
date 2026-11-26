@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-#include "core/text_keys.hpp"
+#include "translations/text_keys.hpp"
 
 namespace smashset {
 

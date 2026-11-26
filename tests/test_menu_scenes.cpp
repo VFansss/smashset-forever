@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include "core/audio_events.hpp"
@@ -11,10 +12,13 @@
 #include "core/engine.hpp"
 #include "core/game_data.hpp"
 #include "core/input.hpp"
-#include "core/localization.hpp"
+#include "core/key_item_set.hpp"
 #include "core/ranking.hpp"
 #include "core/text_renderer.hpp"
 #include "test_harness.hpp"
+#include "translations/localization.hpp"
+#include "translations/original_text_map.hpp"
+#include "translations/text_keys.hpp"
 
 namespace {
 
@@ -92,6 +96,18 @@ namespace {
     assets.menu_fonts[2].load(make_menu_font_sheet(24, 24, smashset::Color32{255, 220, 40, 255}));
     assets.menu_fonts[3].load(make_menu_font_sheet(24, 24, smashset::Color32{180, 180, 180, 255}));
     assets.mini_font.load(make_menu_font_sheet(8, 9, smashset::Color32{255, 255, 255, 255}));
+
+    assets.floor_default = make_solid_bmp(36, 48, smashset::Color32{86, 86, 100, 255});
+    assets.floor_normal00 = make_solid_bmp(36, 48, smashset::Color32{0, 0, 0, 255});
+    assets.floor_keyitem_tile = make_solid_bmp(36, 48, smashset::Color32{17, 204, 17, 255});
+    assets.key_item_null_slot = make_solid_bmp(36, 36, smashset::Color32{80, 80, 80, 255});
+    assets.key_item_cursor = make_solid_bmp(18, 18, smashset::Color32{255, 255, 40, 255});
+    for (std::size_t i = 0; i < smashset::kKeyItemCount; ++i) {
+        assets.key_item_icons[i] =
+            make_solid_bmp(36, 36, smashset::Color32{80, 200, static_cast<std::uint8_t>(60 + i * 5), 255});
+        assets.key_item_equipped_icons[i] =
+            make_solid_bmp(36, 36, smashset::Color32{40, 90, static_cast<std::uint8_t>(40 + i * 3), 255});
+    }
     return assets;
 }
 
@@ -235,10 +251,8 @@ TEST_CASE("Menu navigation wraps around, supports key repeat timing, and emits S
 
     smashset::InputState hold_down;
     hold_down.keys[smashset::dik::kDown] = true;
-    // Tick 1: JustPressed -> moves to 1. Ticks 2..20 (19 held frames): hold timer builds to 19.
     advance_ticks(eng, hold_down, 20);
     CHECK(eng.current_cursor() == 1U);
-    // Tick 21: repeat fires -> cursor becomes 2!
     advance_ticks(eng, hold_down, 1);
     CHECK(eng.current_cursor() == 2U);
 }
@@ -256,17 +270,16 @@ TEST_CASE("PLAY enters PlayModeSelect inner menu, switches MIDI, and ESC or EXIT
     tap_key(eng, smashset::dik::kReturn, &audio);
     CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
     CHECK(eng.last_action() == smashset::MenuAction::OpenPlayModeSelect);
-    CHECK(!eng.is_menu_open());  // 10-frame morph back in progress.
+    CHECK(!eng.is_menu_open());
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Select, true)));
 
-    // Morph completes after 10 ticks.
     advance_ticks(eng, idle, 10);
     CHECK(eng.is_menu_open());
     CHECK(eng.current_cursor() == 0U);
 
-    // Verify ESC on PlayModeSelect emits Cat2 SFX and returns to TitleScene with Title MIDI.
+    // ESC emits Cat2 SFX and returns to TitleScene with Title MIDI.
     audio.clear();
     tap_key(eng, smashset::dik::kEscape, &audio);
     CHECK(eng.current_scene() == smashset::SceneId::Title);
@@ -274,13 +287,13 @@ TEST_CASE("PLAY enters PlayModeSelect inner menu, switches MIDI, and ESC or EXIT
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Title, true)));
 
-    // Re-enter PlayModeSelect via Space (P1 Action 0) and leave via EXIT item (index 5).
+    // Re-enter PlayModeSelect via Space and leave via EXIT item (index 5).
     advance_ticks(eng, idle, 10);
     tap_key(eng, smashset::dik::kSpace);
     CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
     advance_ticks(eng, idle, 10);
 
-    tap_key(eng, smashset::dik::kUp);  // wraps from 0 to 5 ("EXIT").
+    tap_key(eng, smashset::dik::kUp);
     CHECK(eng.current_cursor() == 5U);
     audio.clear();
     tap_key(eng, smashset::dik::kReturn, &audio);
@@ -298,16 +311,14 @@ TEST_CASE("PlayModeSelect enforces Ranking unlock gating with Baw SFX for locked
 
     smashset::InputState idle;
     advance_ticks(locked_eng, idle, 10);
-    tap_key(locked_eng, smashset::dik::kReturn);  // -> PlayModeSelect
+    tap_key(locked_eng, smashset::dik::kReturn);
     advance_ticks(locked_eng, idle, 10);
 
-    // TRIAL (0) is always unlocked.
     std::vector<smashset::AudioCommand> audio;
     tap_key(locked_eng, smashset::dik::kReturn, &audio);
     CHECK(locked_eng.last_action() == smashset::MenuAction::StartTrialStub);
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
 
-    // SPEED (1) is locked when trial.cleared == false -> emits SfxId::Baw and stays idle.
     tap_key(locked_eng, smashset::dik::kDown);
     CHECK(locked_eng.current_cursor() == 1U);
     audio.clear();
@@ -316,7 +327,6 @@ TEST_CASE("PlayModeSelect enforces Ranking unlock gating with Baw SFX for locked
     CHECK(!has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
     CHECK(locked_eng.last_action() == smashset::MenuAction::StartTrialStub);
 
-    // Unlock SPEED by clearing Trial.
     ranking.trial.cleared = true;
     smashset::Engine unlocked_eng;
     unlocked_eng.init_synthetic(
@@ -333,6 +343,161 @@ TEST_CASE("PlayModeSelect enforces Ranking unlock gating with Baw SFX for locked
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
 }
 
+TEST_CASE("OptionScene toggles Sight, BGM live, and Draw Type cleanly, and ESC returns to Title") {
+    smashset::Engine eng;
+    eng.init_synthetic(make_synthetic_menu_assets());
+    (void)eng.take_audio_commands();
+
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+
+    // Move to OPTION (3) and confirm.
+    tap_key(eng, smashset::dik::kUp);  // 4 EXIT
+    tap_key(eng, smashset::dik::kUp);  // 3 OPTION
+    CHECK(eng.current_cursor() == 3U);
+
+    std::vector<smashset::AudioCommand> audio;
+    tap_key(eng, smashset::dik::kReturn, &audio);
+    CHECK(eng.current_scene() == smashset::SceneId::Option);
+    CHECK(eng.last_action() == smashset::MenuAction::OpenOption);
+    CHECK(eng.option_cursor() == 0U);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Select, true)));
+
+    // Toggle Sight Type (0) via Return.
+    CHECK(!eng.game_data().is_sight_type_b());
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.game_data().is_sight_type_b());
+
+    // Down to Music (1), toggle OFF stops music immediately, toggle ON restarts Select MIDI.
+    audio.clear();
+    tap_key(eng, smashset::dik::kDown, &audio);
+    CHECK(eng.option_cursor() == 1U);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Select)));
+
+    audio.clear();
+    tap_key(eng, smashset::dik::kReturn, &audio);
+    CHECK(!eng.game_data().bgm_enabled);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
+
+    audio.clear();
+    tap_key(eng, smashset::dik::kReturn, &audio);
+    CHECK(eng.game_data().bgm_enabled);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Select, true)));
+
+    // Down to Draw Type (2), toggle Simple mode ON, Down wraps to 0, ESC returns to Title.
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 2U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.game_data().is_simple_mode());
+    eng.render();
+
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 0U);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.option_cursor() == 2U);
+
+    audio.clear();
+    tap_key(eng, smashset::dik::kEscape, &audio);
+    CHECK(eng.current_scene() == smashset::SceneId::Title);
+    CHECK(eng.last_action() == smashset::MenuAction::ReturnToTitle);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
+}
+
+TEST_CASE("KeyItemScene renders green felt grid, skips unowned items, and assigns via 1-8 only") {
+    smashset::KeyItemSet owned = smashset::default_key_item_set();
+    owned.owned_counts[1] = 2;   // Recover1
+    owned.owned_counts[15] = 4;  // StagePass (max!)
+
+    smashset::Engine eng;
+    eng.init_synthetic(make_synthetic_menu_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x12345678U,
+                       smashset::Localization{},
+                       owned);
+    (void)eng.take_audio_commands();
+
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+    tap_key(eng, smashset::dik::kReturn);  // -> PlayModeSelect
+    advance_ticks(eng, idle, 10);
+    tap_key(eng, smashset::dik::kUp);      // 5 EXIT
+    tap_key(eng, smashset::dik::kUp);      // 4 KEY-ITEM
+    CHECK(eng.current_cursor() == 4U);
+
+    std::vector<smashset::AudioCommand> audio;
+    tap_key(eng, smashset::dik::kReturn, &audio);
+    CHECK(eng.current_scene() == smashset::SceneId::KeyItem);
+    CHECK(eng.last_action() == smashset::MenuAction::OpenKeyItem);
+    CHECK(eng.key_item_cursor() == 1U);  // First owned item.
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
+
+    // F1..F8 must NOT equip slots; F2 continues to toggle language cleanly.
+    audio.clear();
+    tap_key(eng, smashset::dik::kF1, &audio);
+    CHECK(eng.key_item_set().equipped_slots[0] == -1);
+    CHECK(!has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Poko)));
+
+    audio.clear();
+    tap_key(eng, smashset::dik::kF2, &audio);
+    CHECK(eng.language() == smashset::Language::Japanese);
+    CHECK(eng.key_item_set().equipped_slots[1] == -1);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Pi)));
+    tap_key(eng, smashset::dik::kF2);  // Back to English
+
+    // Pressing '1' equips Recover1 into slot 0 and emits SfxId::Poko.
+    audio.clear();
+    tap_key(eng, smashset::dik::k1, &audio);
+    CHECK(eng.key_item_set().equipped_slots[0] == 1);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Poko)));
+
+    // Pressing Down skips unowned 2..14 and lands on StagePass (15).
+    audio.clear();
+    tap_key(eng, smashset::dik::kDown, &audio);
+    CHECK(eng.key_item_cursor() == 15U);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Select)));
+
+    // Pressing '8' equips StagePass into slot 7.
+    audio.clear();
+    tap_key(eng, smashset::dik::k8, &audio);
+    CHECK(eng.key_item_set().equipped_slots[7] == 15);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Poko)));
+
+    // Rendering KeyItemScene produces deterministic non-black green felt pixels and zero crashes.
+    advance_ticks(eng, idle, 12);
+    eng.render();
+    const std::uint64_t hash_a = eng.framebuffer().fnv1a_hash();
+    advance_ticks(eng, idle, 6);
+    eng.render();
+    const std::uint64_t hash_b = eng.framebuffer().fnv1a_hash();
+    CHECK(hash_a != hash_b);  // Cursor bob / BG scroll changes frame deterministically.
+
+    // ESC returns to PlayModeSelect with Cat2 SFX.
+    audio.clear();
+    tap_key(eng, smashset::dik::kEscape, &audio);
+    CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
+    CHECK(eng.last_action() == smashset::MenuAction::ReturnToPlayModeSelect);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
+
+    // When 0 items are owned, pressing 1-8 rejects with SfxId::Baw.
+    smashset::Engine empty_eng;
+    empty_eng.init_synthetic(make_synthetic_menu_assets());
+    (void)empty_eng.take_audio_commands();
+    advance_ticks(empty_eng, idle, 10);
+    tap_key(empty_eng, smashset::dik::kReturn);
+    advance_ticks(empty_eng, idle, 10);
+    tap_key(empty_eng, smashset::dik::kUp);
+    tap_key(empty_eng, smashset::dik::kUp);
+    tap_key(empty_eng, smashset::dik::kReturn);
+    CHECK(empty_eng.current_scene() == smashset::SceneId::KeyItem);
+    audio.clear();
+    tap_key(empty_eng, smashset::dik::k5, &audio);
+    CHECK(empty_eng.key_item_set().equipped_slots[4] == -1);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Baw)));
+}
+
 TEST_CASE("Title EXIT item and ESC cleanly signal quit_requested and stop music") {
     smashset::Engine eng_exit;
     eng_exit.init_synthetic(make_synthetic_menu_assets());
@@ -340,7 +505,7 @@ TEST_CASE("Title EXIT item and ESC cleanly signal quit_requested and stop music"
 
     smashset::InputState idle;
     advance_ticks(eng_exit, idle, 10);
-    tap_key(eng_exit, smashset::dik::kUp);  // wraps 0 -> 4 ("EXIT")
+    tap_key(eng_exit, smashset::dik::kUp);
     CHECK(eng_exit.current_cursor() == 4U);
 
     std::vector<smashset::AudioCommand> audio;
@@ -394,7 +559,6 @@ public:
 
 TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRenderer") {
     smashset::Localization loc;
-    // Inject synthetic JA strings using empty-ish PE or direct helper via minimal PE32.
     std::vector<std::uint8_t> pe(0x200U + 0x1000U, 0U);
     pe[0] = 'M';
     pe[1] = 'Z';
@@ -407,21 +571,19 @@ TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRen
     pe[0x94] = 224U;
     pe[0x98] = 0x0BU;
     pe[0x99] = 0x01U;
-    pe[0xB4 + 3U] = 0x00U;
-    pe[0xB4 + 2U] = 0x40U;  // ImageBase 0x00400000 at 0x98+28 = 0xB4 (LE: 00 00 40 00)
     pe[0xB4] = 0x00U;
     pe[0xB5] = 0x00U;
     pe[0xB6] = 0x40U;
     pe[0xB7] = 0x00U;
     const std::size_t sec = 0x98U + 224U;
     pe[sec + 8U] = 0x00U;
-    pe[sec + 9U] = 0x10U;  // VirtualSize 0x1000
+    pe[sec + 9U] = 0x10U;
     pe[sec + 12U] = 0x00U;
     pe[sec + 13U] = 0xF0U;
-    pe[sec + 14U] = 0x08U;  // VirtualAddress 0x0008F000
+    pe[sec + 14U] = 0x08U;
     pe[sec + 16U] = 0x00U;
-    pe[sec + 17U] = 0x10U;  // SizeOfRawData 0x1000
-    pe[sec + 21U] = 0x02U;  // PointerToRawData 0x200
+    pe[sec + 17U] = 0x10U;
+    pe[sec + 21U] = 0x02U;
     const std::string_view ja_play = "JA_PLAY_DESC";
     const std::size_t off = 0x200U + (0x0048FD40U - 0x0048F000U);
     for (std::size_t i = 0; i < ja_play.size(); ++i) {
@@ -449,7 +611,6 @@ TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRen
                                         });
     CHECK(has_en_log);
 
-    // Press F2 -> toggles to Japanese, emits SfxId::Pi, and updates MessageLog immediately.
     std::vector<smashset::AudioCommand> audio;
     tap_key(eng, smashset::dik::kF2, &audio);
     CHECK(eng.language() == smashset::Language::Japanese);
@@ -462,7 +623,6 @@ TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRen
                                         [&](const auto& c) { return c.text == ja_play; });
     CHECK(has_ja_log);
 
-    // Press F2 again -> toggles back to English.
     audio.clear();
     tap_key(eng, smashset::dik::kF2, &audio);
     CHECK(eng.language() == smashset::Language::English);
@@ -470,7 +630,7 @@ TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRen
 }
 
 #ifdef SMASHSET_REPO_ROOT
-TEST_CASE("Integration check with _original_gamefiles resolves all audio and steps full menu flow") {
+TEST_CASE("Integration check with _original_gamefiles resolves all audio, KeyItem sprites, and scenes") {
     const std::filesystem::path data_root =
         std::filesystem::path(SMASHSET_REPO_ROOT) / "_original_gamefiles";
     if (!std::filesystem::exists(data_root / "Data" / "BMP")) {
@@ -493,6 +653,24 @@ TEST_CASE("Integration check with _original_gamefiles resolves all audio and ste
                   .has_value());
     }
 
+    // All KeyItem scene BMPs and all 30 item sprites must resolve cleanly.
+    CHECK(eng.resolve_asset("Data/BMP/Block/Floor_Normal00.bmp").has_value());
+    CHECK(eng.resolve_asset("Data/BMP/Block/Floor_Normal04.bmp").has_value());
+    CHECK(eng.resolve_asset("Data/BMP/Item/Null_Item.bmp").has_value());
+    CHECK(eng.resolve_asset("Data/BMP/KeyItemCursor.bmp").has_value());
+    for (const auto& meta : smashset::kKeyItemCatalog) {
+        const std::string stem(meta.asset_stem);
+        CHECK(eng.resolve_asset("Data/BMP/Item/KeyItem_" + stem + ".bmp").has_value());
+        CHECK(eng.resolve_asset("Data/BMP/Item/NullItem_" + stem + ".bmp").has_value());
+    }
+
+    if (eng.resolve_asset("SmashSet.exe").has_value()) {
+        CHECK(eng.localization().original_japanese_count() ==
+              smashset::kOriginalJaStringRefs.size());
+    }
+
+    // Enable debug mode strictly in RAM (never saves to _original_gamefiles/Save) and step all 4 scenes.
+    eng.enable_debug_mode(false);
     (void)eng.take_audio_commands();
     smashset::InputState idle;
     advance_ticks(eng, idle, 12);
@@ -504,7 +682,18 @@ TEST_CASE("Integration check with _original_gamefiles resolves all audio and ste
     const std::uint64_t title_hash_16 = eng.framebuffer().fnv1a_hash();
     CHECK(title_hash_12 != title_hash_16);
 
-    // PLAY -> PlayModeSelect -> render -> ESC -> Title -> EXIT.
+    // Visit OptionScene and return to Title.
+    tap_key(eng, smashset::dik::kUp);
+    tap_key(eng, smashset::dik::kUp);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::Option);
+    advance_ticks(eng, idle, 12);
+    eng.render();
+    tap_key(eng, smashset::dik::kEscape);
+    CHECK(eng.current_scene() == smashset::SceneId::Title);
+
+    // PLAY -> PlayModeSelect -> KeyItemScene -> PlayModeSelect -> Title -> EXIT.
+    advance_ticks(eng, idle, 12);
     tap_key(eng, smashset::dik::kReturn);
     CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
     advance_ticks(eng, idle, 12);
@@ -512,6 +701,18 @@ TEST_CASE("Integration check with _original_gamefiles resolves all audio and ste
     const std::uint64_t select_hash = eng.framebuffer().fnv1a_hash();
     CHECK(select_hash != title_hash_16);
 
+    tap_key(eng, smashset::dik::kUp);
+    tap_key(eng, smashset::dik::kUp);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::KeyItem);
+    advance_ticks(eng, idle, 12);
+    eng.render();
+    const std::uint64_t keyitem_hash = eng.framebuffer().fnv1a_hash();
+    CHECK(keyitem_hash != select_hash);
+
+    tap_key(eng, smashset::dik::kEscape);
+    CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
+    advance_ticks(eng, idle, 12);
     tap_key(eng, smashset::dik::kEscape);
     CHECK(eng.current_scene() == smashset::SceneId::Title);
     advance_ticks(eng, idle, 12);
