@@ -15,11 +15,13 @@
 
 ## Phase 2 — Menus, Save Files & Audio SFX (In Progress)
 - [x] Reverse engineer bitmap font rendering (`Font1..4.bmp`, `FontMini.bmp`), scrolling background (`CBgScroller`), morphing window (`CMenuWindow`), and description log (`CMessageLog`).
-- [x] Implement exact binary parsers/serializers for `Save/GameData.sav` and `Save/Ranking.sav`.
+- [x] Implement exact binary parsers/serializers for `Save/GameData.sav`, `Save/Ranking.sav`, and `Save/KeyItemSet.sav`, plus `docs/SAVEDATA.md`.
+- [x] Enforce **Original Save Compatibility Invariant**: read/write original `Save/*.sav` files cleanly without ever polluting their binary layouts; persist SmashSet Forever settings (`language`, future engine options) exclusively in `Save/forever.dat`.
 - [x] Implement main menu (`TitleScene`), inner play mode menu (`PlayModeSelectScene` with unlock gating), BGM switching (async non-blocking Win32 MCI worker thread), and clean exit (`EXIT` / `ESC`).
 - [x] Add cross-platform `.wav` sound effect playback via SDL3 for all 51 `Data/WAVE/*.wav` files.
-- [x] Add key-value localization (`EN` default + runtime PE VA extraction for original `JA`), live `F2` language toggle, and 1:1 Windows `"ＭＳ ゴシック"` outlined text renderer.
-- [ ] Implement `KeyConfScene`, `KeyItemScene`, `OptionScene`, `Save/KeyItemSet.sav`, and in-game ranking views (`FontM1..3.bmp`).
+- [x] Add key-value localization (`src/translations/`: `EN` default + runtime PE VA extraction for original `JA`), live `F2` language toggle, and 1:1 Windows `"ＭＳ ゴシック"` outlined text renderer.
+- [x] Implement `OptionScene` (live sight/BGM/render-mode toggles + `GameData.sav` persistence), `KeyItemScene` (green carpet grid, all 30 Key Item icons/descriptions, `1`–`8` slot assignment + `KeyItemSet.sav` persistence), and one-way Debug Unlock Mode (`--debug` / `"smashdebug"` with disk-save suppression).
+- [ ] Implement `KeyConfScene`, `CVsMenuScene`, and in-game ranking views (`FontM1..3.bmp`).
 
 ## Phase 3 — Gameplay Physics, Stages, Items & Bosses
 - [ ] Reverse engineer ball movement, fixed/floating-point precision, paddle collision, smash/aim sight mechanics (`SightP1.bmp`, `SightP2.bmp`), and bounce angles.

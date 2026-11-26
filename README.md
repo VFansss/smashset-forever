@@ -11,8 +11,9 @@
 
 ## Project Goals
 
-- **Pixel- & Gameplay-Exact**: Reproduce original rendering, physics, timing, audio triggers, and save compatibility from reverse-engineered specifications.
-- **Cross-Platform by Design**: Pure C++20 core (`src/core/`, `src/game/`) decoupled from an **SDL3** callback host (`src/platform/`), targeting **Windows**, **Linux**, **macOS**, and prepared for **Browser (WebAssembly/Emscripten)** and **Android**.
+- **Pixel- & Gameplay-Exact**: Reproduce original rendering, physics, timing, audio triggers, and menu behavior from reverse-engineered specifications.
+- **Original Save Compatibility**: Read and write original *SmashSet* `Save/*.sav` files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`) cleanly without polluting their binary formats; store SmashSet Forever additions separately in `Save/forever.dat`.
+- **Cross-Platform by Design**: Pure C++20 core (`src/core/`, `src/game/`, `src/translations/`) decoupled from an **SDL3** callback host (`src/platform/`), targeting **Windows**, **Linux**, **macOS**, and prepared for **Browser (WebAssembly/Emscripten)** and **Android**.
 - **Independent & Testable**: Headless software framebuffer and deterministic fixed-timestep tests run without graphics hardware or original assets.
 
 ---
@@ -37,8 +38,11 @@ Point the executable at an existing *SmashSet* directory (containing `Data/`):
 
 Useful CLI options:
 - `--data-dir <path>`: Explicit directory containing `Data/` (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data` or `./_original_gamefiles` in local dev).
+- `--lang <en|ja>`: Select initial UI language (`en` default, or `ja` to extract original Shift-JIS text from `SmashSet.exe` at runtime; can also be toggled live with `F2`).
+- `--debug`: Enable one-way Debug Unlock Mode (unlocks all Play modes and Key Items in memory; suppresses disk save writes). Can also be activated on the Main Menu by typing `smashdebug`.
 - `--smoke-frames <N>`: Render `N` frames and exit cleanly (for automated verification).
-- `--play-midi`: Play `Data/MIDI/Title.mid` on Windows via MCI sequencer (off by default).
+- `--play-midi`: Allow MIDI sequencer playback even during `--smoke-frames`.
+- `--no-audio`: Disable both MIDI BGM and SDL3 SFX playback.
 
 ---
 
@@ -46,6 +50,7 @@ Useful CLI options:
 
 - [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
+- [`docs/SAVEDATA.md`](docs/SAVEDATA.md) — Original `Save/*.sav` formats, `Save/forever.dat`, and Debug Unlock Mode
 - [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — Phased reimplementation plan
 - [`docs/re/binary_overview.md`](docs/re/binary_overview.md) — Reverse-engineering baseline for `SmashSet.exe`
