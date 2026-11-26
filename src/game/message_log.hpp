@@ -7,6 +7,7 @@
 
 #include "core/bitmap_font.hpp"
 #include "core/framebuffer.hpp"
+#include "core/text_renderer.hpp"
 #include "core/types.hpp"
 
 namespace smashset {
@@ -46,7 +47,9 @@ public:
     void push_line(std::string text, TextColor color = TextColor::White);
     void push_blank_lines(std::size_t count);
     void tick() noexcept;
-    void render(Framebuffer& fb, const BitmapFont& font) const noexcept;
+    void render(Framebuffer& fb,
+                const BitmapFont& fallback_font,
+                ITextRenderer* text_renderer = nullptr) const noexcept;
 
     [[nodiscard]] const std::vector<Line>& lines() const noexcept { return lines_; }
     [[nodiscard]] double scroll_offset() const noexcept { return scroll_offset_; }

@@ -57,8 +57,10 @@ void MessageLog::tick() noexcept {
     }
 }
 
-void MessageLog::render(Framebuffer& fb, const BitmapFont& font) const noexcept {
-    if (!font.valid()) {
+void MessageLog::render(Framebuffer& fb,
+                        const BitmapFont& fallback_font,
+                        ITextRenderer* text_renderer) const noexcept {
+    if (text_renderer == nullptr && !fallback_font.valid()) {
         return;
     }
 
@@ -70,8 +72,13 @@ void MessageLog::render(Framebuffer& fb, const BitmapFont& font) const noexcept 
         const auto dst_y =
             kPanelY + 4 +
             static_cast<std::int32_t>(static_cast<double>(i * kLinePitch) + scroll_offset_);
-        font.draw_text_tinted(
-            fb, kPanelX, dst_y, lines_[i].text, text_color_rgb(lines_[i].color), false, clip_rect);
+        const Color32 color = text_color_rgb(lines_[i].color);
+        if (text_renderer != nullptr) {
+            text_renderer->draw_outlined_text(fb, kPanelX, dst_y, lines_[i].text, color, clip_rect);
+        } else {
+            fallback_font.draw_text_tinted(
+                fb, kPanelX, dst_y, lines_[i].text, color, false, clip_rect);
+        }
     }
 }
 

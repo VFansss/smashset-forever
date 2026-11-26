@@ -1,6 +1,5 @@
 #include "game/scenes.hpp"
 
-#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -11,18 +10,52 @@ namespace {
 constexpr Color32 kColorKeyBlack{0, 0, 0, 255};
 constexpr std::size_t kTitleBgIndex = 2;
 
-void push_mode_ranking_lines(MessageLog& log, const ModeRanking& stats) {
-    char buf[64]{};
-    std::snprintf(buf, sizeof(buf), "  MAX STAGE [%8d]", stats.max_stage);
-    log.push_line(buf, TextColor::White);
-    std::snprintf(buf, sizeof(buf), "  MAX SCORE [%8d]", stats.max_score);
-    log.push_line(buf, TextColor::White);
-    std::snprintf(buf, sizeof(buf), "  MAX SPEED [%8d]", stats.max_speed);
-    log.push_line(buf, TextColor::White);
+void push_mode_details(MessageLog& log,
+                       const ModeRanking& stats,
+                       TextKey cleared_desc,
+                       TextKey default_desc,
+                       const Localization& localization) {
+    const TextColor header_color = stats.cleared ? TextColor::Yellow : TextColor::White;
+    log.push_blank_lines(1);
+    log.push_line(
+        std::string(localization.get(stats.cleared ? cleared_desc : default_desc)),
+        header_color);
+    log.push_blank_lines(1);
+    log.push_line(localization.format_stat(TextKey::StatMaxStage, stats.max_stage),
+                  TextColor::White);
+    log.push_line(localization.format_stat(TextKey::StatMaxScore, stats.max_score),
+                  TextColor::White);
+    log.push_line(localization.format_stat(TextKey::StatMaxSpeed, stats.max_speed),
+                  TextColor::White);
     if (stats.cleared) {
-        log.push_line("  <CLEAR!>", TextColor::White);
+        log.push_line(std::string(localization.get(TextKey::StatClearBadge)), TextColor::Yellow);
     } else {
         log.push_blank_lines(1);
+    }
+}
+
+void push_locked_mode_hint(MessageLog& log,
+                           TextKey line1,
+                           TextKey line2,
+                           const Localization& localization) {
+    log.push_blank_lines(1);
+    log.push_line(std::string(localization.get(line1)), TextColor::White);
+    log.push_line(std::string(localization.get(line2)), TextColor::White);
+    log.push_blank_lines(4);
+}
+
+void draw_ui_text(Framebuffer& fb,
+                  const BitmapFont& fallback_font,
+                  ITextRenderer* text_renderer,
+                  std::int32_t x,
+                  std::int32_t y,
+                  std::string_view utf8_text,
+                  TextColor color) noexcept {
+    const Color32 rgb = text_color_rgb(color);
+    if (text_renderer != nullptr) {
+        text_renderer->draw_outlined_text(fb, x, y, utf8_text, rgb);
+    } else if (fallback_font.valid()) {
+        fallback_font.draw_text_tinted(fb, x, y, utf8_text, rgb, false);
     }
 }
 
@@ -40,6 +73,7 @@ std::uint32_t MenuSession::next_random() noexcept {
 
 void MenuSession::init(const MenuAssets& assets,
                        const GameData& game_data,
+                       const Localization& localization,
                        std::uint32_t rng_seed,
                        std::vector<AudioCommand>& audio_out) {
     last_action_ = MenuAction::None;
@@ -48,7 +82,7 @@ void MenuSession::init(const MenuAssets& assets,
     active_music_.reset();
     rng_state_ = (rng_seed == 0U) ? 0x534D5348U : rng_seed;
 
-    enter_title(assets, game_data, audio_out);
+    enter_title(assets, game_data, localization, audio_out);
 }
 
 void MenuSession::ensure_music(MusicTrack track,
@@ -73,6 +107,7 @@ void MenuSession::ensure_music(MusicTrack track,
 
 void MenuSession::enter_title(const MenuAssets& assets,
                               const GameData& game_data,
+                              const Localization& localization,
                               std::vector<AudioCommand>& audio_out) {
     scene_ = SceneId::Title;
     const auto dir = static_cast<std::uint8_t>(next_random() % 4U);
@@ -87,13 +122,14 @@ void MenuSession::enter_title(const MenuAssets& assets,
         MenuItem{"EXIT", 0, false},
     };
     menu_.configure(320, 240, saved_window_rect_, std::move(items));
-    push_title_description(menu_.cursor());
+    push_title_description(menu_.cursor(), localization);
     ensure_music(MusicTrack::Title, game_data, audio_out);
 }
 
 void MenuSession::enter_play_mode_select(const MenuAssets& assets,
                                          const GameData& game_data,
                                          const RankingData& ranking,
+                                         const Localization& localization,
                                          std::vector<AudioCommand>& audio_out) {
     scene_ = SceneId::PlayModeSelect;
     const std::size_t bg_idx = next_random() % kBackgroundTileCount;
@@ -114,97 +150,96 @@ void MenuSession::enter_play_mode_select(const MenuAssets& assets,
         MenuItem{"EXIT", 0, false},
     };
     menu_.configure(320, 200, saved_window_rect_, std::move(items));
-    push_play_mode_description(menu_.cursor(), ranking);
+    push_play_mode_description(menu_.cursor(), ranking, localization);
     ensure_music(MusicTrack::Select, game_data, audio_out);
 }
 
-void MenuSession::push_title_description(std::size_t cursor) {
-    log_.push_blank_lines(3);
+void MenuSession::push_title_description(std::size_t cursor, const Localization& localization) {
+    TextKey key = TextKey::DescTitleExit;
     switch (cursor) {
         case 0:
-            log_.push_line("[PLAY] Block Breaker (1P)", TextColor::White);
+            key = TextKey::DescTitlePlay;
             break;
         case 1:
-            log_.push_line("[VS] 2P Versus Battle", TextColor::White);
+            key = TextKey::DescTitleVs;
             break;
         case 2:
-            log_.push_line("[KEY CONF] Configure Keys", TextColor::White);
+            key = TextKey::DescTitleKeyConf;
             break;
         case 3:
-            log_.push_line("[OPTION] Sight & Music Settings", TextColor::White);
+            key = TextKey::DescTitleOption;
             break;
         case 4:
         default:
-            log_.push_line("[EXIT] Quit Game", TextColor::White);
+            key = TextKey::DescTitleExit;
             break;
     }
+
+    log_.push_blank_lines(3);
+    log_.push_line(std::string(localization.get(key)), TextColor::White);
     log_.push_blank_lines(3);
 }
 
-void MenuSession::push_play_mode_description(std::size_t cursor, const RankingData& ranking) {
+void MenuSession::push_play_mode_description(std::size_t cursor,
+                                             const RankingData& ranking,
+                                             const Localization& localization) {
     switch (cursor) {
         case 0:
-            log_.push_blank_lines(1);
-            log_.push_line(
-                ranking.trial.cleared ? "[TRIAL] Standard 30 Stages" : "[TRIAL] Standard 15 Stages",
-                TextColor::White);
-            log_.push_blank_lines(1);
-            push_mode_ranking_lines(log_, ranking.trial);
+            push_mode_details(log_,
+                              ranking.trial,
+                              TextKey::DescTrialCleared,
+                              TextKey::DescTrialDefault,
+                              localization);
             break;
         case 1:
             if (ranking.trial.cleared) {
-                log_.push_blank_lines(1);
-                log_.push_line(
-                    ranking.speed.cleared ? "[SPEED] High Speed 20 Stages" : "[SPEED] High Speed 10 Stages",
-                    TextColor::White);
-                log_.push_blank_lines(1);
-                push_mode_ranking_lines(log_, ranking.speed);
+                push_mode_details(log_,
+                                  ranking.speed,
+                                  TextKey::DescSpeedCleared,
+                                  TextKey::DescSpeedDefault,
+                                  localization);
             } else {
-                log_.push_blank_lines(1);
-                log_.push_line("[SPEED] Clear TRIAL first", TextColor::White);
-                log_.push_line("  to unlock this mode.", TextColor::White);
-                log_.push_blank_lines(4);
+                push_locked_mode_hint(log_,
+                                      TextKey::DescSpeedLocked1,
+                                      TextKey::DescSpeedLocked2,
+                                      localization);
             }
             break;
         case 2:
             if (ranking.speed.cleared) {
-                log_.push_blank_lines(1);
-                log_.push_line(
-                    ranking.panic.cleared ? "[PANIC] Heavy Items 20 Stages" : "[PANIC] Heavy Items 10 Stages",
-                    TextColor::White);
-                log_.push_blank_lines(1);
-                push_mode_ranking_lines(log_, ranking.panic);
+                push_mode_details(log_,
+                                  ranking.panic,
+                                  TextKey::DescPanicCleared,
+                                  TextKey::DescPanicDefault,
+                                  localization);
             } else {
-                log_.push_blank_lines(1);
-                log_.push_line("[PANIC] Clear SPEED first", TextColor::White);
-                log_.push_line("  to unlock this mode.", TextColor::White);
-                log_.push_blank_lines(4);
+                push_locked_mode_hint(log_,
+                                      TextKey::DescPanicLocked1,
+                                      TextKey::DescPanicLocked2,
+                                      localization);
             }
             break;
         case 3:
             if (ranking.panic.cleared) {
-                log_.push_blank_lines(1);
-                log_.push_line(
-                    ranking.gun.cleared ? "[GUN] Always MachineGun (INF)" : "[GUN] Always MachineGun 30 Stages",
-                    TextColor::White);
-                log_.push_blank_lines(1);
-                push_mode_ranking_lines(log_, ranking.gun);
+                push_mode_details(log_,
+                                  ranking.gun,
+                                  TextKey::DescGunCleared,
+                                  TextKey::DescGunDefault,
+                                  localization);
             } else {
-                log_.push_blank_lines(1);
-                log_.push_line("[GUN] Clear PANIC first", TextColor::White);
-                log_.push_line("  to unlock this mode.", TextColor::White);
-                log_.push_blank_lines(4);
+                push_locked_mode_hint(
+                    log_, TextKey::DescGunLocked1, TextKey::DescGunLocked2, localization);
             }
             break;
         case 4:
             log_.push_blank_lines(1);
-            log_.push_line("[KEY-ITEM] Equip Key Items", TextColor::White);
+            log_.push_line(std::string(localization.get(TextKey::DescKeyItem)), TextColor::White);
             log_.push_blank_lines(5);
             break;
         case 5:
         default:
             log_.push_blank_lines(3);
-            log_.push_line("[EXIT] Return to Title Menu", TextColor::White);
+            log_.push_line(std::string(localization.get(TextKey::DescPlayExit)), TextColor::White);
             log_.push_blank_lines(3);
             break;
     }
@@ -214,24 +249,27 @@ void MenuSession::handle_title_confirm(std::size_t index,
                                        const MenuAssets& assets,
                                        const GameData& game_data,
                                        const RankingData& ranking,
+                                       const Localization& localization,
                                        std::vector<AudioCommand>& audio_out) {
     switch (index) {
         case 0:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenPlayModeSelect;
-            enter_play_mode_select(assets, game_data, ranking, audio_out);
+            enter_play_mode_select(assets, game_data, ranking, localization, audio_out);
             break;
         case 1:
             last_action_ = MenuAction::OpenVsStub;
-            log_.push_line("[VS] Coming in Phase 3.", TextColor::Yellow);
+            log_.push_line(std::string(localization.get(TextKey::NoticeVsStub)), TextColor::Yellow);
             break;
         case 2:
             last_action_ = MenuAction::OpenKeyConfStub;
-            log_.push_line("[KEY CONF] Coming in Phase 2.", TextColor::Yellow);
+            log_.push_line(std::string(localization.get(TextKey::NoticeKeyConfStub)),
+                           TextColor::Yellow);
             break;
         case 3:
             last_action_ = MenuAction::OpenOptionStub;
-            log_.push_line("[OPTION] Coming in Phase 2.", TextColor::Yellow);
+            log_.push_line(std::string(localization.get(TextKey::NoticeOptionStub)),
+                           TextColor::Yellow);
             break;
         case 4:
         default:
@@ -249,34 +287,49 @@ void MenuSession::handle_title_confirm(std::size_t index,
 void MenuSession::handle_play_mode_confirm(std::size_t index,
                                            const MenuAssets& assets,
                                            const GameData& game_data,
+                                           const Localization& localization,
                                            std::vector<AudioCommand>& audio_out) {
     switch (index) {
         case 0:
             last_action_ = MenuAction::StartTrialStub;
-            log_.push_line("[TRIAL] Gameplay coming in Phase 3.", TextColor::Green);
+            log_.push_line(std::string(localization.get(TextKey::NoticeTrialStub)),
+                           TextColor::Green);
             break;
         case 1:
             last_action_ = MenuAction::StartSpeedStub;
-            log_.push_line("[SPEED] Gameplay coming in Phase 3.", TextColor::Green);
+            log_.push_line(std::string(localization.get(TextKey::NoticeSpeedStub)),
+                           TextColor::Green);
             break;
         case 2:
             last_action_ = MenuAction::StartPanicStub;
-            log_.push_line("[PANIC] Gameplay coming in Phase 3.", TextColor::Green);
+            log_.push_line(std::string(localization.get(TextKey::NoticePanicStub)),
+                           TextColor::Green);
             break;
         case 3:
             last_action_ = MenuAction::StartGunStub;
-            log_.push_line("[GUN] Gameplay coming in Phase 3.", TextColor::Green);
+            log_.push_line(std::string(localization.get(TextKey::NoticeGunStub)), TextColor::Green);
             break;
         case 4:
             last_action_ = MenuAction::OpenKeyItemStub;
-            log_.push_line("[KEY-ITEM] Coming in Phase 2.", TextColor::Green);
+            log_.push_line(std::string(localization.get(TextKey::NoticeKeyItemStub)),
+                           TextColor::Green);
             break;
         case 5:
         default:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::ReturnToTitle;
-            enter_title(assets, game_data, audio_out);
+            enter_title(assets, game_data, localization, audio_out);
             break;
+    }
+}
+
+void MenuSession::refresh_description(const RankingData& ranking,
+                                      const Localization& localization) {
+    log_.clear();
+    if (scene_ == SceneId::Title) {
+        push_title_description(menu_.cursor(), localization);
+    } else {
+        push_play_mode_description(menu_.cursor(), ranking, localization);
     }
 }
 
@@ -285,36 +338,47 @@ void MenuSession::tick(const KeyStateTracker& keys,
                        const MenuAssets& assets,
                        const GameData& game_data,
                        const RankingData& ranking,
+                       Localization& localization,
                        std::vector<AudioCommand>& audio_out) {
     bg_.tick();
     log_.tick();
 
+    if (keys.just_pressed(dik::kF2)) {
+        localization.toggle_language();
+        audio_out.push_back(AudioCommand::play_sfx(SfxId::Pi));
+        refresh_description(ranking, localization);
+    }
+
     const MenuUpdateResult res = menu_.tick(keys, key_config, audio_out);
     if (scene_ == SceneId::Title) {
         if (res.cursor_changed) {
-            push_title_description(menu_.cursor());
+            push_title_description(menu_.cursor(), localization);
         }
         if (res.confirmed_index.has_value()) {
-            handle_title_confirm(*res.confirmed_index, assets, game_data, ranking, audio_out);
+            handle_title_confirm(
+                *res.confirmed_index, assets, game_data, ranking, localization, audio_out);
         }
     } else {
         if (res.cursor_changed) {
-            push_play_mode_description(menu_.cursor(), ranking);
+            push_play_mode_description(menu_.cursor(), ranking, localization);
         }
         if (res.confirmed_index.has_value()) {
-            handle_play_mode_confirm(*res.confirmed_index, assets, game_data, audio_out);
+            handle_play_mode_confirm(
+                *res.confirmed_index, assets, game_data, localization, audio_out);
         }
     }
 }
 
 void MenuSession::render(Framebuffer& fb,
                          const MenuAssets& assets,
-                         const GameData& game_data) const noexcept {
+                         const GameData& game_data,
+                         const Localization& localization,
+                         ITextRenderer* text_renderer) const noexcept {
     fb.clear(Color32{0, 0, 0, 255});
 
     const bool simple_mode = game_data.is_simple_mode();
     bg_.render(fb, assets, true, simple_mode);
-    log_.render(fb, assets.mini_font);
+    log_.render(fb, assets.mini_font, text_renderer);
     menu_.render(fb, assets);
 
     if (scene_ == SceneId::Title) {
@@ -325,16 +389,50 @@ void MenuSession::render(Framebuffer& fb,
                                     0,
                                     kColorKeyBlack);
         } else {
-            assets.mini_font.draw_text_tinted(
-                fb, 450, 40, "SMASH SET!", text_color_rgb(TextColor::White), false);
+            draw_ui_text(fb,
+                         assets.mini_font,
+                         text_renderer,
+                         450,
+                         40,
+                         localization.get(TextKey::TitleSimpleHeader),
+                         TextColor::White);
         }
 
-        const Color32 white = text_color_rgb(TextColor::White);
-        const Color32 yellow = text_color_rgb(TextColor::Yellow);
-        assets.mini_font.draw_text_tinted(fb, 565, 455, "ver.2.3", white, false);
-        assets.mini_font.draw_text_tinted(fb, 450, 90, "MOVE: UP/DOWN", yellow, false);
-        assets.mini_font.draw_text_tinted(fb, 450, 110, "SELECT: ENTER", yellow, false);
-        assets.mini_font.draw_text_tinted(fb, 450, 130, "BACK: ESC", yellow, false);
+        draw_ui_text(fb,
+                     assets.mini_font,
+                     text_renderer,
+                     565,
+                     455,
+                     localization.get(TextKey::TitleVersion),
+                     TextColor::White);
+        draw_ui_text(fb,
+                     assets.mini_font,
+                     text_renderer,
+                     450,
+                     90,
+                     localization.get(TextKey::HintMove),
+                     TextColor::Yellow);
+        draw_ui_text(fb,
+                     assets.mini_font,
+                     text_renderer,
+                     450,
+                     110,
+                     localization.get(TextKey::HintSelect),
+                     TextColor::Yellow);
+        draw_ui_text(fb,
+                     assets.mini_font,
+                     text_renderer,
+                     450,
+                     130,
+                     localization.get(TextKey::HintBack),
+                     TextColor::Yellow);
+        draw_ui_text(fb,
+                     assets.mini_font,
+                     text_renderer,
+                     450,
+                     150,
+                     localization.get(TextKey::HintLangToggle),
+                     TextColor::Cyan);
     }
 }
 

@@ -31,6 +31,7 @@ add_library(smashset_core STATIC
     src/core/game_data.cpp
     src/core/input.cpp
     src/core/key_config.cpp
+    src/core/localization.cpp
     src/core/palette_config.cpp
     src/core/ranking.cpp
     src/game/bg_scroller.cpp
@@ -66,12 +67,14 @@ if(SMASHSET_BUILD_APP)
         src/platform/audio/null_music_player.cpp
         src/platform/audio/null_sound_player.cpp
         src/platform/audio/sdl_sound_player.cpp
+        src/platform/text/null_text_renderer.cpp
     )
     if(WIN32)
         target_sources(smashset_platform PRIVATE
             src/platform/audio/win32_midi_music_player.cpp
+            src/platform/text/win32_gdi_text_renderer.cpp
         )
-        target_link_libraries(smashset_platform PRIVATE winmm)
+        target_link_libraries(smashset_platform PRIVATE winmm gdi32)
     endif()
     target_link_libraries(smashset_platform
         PUBLIC smashset_core
@@ -101,6 +104,7 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_game_data.cpp
         tests/test_input.cpp
         tests/test_key_config.cpp
+        tests/test_localization.cpp
         tests/test_main.cpp
         tests/test_menu_scenes.cpp
         tests/test_palette_config.cpp

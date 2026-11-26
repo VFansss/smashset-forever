@@ -64,7 +64,9 @@ void load_optional_font(const AssetLocator& locator, std::string_view rel_path, 
 
 Engine::Engine() : framebuffer_(kDefaultScreenWidth, kDefaultScreenHeight) {}
 
-void Engine::init(std::optional<std::filesystem::path> data_root, std::uint32_t rng_seed) {
+void Engine::init(std::optional<std::filesystem::path> data_root,
+                  std::uint32_t rng_seed,
+                  Localization::ShiftJisDecoder sjis_decoder) {
     tick_count_ = 0;
     assets_loaded_ = false;
     locator_.reset();
@@ -72,6 +74,7 @@ void Engine::init(std::optional<std::filesystem::path> data_root, std::uint32_t 
     game_data_ = default_game_data();
     ranking_ = default_ranking_data();
     key_config_ = default_key_config();
+    localization_.reset();
     key_tracker_.reset();
     pending_audio_.clear();
 
@@ -95,16 +98,20 @@ void Engine::init(std::optional<std::filesystem::path> data_root, std::uint32_t 
                 key_config_ = res.value();
             }
         }
+        if (const auto path = locator_->resolve("SmashSet.exe"); path.has_value()) {
+            localization_.load_original_japanese_from_file(*path, sjis_decoder);
+        }
     }
 
-    session_.init(assets_, game_data_, rng_seed, pending_audio_);
+    session_.init(assets_, game_data_, localization_, rng_seed, pending_audio_);
 }
 
 void Engine::init_synthetic(MenuAssets assets,
                             GameData game_data,
                             RankingData ranking,
                             KeyConfig key_config,
-                            std::uint32_t rng_seed) {
+                            std::uint32_t rng_seed,
+                            Localization localization) {
     tick_count_ = 0;
     locator_.reset();
     assets_ = std::move(assets);
@@ -112,9 +119,10 @@ void Engine::init_synthetic(MenuAssets assets,
     game_data_ = game_data;
     ranking_ = ranking;
     key_config_ = key_config;
+    localization_ = std::move(localization);
     key_tracker_.reset();
     pending_audio_.clear();
-    session_.init(assets_, game_data_, rng_seed, pending_audio_);
+    session_.init(assets_, game_data_, localization_, rng_seed, pending_audio_);
 }
 
 void Engine::tick(const InputState& input) {
@@ -144,12 +152,13 @@ void Engine::tick(const InputState& input) {
     }
 
     key_tracker_.update(raw_keys);
-    session_.tick(key_tracker_, key_config_, assets_, game_data_, ranking_, pending_audio_);
+    session_.tick(
+        key_tracker_, key_config_, assets_, game_data_, ranking_, localization_, pending_audio_);
 }
 
 void Engine::render() {
     if (assets_loaded_) {
-        session_.render(framebuffer_, assets_, game_data_);
+        session_.render(framebuffer_, assets_, game_data_, localization_, text_renderer_);
         return;
     }
     render_diagnostic_fallback();

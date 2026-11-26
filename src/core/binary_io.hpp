@@ -13,13 +13,24 @@
 
 namespace smashset::detail {
 
+[[nodiscard]] inline std::uint16_t read_le_u16(std::span<const std::uint8_t> bytes,
+                                                std::size_t offset) noexcept {
+    return static_cast<std::uint16_t>(
+        static_cast<std::uint16_t>(bytes[offset]) |
+        (static_cast<std::uint16_t>(bytes[offset + 1U]) << 8U));
+}
+
+[[nodiscard]] inline std::uint32_t read_le_u32(std::span<const std::uint8_t> bytes,
+                                                std::size_t offset) noexcept {
+    return static_cast<std::uint32_t>(bytes[offset]) |
+           (static_cast<std::uint32_t>(bytes[offset + 1U]) << 8U) |
+           (static_cast<std::uint32_t>(bytes[offset + 2U]) << 16U) |
+           (static_cast<std::uint32_t>(bytes[offset + 3U]) << 24U);
+}
+
 [[nodiscard]] inline std::int32_t read_le_i32(std::span<const std::uint8_t> bytes,
                                               std::size_t offset) noexcept {
-    const std::uint32_t raw = static_cast<std::uint32_t>(bytes[offset]) |
-                              (static_cast<std::uint32_t>(bytes[offset + 1U]) << 8U) |
-                              (static_cast<std::uint32_t>(bytes[offset + 2U]) << 16U) |
-                              (static_cast<std::uint32_t>(bytes[offset + 3U]) << 24U);
-    return static_cast<std::int32_t>(raw);
+    return static_cast<std::int32_t>(read_le_u32(bytes, offset));
 }
 
 inline void write_le_i32(std::span<std::uint8_t> bytes,

@@ -10,7 +10,9 @@
 #include "core/game_data.hpp"
 #include "core/input.hpp"
 #include "core/key_config.hpp"
+#include "core/localization.hpp"
 #include "core/ranking.hpp"
+#include "core/text_renderer.hpp"
 #include "game/bg_scroller.hpp"
 #include "game/menu_assets.hpp"
 #include "game/menu_controller.hpp"
@@ -44,6 +46,7 @@ class MenuSession {
 public:
     void init(const MenuAssets& assets,
               const GameData& game_data,
+              const Localization& localization,
               std::uint32_t rng_seed,
               std::vector<AudioCommand>& audio_out);
 
@@ -52,9 +55,16 @@ public:
               const MenuAssets& assets,
               const GameData& game_data,
               const RankingData& ranking,
+              Localization& localization,
               std::vector<AudioCommand>& audio_out);
 
-    void render(Framebuffer& fb, const MenuAssets& assets, const GameData& game_data) const noexcept;
+    void render(Framebuffer& fb,
+                const MenuAssets& assets,
+                const GameData& game_data,
+                const Localization& localization,
+                ITextRenderer* text_renderer = nullptr) const noexcept;
+
+    void refresh_description(const RankingData& ranking, const Localization& localization);
 
     [[nodiscard]] SceneId current_scene() const noexcept { return scene_; }
     [[nodiscard]] std::size_t current_cursor() const noexcept { return menu_.cursor(); }
@@ -68,29 +78,35 @@ public:
 private:
     void enter_title(const MenuAssets& assets,
                      const GameData& game_data,
+                     const Localization& localization,
                      std::vector<AudioCommand>& audio_out);
 
     void enter_play_mode_select(const MenuAssets& assets,
                                 const GameData& game_data,
                                 const RankingData& ranking,
+                                const Localization& localization,
                                 std::vector<AudioCommand>& audio_out);
 
     void ensure_music(MusicTrack track,
                       const GameData& game_data,
                       std::vector<AudioCommand>& audio_out);
 
-    void push_title_description(std::size_t cursor);
-    void push_play_mode_description(std::size_t cursor, const RankingData& ranking);
+    void push_title_description(std::size_t cursor, const Localization& localization);
+    void push_play_mode_description(std::size_t cursor,
+                                    const RankingData& ranking,
+                                    const Localization& localization);
 
     void handle_title_confirm(std::size_t index,
                               const MenuAssets& assets,
                               const GameData& game_data,
                               const RankingData& ranking,
+                              const Localization& localization,
                               std::vector<AudioCommand>& audio_out);
 
     void handle_play_mode_confirm(std::size_t index,
                                   const MenuAssets& assets,
                                   const GameData& game_data,
+                                  const Localization& localization,
                                   std::vector<AudioCommand>& audio_out);
 
     [[nodiscard]] std::uint32_t next_random() noexcept;

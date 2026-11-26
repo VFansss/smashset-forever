@@ -16,9 +16,13 @@
 #include "core/audio_events.hpp"
 #include "core/engine.hpp"
 #include "core/input.hpp"
+#include "core/original_text_map.hpp"
+#include "core/text_keys.hpp"
+#include "core/text_renderer.hpp"
 #include "core/types.hpp"
 #include "platform/audio/music_player.hpp"
 #include "platform/audio/sound_player.hpp"
+#include "platform/text/text_renderer_factory.hpp"
 
 namespace {
 
@@ -29,6 +33,7 @@ constexpr std::uint64_t kMaxFrameDeltaNs = 250'000'000ULL;
 struct CliOptions {
     std::optional<std::filesystem::path> data_dir;
     std::optional<std::uint64_t> smoke_frames;
+    std::optional<smashset::Language> lang;
     bool play_midi = false;
     bool no_audio = false;
 };
@@ -42,12 +47,45 @@ struct AppContext {
     smashset::InputState input;
     std::unique_ptr<smashset::platform::IMusicPlayer> music_player;
     std::unique_ptr<smashset::platform::ISoundPlayer> sound_player;
+    std::unique_ptr<smashset::ITextRenderer> text_renderer;
 
     std::uint64_t last_ticks_ns = 0;
     std::uint64_t accumulator_ns = 0;
     std::uint64_t rendered_frames = 0;
     std::optional<std::uint64_t> smoke_frames;
 };
+
+[[nodiscard]] bool ascii_iequals(std::string_view a, std::string_view b) noexcept {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        auto ca = static_cast<unsigned char>(a[i]);
+        auto cb = static_cast<unsigned char>(b[i]);
+        if (ca >= 'A' && ca <= 'Z') {
+            ca = static_cast<unsigned char>(ca + ('a' - 'A'));
+        }
+        if (cb >= 'A' && cb <= 'Z') {
+            cb = static_cast<unsigned char>(cb + ('a' - 'A'));
+        }
+        if (ca != cb) {
+            return false;
+        }
+    }
+    return true;
+}
+
+[[nodiscard]] std::optional<smashset::Language> parse_language_code(
+    std::string_view code) noexcept {
+    if (ascii_iequals(code, "ja") || ascii_iequals(code, "jp") ||
+        ascii_iequals(code, "japanese")) {
+        return smashset::Language::Japanese;
+    }
+    if (ascii_iequals(code, "en") || ascii_iequals(code, "english")) {
+        return smashset::Language::English;
+    }
+    return std::nullopt;
+}
 
 [[nodiscard]] CliOptions parse_cli(int argc, char* argv[]) {
     CliOptions opts;
@@ -63,6 +101,8 @@ struct AppContext {
             if (ec == std::errc{} && ptr == count_sv.data() + count_sv.size()) {
                 opts.smoke_frames = parsed;
             }
+        } else if (arg == "--lang" && i + 1 < argc) {
+            opts.lang = parse_language_code(argv[++i]);
         } else if (arg == "--play-midi") {
             opts.play_midi = true;
         } else if (arg == "--no-audio") {
@@ -221,6 +261,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         env_dir = std::filesystem::path(env_val);
     }
 
+    std::optional<smashset::Language> requested_lang = opts.lang;
+    if (!requested_lang.has_value()) {
+        if (const char* env_lang = SDL_getenv("SMASHSET_LANG");
+            env_lang != nullptr && env_lang[0] != '\0') {
+            requested_lang = parse_language_code(env_lang);
+        }
+    }
+
     const auto data_root = smashset::AssetLocator::discover_data_root(
         opts.data_dir, env_dir, std::filesystem::current_path());
 
@@ -231,9 +279,21 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const auto seed = opts.smoke_frames.has_value()
                           ? 0x534D5348U
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
-    ctx->engine.init(data_root, seed);
+    ctx->engine.init(data_root, seed, smashset::platform::decode_shift_jis_to_utf8);
+    ctx->text_renderer = smashset::platform::create_platform_text_renderer();
+    ctx->engine.set_text_renderer(ctx->text_renderer.get());
+    if (requested_lang.has_value()) {
+        ctx->engine.set_language(*requested_lang);
+    }
+
     std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
+    std::cout << "[smashset] Language: "
+              << (ctx->engine.language() == smashset::Language::Japanese ? "JA" : "EN")
+              << " (Original JA strings: " << ctx->engine.localization().original_japanese_count()
+              << "/" << smashset::kOriginalJaStringRefs.size()
+              << ", Text renderer: "
+              << (ctx->text_renderer ? ctx->text_renderer->name() : "BitmapFont") << ")\n";
 
     if (want_audio && audio_ready) {
         ctx->music_player = smashset::platform::create_platform_music_player();
