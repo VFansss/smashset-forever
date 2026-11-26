@@ -10,13 +10,15 @@
 #include <iostream>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 
 #include "core/asset_locator.hpp"
+#include "core/audio_events.hpp"
 #include "core/engine.hpp"
+#include "core/input.hpp"
 #include "core/types.hpp"
 #include "platform/audio/music_player.hpp"
+#include "platform/audio/sound_player.hpp"
 
 namespace {
 
@@ -28,6 +30,7 @@ struct CliOptions {
     std::optional<std::filesystem::path> data_dir;
     std::optional<std::uint64_t> smoke_frames;
     bool play_midi = false;
+    bool no_audio = false;
 };
 
 struct AppContext {
@@ -38,6 +41,7 @@ struct AppContext {
     smashset::Engine engine;
     smashset::InputState input;
     std::unique_ptr<smashset::platform::IMusicPlayer> music_player;
+    std::unique_ptr<smashset::platform::ISoundPlayer> sound_player;
 
     std::uint64_t last_ticks_ns = 0;
     std::uint64_t accumulator_ns = 0;
@@ -61,47 +65,131 @@ struct AppContext {
             }
         } else if (arg == "--play-midi") {
             opts.play_midi = true;
+        } else if (arg == "--no-audio") {
+            opts.no_audio = true;
         }
     }
     return opts;
 }
 
-void update_key_state(smashset::InputState& input, SDL_Scancode scancode, bool down) {
+[[nodiscard]] std::optional<std::uint8_t> sdl_scancode_to_dik(SDL_Scancode scancode) noexcept {
+    using namespace smashset::dik;
     switch (scancode) {
-        case SDL_SCANCODE_UP:
-        case SDL_SCANCODE_W:
-            input.up = down;
-            break;
-        case SDL_SCANCODE_DOWN:
-        case SDL_SCANCODE_S:
-            input.down = down;
-            break;
-        case SDL_SCANCODE_LEFT:
-        case SDL_SCANCODE_A:
-            input.left = down;
-            break;
-        case SDL_SCANCODE_RIGHT:
-        case SDL_SCANCODE_D:
-            input.right = down;
-            break;
-        case SDL_SCANCODE_SPACE:
-            input.smash = down;
-            break;
-        case SDL_SCANCODE_RETURN:
-        case SDL_SCANCODE_KP_ENTER:
-            input.confirm = down;
-            break;
-        case SDL_SCANCODE_ESCAPE:
-            if (down) {
-                input.cancel = true;
-                input.quit_requested = true;
-            } else {
-                input.cancel = false;
-            }
-            break;
-        default:
-            break;
+        case SDL_SCANCODE_ESCAPE: return kEscape;
+        case SDL_SCANCODE_1: return k1;
+        case SDL_SCANCODE_2: return k2;
+        case SDL_SCANCODE_3: return k3;
+        case SDL_SCANCODE_4: return k4;
+        case SDL_SCANCODE_5: return k5;
+        case SDL_SCANCODE_6: return k6;
+        case SDL_SCANCODE_7: return k7;
+        case SDL_SCANCODE_8: return k8;
+        case SDL_SCANCODE_9: return k9;
+        case SDL_SCANCODE_0: return k0;
+        case SDL_SCANCODE_BACKSPACE: return kBackspace;
+        case SDL_SCANCODE_TAB: return kTab;
+        case SDL_SCANCODE_Q: return kQ;
+        case SDL_SCANCODE_W: return kW;
+        case SDL_SCANCODE_E: return kE;
+        case SDL_SCANCODE_R: return kR;
+        case SDL_SCANCODE_T: return kT;
+        case SDL_SCANCODE_Y: return kY;
+        case SDL_SCANCODE_U: return kU;
+        case SDL_SCANCODE_I: return kI;
+        case SDL_SCANCODE_O: return kO;
+        case SDL_SCANCODE_P: return kP;
+        case SDL_SCANCODE_RETURN: return kReturn;
+        case SDL_SCANCODE_LCTRL: return kLControl;
+        case SDL_SCANCODE_A: return kA;
+        case SDL_SCANCODE_S: return kS;
+        case SDL_SCANCODE_D: return kD;
+        case SDL_SCANCODE_F: return kF;
+        case SDL_SCANCODE_G: return kG;
+        case SDL_SCANCODE_H: return kH;
+        case SDL_SCANCODE_J: return kJ;
+        case SDL_SCANCODE_K: return kK;
+        case SDL_SCANCODE_L: return kL;
+        case SDL_SCANCODE_LSHIFT: return kLShift;
+        case SDL_SCANCODE_Z: return kZ;
+        case SDL_SCANCODE_X: return kX;
+        case SDL_SCANCODE_C: return kC;
+        case SDL_SCANCODE_V: return kV;
+        case SDL_SCANCODE_B: return kB;
+        case SDL_SCANCODE_N: return kN;
+        case SDL_SCANCODE_M: return kM;
+        case SDL_SCANCODE_RSHIFT: return kRShift;
+        case SDL_SCANCODE_LALT: return kLAlt;
+        case SDL_SCANCODE_SPACE: return kSpace;
+        case SDL_SCANCODE_CAPSLOCK: return kCapital;
+        case SDL_SCANCODE_F1: return kF1;
+        case SDL_SCANCODE_F2: return kF2;
+        case SDL_SCANCODE_F3: return kF3;
+        case SDL_SCANCODE_F4: return kF4;
+        case SDL_SCANCODE_F5: return kF5;
+        case SDL_SCANCODE_F6: return kF6;
+        case SDL_SCANCODE_F7: return kF7;
+        case SDL_SCANCODE_F8: return kF8;
+        case SDL_SCANCODE_F9: return kF9;
+        case SDL_SCANCODE_F10: return kF10;
+        case SDL_SCANCODE_KP_7: return kNumpad7;
+        case SDL_SCANCODE_KP_8: return kNumpad8;
+        case SDL_SCANCODE_KP_9: return kNumpad9;
+        case SDL_SCANCODE_KP_4: return kNumpad4;
+        case SDL_SCANCODE_KP_5: return kNumpad5;
+        case SDL_SCANCODE_KP_6: return kNumpad6;
+        case SDL_SCANCODE_KP_1: return kNumpad1;
+        case SDL_SCANCODE_KP_2: return kNumpad2;
+        case SDL_SCANCODE_KP_3: return kNumpad3;
+        case SDL_SCANCODE_KP_0: return kNumpad0;
+        case SDL_SCANCODE_F11: return kF11;
+        case SDL_SCANCODE_F12: return kF12;
+        case SDL_SCANCODE_KP_ENTER: return kNumpadEnter;
+        case SDL_SCANCODE_RCTRL: return kRControl;
+        case SDL_SCANCODE_RALT: return kRAlt;
+        case SDL_SCANCODE_UP: return kUp;
+        case SDL_SCANCODE_LEFT: return kLeft;
+        case SDL_SCANCODE_RIGHT: return kRight;
+        case SDL_SCANCODE_DOWN: return kDown;
+        case SDL_SCANCODE_LGUI: return kLWin;
+        default: return std::nullopt;
     }
+}
+
+void dispatch_audio_commands(AppContext& ctx) {
+    for (const auto& cmd : ctx.engine.take_audio_commands()) {
+        switch (cmd.type) {
+            case smashset::AudioCommandType::PlayMusic: {
+                const auto path =
+                    ctx.engine.resolve_asset(smashset::music_track_relative_path(cmd.music_track));
+                if (path.has_value()) {
+                    ctx.music_player->play(*path, cmd.loop);
+                }
+                break;
+            }
+            case smashset::AudioCommandType::StopMusic:
+                ctx.music_player->stop();
+                break;
+            case smashset::AudioCommandType::PlaySfx:
+                ctx.sound_player->play(cmd.sfx_id);
+                break;
+        }
+    }
+}
+
+std::size_t preload_sound_effects(const smashset::Engine& engine,
+                                  smashset::platform::ISoundPlayer& player) {
+    if (!player.is_available()) {
+        return 0;
+    }
+    std::size_t loaded = 0;
+    for (std::size_t raw = smashset::kSfxMinId; raw <= smashset::kSfxMaxId; ++raw) {
+        const auto id = static_cast<smashset::SfxId>(raw);
+        const auto path = engine.resolve_asset(smashset::sfx_relative_path(id));
+        if (path.has_value() && player.load(id, *path)) {
+            ++loaded;
+        }
+    }
+    return loaded;
 }
 
 }  // namespace
@@ -111,6 +199,21 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 
     const CliOptions opts = parse_cli(argc, argv);
     ctx->smoke_frames = opts.smoke_frames;
+
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Log("SDL_Init(VIDEO) failed: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    const bool want_audio =
+        !opts.no_audio && (!opts.smoke_frames.has_value() || opts.play_midi);
+    bool audio_ready = false;
+    if (want_audio) {
+        audio_ready = SDL_InitSubSystem(SDL_INIT_AUDIO);
+        if (!audio_ready) {
+            SDL_Log("SDL audio unavailable (%s); continuing without sound.", SDL_GetError());
+        }
+    }
 
     std::optional<std::filesystem::path> env_dir;
     if (const char* env_val = SDL_getenv("SMASHSET_DATA_DIR");
@@ -125,31 +228,29 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
               << (data_root.has_value() ? data_root->string() : "<not found; diagnostic mode>")
               << '\n';
 
-    ctx->engine.init(data_root);
-    std::cout << "[smashset] POC assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
+    const auto seed = opts.smoke_frames.has_value()
+                          ? 0x534D5348U
+                          : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
+    ctx->engine.init(data_root, seed);
+    std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
 
-    if (opts.play_midi) {
+    if (want_audio && audio_ready) {
         ctx->music_player = smashset::platform::create_platform_music_player();
+        ctx->sound_player = smashset::platform::create_sdl_sound_player();
     } else {
         ctx->music_player = smashset::platform::create_null_music_player();
-    }
-    std::cout << "[smashset] Music backend: " << ctx->music_player->name() << '\n';
-
-    if (opts.play_midi) {
-        if (const auto midi_path = ctx->engine.resolve_asset("Data/MIDI/Title.mid")) {
-            const bool started = ctx->music_player->play(*midi_path, true);
-            std::cout << "[smashset] MIDI Title.mid playback: " << (started ? "started" : "failed")
-                      << '\n';
-        }
+        ctx->sound_player = smashset::platform::create_null_sound_player();
     }
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        SDL_Log("SDL_Init failed: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
+    const std::size_t wav_count = preload_sound_effects(ctx->engine, *ctx->sound_player);
+    std::cout << "[smashset] Music backend: " << ctx->music_player->name()
+              << ", SFX backend: " << ctx->sound_player->name() << " (" << wav_count
+              << " WAVs loaded)\n";
 
-    if (!SDL_CreateWindowAndRenderer("SmashSet Forever - Phase 0 POC",
+    dispatch_audio_commands(*ctx);
+
+    if (!SDL_CreateWindowAndRenderer("SmashSet Forever",
                                      smashset::kDefaultScreenWidth,
                                      smashset::kDefaultScreenHeight,
                                      SDL_WINDOW_RESIZABLE,
@@ -198,13 +299,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             ctx->input.quit_requested = true;
             return SDL_APP_SUCCESS;
         case SDL_EVENT_KEY_DOWN:
-            update_key_state(ctx->input, event->key.scancode, true);
-            if (ctx->input.quit_requested) {
-                return SDL_APP_SUCCESS;
+            if (const auto dik_code = sdl_scancode_to_dik(event->key.scancode)) {
+                ctx->input.keys[*dik_code] = true;
             }
             break;
         case SDL_EVENT_KEY_UP:
-            update_key_state(ctx->input, event->key.scancode, false);
+            if (const auto dik_code = sdl_scancode_to_dik(event->key.scancode)) {
+                ctx->input.keys[*dik_code] = false;
+            }
             break;
         default:
             break;
@@ -227,11 +329,22 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     if (ctx->smoke_frames.has_value()) {
         // Step deterministically once per smoke frame regardless of host frame speed.
         ctx->engine.tick(ctx->input);
+        dispatch_audio_commands(*ctx);
     } else {
         while (ctx->accumulator_ns >= kFixedStepNs) {
             ctx->engine.tick(ctx->input);
+            dispatch_audio_commands(*ctx);
             ctx->accumulator_ns -= kFixedStepNs;
+            if (ctx->engine.quit_requested()) {
+                break;
+            }
         }
+    }
+
+    if (ctx->engine.quit_requested()) {
+        ctx->music_player->stop();
+        ctx->sound_player->stop_all();
+        return SDL_APP_SUCCESS;
     }
 
     ctx->engine.render();
@@ -267,6 +380,9 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
         return;
     }
 
+    if (ctx->sound_player) {
+        ctx->sound_player->stop_all();
+    }
     if (ctx->music_player) {
         ctx->music_player->stop();
     }

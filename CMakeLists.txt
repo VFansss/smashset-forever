@@ -23,12 +23,21 @@ endfunction()
 
 add_library(smashset_core STATIC
     src/core/asset_locator.cpp
+    src/core/audio_events.cpp
+    src/core/bitmap_font.cpp
     src/core/bmp_loader.cpp
     src/core/engine.cpp
     src/core/framebuffer.cpp
+    src/core/game_data.cpp
     src/core/input.cpp
     src/core/key_config.cpp
     src/core/palette_config.cpp
+    src/core/ranking.cpp
+    src/game/bg_scroller.cpp
+    src/game/menu_controller.cpp
+    src/game/menu_window.cpp
+    src/game/message_log.cpp
+    src/game/scenes.cpp
 )
 target_include_directories(smashset_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -55,6 +64,8 @@ if(SMASHSET_BUILD_APP)
 
     add_library(smashset_platform STATIC
         src/platform/audio/null_music_player.cpp
+        src/platform/audio/null_sound_player.cpp
+        src/platform/audio/sdl_sound_player.cpp
     )
     if(WIN32)
         target_sources(smashset_platform PRIVATE
@@ -62,7 +73,10 @@ if(SMASHSET_BUILD_APP)
         )
         target_link_libraries(smashset_platform PRIVATE winmm)
     endif()
-    target_link_libraries(smashset_platform PUBLIC smashset_core)
+    target_link_libraries(smashset_platform
+        PUBLIC smashset_core
+        PRIVATE SDL3::SDL3
+    )
     smashset_apply_warnings(smashset_platform)
 
     add_executable(smashset
@@ -81,12 +95,16 @@ if(SMASHSET_BUILD_TESTS)
 
     add_executable(smashset_tests
         tests/test_asset_locator.cpp
+        tests/test_bitmap_font.cpp
         tests/test_bmp_loader.cpp
         tests/test_framebuffer.cpp
+        tests/test_game_data.cpp
         tests/test_input.cpp
         tests/test_key_config.cpp
         tests/test_main.cpp
+        tests/test_menu_scenes.cpp
         tests/test_palette_config.cpp
+        tests/test_ranking.cpp
     )
     target_link_libraries(smashset_tests PRIVATE smashset_core)
     target_compile_definitions(smashset_tests PRIVATE

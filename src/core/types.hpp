@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -36,6 +37,7 @@ struct InputState {
     bool confirm = false;
     bool cancel = false;
     bool quit_requested = false;
+    std::array<bool, 256> keys{};
 };
 
 template <typename T>

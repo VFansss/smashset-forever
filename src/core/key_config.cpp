@@ -1,8 +1,9 @@
 #include "core/key_config.hpp"
 
-#include <fstream>
 #include <string>
-#include <vector>
+
+#include "core/binary_io.hpp"
+#include "core/input.hpp"
 
 namespace smashset {
 
@@ -35,17 +36,17 @@ void encode_player(const PlayerKeyBindings& in, std::span<std::uint8_t, 8> raw) 
 KeyConfig default_key_config() noexcept {
     // Verified default DirectInput scancodes from SmashSet.exe (0x0040bc1d).
     KeyConfig cfg;
-    cfg.p1.up = 0xC8U;      // DIK_UP
-    cfg.p1.down = 0xD0U;    // DIK_DOWN
-    cfg.p1.left = 0xCBU;    // DIK_LEFT
-    cfg.p1.right = 0xCDU;   // DIK_RIGHT
-    cfg.p1.action = {0x39U, 0x39U, 0x39U, 0x39U};  // DIK_SPACE
+    cfg.p1.up = dik::kUp;
+    cfg.p1.down = dik::kDown;
+    cfg.p1.left = dik::kLeft;
+    cfg.p1.right = dik::kRight;
+    cfg.p1.action = {dik::kSpace, dik::kSpace, dik::kSpace, dik::kSpace};
 
-    cfg.p2.up = 0x1EU;      // DIK_A
-    cfg.p2.down = 0x2CU;    // DIK_Z
-    cfg.p2.left = 0x4BU;    // DIK_NUMPAD4
-    cfg.p2.right = 0x4DU;   // DIK_NUMPAD6
-    cfg.p2.action = {0x9CU, 0x9CU, 0x9CU, 0x9CU};  // DIK_NUMPADENTER
+    cfg.p2.up = dik::kA;
+    cfg.p2.down = dik::kZ;
+    cfg.p2.left = dik::kNumpad4;
+    cfg.p2.right = dik::kNumpad6;
+    cfg.p2.action = {dik::kNumpadEnter, dik::kNumpadEnter, dik::kNumpadEnter, dik::kNumpadEnter};
     return cfg;
 }
 
@@ -71,25 +72,11 @@ std::array<std::uint8_t, kKeyConfigByteSize> serialize_key_config(
 }
 
 Result<KeyConfig> load_key_config_from_file(const std::filesystem::path& path) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file) {
-        return Result<KeyConfig>::failure("Failed to open KeyConf file: " + path.string());
+    auto bytes = detail::read_binary_file(path, "KeyConf");
+    if (!bytes.ok()) {
+        return Result<KeyConfig>::failure(bytes.error());
     }
-
-    const std::ifstream::pos_type size = file.tellg();
-    if (size < 0) {
-        return Result<KeyConfig>::failure("Failed to determine KeyConf file size: " +
-                                          path.string());
-    }
-
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
-    file.seekg(0, std::ios::beg);
-    if (!bytes.empty() &&
-        !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
-        return Result<KeyConfig>::failure("Failed to read KeyConf file: " + path.string());
-    }
-
-    return parse_key_config(bytes);
+    return parse_key_config(bytes.value());
 }
 
 }  // namespace smashset

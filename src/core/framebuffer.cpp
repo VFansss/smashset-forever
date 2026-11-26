@@ -70,11 +70,26 @@ struct ClippedBlit {
                                                    std::int32_t dst_x,
                                                    std::int32_t dst_y,
                                                    std::int32_t dst_width,
-                                                   std::int32_t dst_height) noexcept {
+                                                   std::int32_t dst_height,
+                                                   std::optional<Rect> clip_rect) noexcept {
     if (src.width <= 0 || src.height <= 0 || src.pixels.empty()) {
         return std::nullopt;
     }
     if (src_rect.w <= 0 || src_rect.h <= 0 || dst_width <= 0 || dst_height <= 0) {
+        return std::nullopt;
+    }
+
+    std::int32_t bound_x0 = 0;
+    std::int32_t bound_y0 = 0;
+    std::int32_t bound_x1 = dst_width;
+    std::int32_t bound_y1 = dst_height;
+    if (clip_rect.has_value()) {
+        bound_x0 = std::max<std::int32_t>(bound_x0, clip_rect->x);
+        bound_y0 = std::max<std::int32_t>(bound_y0, clip_rect->y);
+        bound_x1 = std::min<std::int32_t>(bound_x1, clip_rect->x + clip_rect->w);
+        bound_y1 = std::min<std::int32_t>(bound_y1, clip_rect->y + clip_rect->h);
+    }
+    if (bound_x0 >= bound_x1 || bound_y0 >= bound_y1) {
         return std::nullopt;
     }
 
@@ -97,27 +112,78 @@ struct ClippedBlit {
         out.copy_h = src.height - out.sy;
     }
 
-    if (out.dx < 0) {
-        out.sx -= out.dx;
-        out.copy_w += out.dx;
-        out.dx = 0;
+    if (out.dx < bound_x0) {
+        const std::int32_t delta = bound_x0 - out.dx;
+        out.sx += delta;
+        out.copy_w -= delta;
+        out.dx = bound_x0;
     }
-    if (out.dy < 0) {
-        out.sy -= out.dy;
-        out.copy_h += out.dy;
-        out.dy = 0;
+    if (out.dy < bound_y0) {
+        const std::int32_t delta = bound_y0 - out.dy;
+        out.sy += delta;
+        out.copy_h -= delta;
+        out.dy = bound_y0;
     }
-    if (out.dx + out.copy_w > dst_width) {
-        out.copy_w = dst_width - out.dx;
+    if (out.dx + out.copy_w > bound_x1) {
+        out.copy_w = bound_x1 - out.dx;
     }
-    if (out.dy + out.copy_h > dst_height) {
-        out.copy_h = dst_height - out.dy;
+    if (out.dy + out.copy_h > bound_y1) {
+        out.copy_h = bound_y1 - out.dy;
     }
 
     if (out.copy_w <= 0 || out.copy_h <= 0) {
         return std::nullopt;
     }
     return out;
+}
+
+[[nodiscard]] Color32 apply_font_tint(Color32 px, Color32 tint) noexcept {
+    const std::uint8_t peak = std::max({px.r, px.g, px.b});
+    // Preserve dark glyph outlines similar to GDI 0x323232 borders.
+    if (peak <= 40U) {
+        return Color32{40, 40, 40, 255};
+    }
+    return Color32{
+        static_cast<std::uint8_t>((static_cast<std::uint32_t>(tint.r) * peak) / 255U),
+        static_cast<std::uint8_t>((static_cast<std::uint32_t>(tint.g) * peak) / 255U),
+        static_cast<std::uint8_t>((static_cast<std::uint32_t>(tint.b) * peak) / 255U),
+        255,
+    };
+}
+
+void blit_rgb_color_key_impl(std::vector<Color32>& dst_pixels,
+                             std::int32_t dst_width,
+                             std::int32_t dst_height,
+                             const BmpImage& src,
+                             Rect src_rect,
+                             std::int32_t dst_x,
+                             std::int32_t dst_y,
+                             Color32 transparent_rgb,
+                             std::optional<Color32> tint,
+                             std::optional<Rect> clip_rect) noexcept {
+    const auto clipped = clip_blit(src, src_rect, dst_x, dst_y, dst_width, dst_height, clip_rect);
+    if (!clipped.has_value()) {
+        return;
+    }
+
+    for (std::int32_t row = 0; row < clipped->copy_h; ++row) {
+        const std::size_t src_row =
+            static_cast<std::size_t>(clipped->sy + row) * static_cast<std::size_t>(src.width) +
+            static_cast<std::size_t>(clipped->sx);
+        const std::size_t dst_row =
+            static_cast<std::size_t>(clipped->dy + row) * static_cast<std::size_t>(dst_width) +
+            static_cast<std::size_t>(clipped->dx);
+
+        for (std::int32_t col = 0; col < clipped->copy_w; ++col) {
+            const Color32 px = src.pixels[src_row + static_cast<std::size_t>(col)];
+            if (px.r == transparent_rgb.r && px.g == transparent_rgb.g &&
+                px.b == transparent_rgb.b) {
+                continue;
+            }
+            dst_pixels[dst_row + static_cast<std::size_t>(col)] =
+                tint.has_value() ? apply_font_tint(px, *tint) : px;
+        }
+    }
 }
 
 }  // namespace
@@ -127,7 +193,7 @@ void Framebuffer::blit_image(const BmpImage& src,
                              std::int32_t dst_x,
                              std::int32_t dst_y,
                              std::optional<std::uint8_t> color_key_index) noexcept {
-    const auto clipped = clip_blit(src, src_rect, dst_x, dst_y, width_, height_);
+    const auto clipped = clip_blit(src, src_rect, dst_x, dst_y, width_, height_, std::nullopt);
     if (!clipped.has_value()) {
         return;
     }
@@ -163,29 +229,37 @@ void Framebuffer::blit_image_color_key(const BmpImage& src,
                                        Rect src_rect,
                                        std::int32_t dst_x,
                                        std::int32_t dst_y,
-                                       Color32 transparent_rgb) noexcept {
-    const auto clipped = clip_blit(src, src_rect, dst_x, dst_y, width_, height_);
-    if (!clipped.has_value()) {
-        return;
-    }
+                                       Color32 transparent_rgb,
+                                       std::optional<Rect> clip_rect) noexcept {
+    blit_rgb_color_key_impl(pixels_,
+                            width_,
+                            height_,
+                            src,
+                            src_rect,
+                            dst_x,
+                            dst_y,
+                            transparent_rgb,
+                            std::nullopt,
+                            clip_rect);
+}
 
-    for (std::int32_t row = 0; row < clipped->copy_h; ++row) {
-        const std::size_t src_row =
-            static_cast<std::size_t>(clipped->sy + row) * static_cast<std::size_t>(src.width) +
-            static_cast<std::size_t>(clipped->sx);
-        const std::size_t dst_row =
-            static_cast<std::size_t>(clipped->dy + row) * static_cast<std::size_t>(width_) +
-            static_cast<std::size_t>(clipped->dx);
-
-        for (std::int32_t col = 0; col < clipped->copy_w; ++col) {
-            const Color32 px = src.pixels[src_row + static_cast<std::size_t>(col)];
-            if (px.r == transparent_rgb.r && px.g == transparent_rgb.g &&
-                px.b == transparent_rgb.b) {
-                continue;
-            }
-            pixels_[dst_row + static_cast<std::size_t>(col)] = px;
-        }
-    }
+void Framebuffer::blit_image_tinted_color_key(const BmpImage& src,
+                                              Rect src_rect,
+                                              std::int32_t dst_x,
+                                              std::int32_t dst_y,
+                                              Color32 tint,
+                                              Color32 transparent_rgb,
+                                              std::optional<Rect> clip_rect) noexcept {
+    blit_rgb_color_key_impl(pixels_,
+                            width_,
+                            height_,
+                            src,
+                            src_rect,
+                            dst_x,
+                            dst_y,
+                            transparent_rgb,
+                            tint,
+                            clip_rect);
 }
 
 std::uint64_t Framebuffer::fnv1a_hash() const noexcept {

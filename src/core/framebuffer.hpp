@@ -33,7 +33,16 @@ public:
                               Rect src_rect,
                               std::int32_t dst_x,
                               std::int32_t dst_y,
-                              Color32 transparent_rgb = Color32{0, 0, 0, 255}) noexcept;
+                              Color32 transparent_rgb = Color32{0, 0, 0, 255},
+                              std::optional<Rect> clip_rect = std::nullopt) noexcept;
+
+    void blit_image_tinted_color_key(const BmpImage& src,
+                                     Rect src_rect,
+                                     std::int32_t dst_x,
+                                     std::int32_t dst_y,
+                                     Color32 tint,
+                                     Color32 transparent_rgb = Color32{0, 0, 0, 255},
+                                     std::optional<Rect> clip_rect = std::nullopt) noexcept;
 
     [[nodiscard]] std::uint64_t fnv1a_hash() const noexcept;
 
