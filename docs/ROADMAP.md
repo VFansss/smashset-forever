@@ -16,8 +16,9 @@
 ## Phase 2 — Menus, Save Files & Audio SFX (In Progress)
 - [x] Reverse engineer bitmap font rendering (`Font1..4.bmp`, `FontMini.bmp`), scrolling background (`CBgScroller`), morphing window (`CMenuWindow`), and description log (`CMessageLog`).
 - [x] Implement exact binary parsers/serializers for `Save/GameData.sav` and `Save/Ranking.sav`.
-- [x] Implement main menu (`TitleScene`), inner play mode menu (`PlayModeSelectScene` with unlock gating), BGM switching, and clean exit (`EXIT` / `ESC`).
+- [x] Implement main menu (`TitleScene`), inner play mode menu (`PlayModeSelectScene` with unlock gating), BGM switching (async non-blocking Win32 MCI worker thread), and clean exit (`EXIT` / `ESC`).
 - [x] Add cross-platform `.wav` sound effect playback via SDL3 for all 51 `Data/WAVE/*.wav` files.
+- [x] Add key-value localization (`EN` default + runtime PE VA extraction for original `JA`), live `F2` language toggle, and 1:1 Windows `"ＭＳ ゴシック"` outlined text renderer.
 - [ ] Implement `KeyConfScene`, `KeyItemScene`, `OptionScene`, `Save/KeyItemSet.sav`, and in-game ranking views (`FontM1..3.bmp`).
 
 ## Phase 3 — Gameplay Physics, Stages, Items & Bosses
@@ -28,6 +29,13 @@
 
 ## Phase 4 — Cross-Platform Expansion & Parity Verification
 - [ ] Verify native builds and asset resolution on Linux and macOS.
-- [ ] Replace Windows-only MCI MIDI dependency with a portable music solution behind `IMusicPlayer`.
 - [ ] Add Emscripten (WebAssembly) CMake preset and browser storage/virtual FS support.
 - [ ] Add Android SDL3 packaging and touch/controller mapping.
+
+## TODO — Cross-Platform
+- [ ] Replace Windows-only GDI `"ＭＳ ゴシック"` text renderer (`Win32GdiTextRenderer`) with a portable software Japanese/Unicode rasterizer (e.g., Public Domain 16x16 bitmap font or `stb_truetype` font bundle) for Linux, macOS, Browser (Emscripten/WASM), and Android.
+- [ ] Replace Windows-only MCI worker-thread music player (`Win32MidiMusicPlayer`) with a portable in-memory MIDI/audio synthesizer behind `IMusicPlayer` for Linux, macOS, Browser (Emscripten/WASM), and Android.
+- [ ] Replace Win32 CP932 (`MultiByteToWideChar(932)`) Shift-JIS decoder with a portable Shift-JIS -> UTF-8 lookup table so runtime Japanese extraction from `SmashSet.exe` works cleanly across all platforms.
+
+## TODO — Localization & Translations
+- [ ] Expand localization pipeline: support external translation files, additional community languages (e.g., Italian), and a persistent `LANGUAGE` selector inside `OptionScene` stored in an engine config file without altering the 13-byte `Save/GameData.sav` layout.
