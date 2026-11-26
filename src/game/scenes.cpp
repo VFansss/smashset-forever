@@ -105,7 +105,10 @@ void MenuSession::init(const MenuAssets& assets,
     last_action_ = MenuAction::None;
     quit_requested_ = false;
     debug_mode_ = false;
+    infinite_items_mode_ = false;
     debug_detector_.reset();
+    infinite_items_detector_.reset();
+    trial_.set_infinite_items(false);
     saved_window_rect_ = WindowRect{320, 240, 0, 0};
     active_music_.reset();
     option_cursor_ = 0;
@@ -130,6 +133,30 @@ void MenuSession::activate_debug_mode(KeyItemSet& key_items,
     debug_detector_.reset();
     last_action_ = MenuAction::EnableDebugMode;
     log_.push_line(std::string(localization.get(TextKey::NoticeDebugUnlocked)), TextColor::Yellow);
+    if (play_sfx) {
+        audio_out.push_back(AudioCommand::play_sfx(SfxId::GetKeyItem));
+    }
+}
+
+void MenuSession::activate_infinite_items_mode(const KeyItemSet& key_items,
+                                               const Localization& localization,
+                                               std::vector<AudioCommand>& audio_out,
+                                               bool play_sfx) {
+    if (infinite_items_mode_) {
+        return;
+    }
+    infinite_items_mode_ = true;
+    infinite_items_detector_.reset();
+    trial_.set_infinite_items(true);
+    if (scene_ == SceneId::Trial) {
+        trial_.refill_charges_for_infinite_items(key_items);
+        trial_.push_notice(
+            TextKey::NoticeInfiniteItemsEnabled, localization, TextColor::Yellow);
+    } else {
+        last_action_ = MenuAction::EnableInfiniteItems;
+        log_.push_line(
+            std::string(localization.get(TextKey::NoticeInfiniteItemsEnabled)), TextColor::Yellow);
+    }
     if (play_sfx) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::GetKeyItem));
     }
@@ -450,6 +477,7 @@ void MenuSession::handle_play_mode_confirm(std::size_t index,
             menu_.close_from(saved_window_rect_, 320, 200);
             scene_ = SceneId::Trial;
             last_action_ = MenuAction::StartTrial;
+            trial_.set_infinite_items(infinite_items_mode_);
             trial_.init(assets,
                         gameplay_assets,
                         stage_styles,
@@ -662,6 +690,10 @@ void MenuSession::tick(const KeyStateTracker& keys,
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Pi));
         save_requests.save_forever_config = true;
         refresh_description(ranking, key_items, localization);
+    }
+
+    if (!infinite_items_mode_ && infinite_items_detector_.feed_keyboard(keys)) {
+        activate_infinite_items_mode(key_items, localization, audio_out, true);
     }
 
     if (scene_ == SceneId::Trial) {
@@ -1034,6 +1066,16 @@ void MenuSession::render(Framebuffer& fb,
         const Color32 dot_color = text_color_rgb(kBlinkColors[debug_blink_frame_ % 4U]);
         fb.fill_rect(Rect{623, 463, 10, 10}, kColorKeyBlack);
         fb.fill_rect(Rect{624, 464, 8, 8}, dot_color);
+    }
+
+    if (infinite_items_mode_) {
+        constexpr std::array<TextColor, 2> kCheatColors{{
+            TextColor::Cyan,
+            TextColor::Green,
+        }};
+        const Color32 dot_color = text_color_rgb(kCheatColors[(debug_blink_frame_ / 8U) % 2U]);
+        fb.fill_rect(Rect{611, 463, 10, 10}, kColorKeyBlack);
+        fb.fill_rect(Rect{612, 464, 8, 8}, dot_color);
     }
 }
 

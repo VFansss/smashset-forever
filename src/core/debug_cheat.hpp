@@ -24,6 +24,19 @@ inline constexpr std::array<std::uint8_t, 10> kDefaultDebugCheatSequence{{
     dik::kG,
 }};
 
+/// Cheat keyboard sequence: typing "smashitem" preserves equipped Key Item charges.
+inline constexpr std::array<std::uint8_t, 9> kInfiniteItemsCheatSequence{{
+    dik::kS,
+    dik::kM,
+    dik::kA,
+    dik::kS,
+    dik::kH,
+    dik::kI,
+    dik::kT,
+    dik::kE,
+    dik::kM,
+}};
+
 /// Recognizes an activation input token sequence (keyboard on PC or future platform sequences).
 class DebugCheatDetector {
 public:

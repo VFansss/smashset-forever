@@ -212,6 +212,11 @@ void Engine::enable_debug_mode(bool play_sfx) {
     session_.activate_debug_mode(key_item_set_, localization_, pending_audio_, play_sfx);
 }
 
+void Engine::enable_infinite_items_mode(bool play_sfx) {
+    session_.activate_infinite_items_mode(
+        key_item_set_, localization_, pending_audio_, play_sfx);
+}
+
 void Engine::flush_save_requests(const SessionSaveRequests& requests) {
     if (!locator_.has_value() || session_.debug_mode()) {
         return;

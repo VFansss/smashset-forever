@@ -53,6 +53,7 @@ enum class TextKey : std::uint16_t {
     NoticePanicStub,
     NoticeGunStub,
     NoticeDebugUnlocked,
+    NoticeInfiniteItemsEnabled,
 
     OptionLabelSight,
     OptionLabelBgm,

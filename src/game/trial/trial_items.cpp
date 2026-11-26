@@ -579,7 +579,9 @@ void TrialSession::tick_falling_items(KeyItemSet& key_items,
                     const auto shield_idx = static_cast<std::size_t>(item.item_id);
                     if (shield_idx < kKeyItemCount && key_items.is_equipped(shield_idx) &&
                         remaining_charges_[shield_idx] > 0) {
-                        --remaining_charges_[shield_idx];
+                        if (!infinite_items_) {
+                            --remaining_charges_[shield_idx];
+                        }
                         const auto shield_log = static_cast<TextKey>(
                             static_cast<std::uint16_t>(TextKey::LogKeyReflectDeath) +
                             static_cast<std::uint16_t>(item.item_id - 6));
@@ -660,7 +662,9 @@ void TrialSession::tick_hotbar_keys(const KeyStateTracker& keys,
             continue;
         }
 
-        --remaining_charges_[u_idx];
+        if (!infinite_items_) {
+            --remaining_charges_[u_idx];
+        }
         const double gap = (slot >= 4U) ? 15.0 : 0.0;
         const double cx = 348.0 + gap + static_cast<double>(slot) * 36.0;
         spawn_radial_star1_burst(upper_effects_, cx, 34.0, 36, 6.0, 8, 30);

@@ -51,6 +51,7 @@ enum class MenuAction : std::uint8_t {
     ReturnToTitle,
     ReturnToPlayModeSelect,
     EnableDebugMode,
+    EnableInfiniteItems,
 };
 
 /// Deferred persistence signals emitted by pure scenes (never written in debug mode).
@@ -100,12 +101,18 @@ public:
                              std::vector<AudioCommand>& audio_out,
                              bool play_sfx);
 
+    void activate_infinite_items_mode(const KeyItemSet& key_items,
+                                      const Localization& localization,
+                                      std::vector<AudioCommand>& audio_out,
+                                      bool play_sfx);
+
     [[nodiscard]] SceneId current_scene() const noexcept { return scene_; }
     [[nodiscard]] std::size_t current_cursor() const noexcept { return menu_.cursor(); }
     [[nodiscard]] std::size_t option_cursor() const noexcept { return option_cursor_; }
     [[nodiscard]] std::size_t key_item_cursor() const noexcept { return key_item_cursor_; }
     [[nodiscard]] bool is_menu_open() const noexcept { return menu_.is_open(); }
     [[nodiscard]] bool debug_mode() const noexcept { return debug_mode_; }
+    [[nodiscard]] bool infinite_items_mode() const noexcept { return infinite_items_mode_; }
     [[nodiscard]] MenuAction last_action() const noexcept { return last_action_; }
     [[nodiscard]] bool quit_requested() const noexcept { return quit_requested_; }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return bg_; }
@@ -207,11 +214,14 @@ private:
     MenuAction last_action_ = MenuAction::None;
     bool quit_requested_ = false;
     bool debug_mode_ = false;
+    bool infinite_items_mode_ = false;
     BgScroller bg_;
     MessageLog log_;
     MenuController menu_;
     TrialSession trial_;
     DebugCheatDetector debug_detector_;
+    DebugCheatDetector infinite_items_detector_{
+        std::span<const std::uint8_t>(kInfiniteItemsCheatSequence)};
     WindowRect saved_window_rect_{320, 240, 0, 0};
     std::optional<MusicTrack> active_music_;
     std::size_t option_cursor_ = 0;

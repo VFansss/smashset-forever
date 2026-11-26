@@ -72,7 +72,14 @@ public:
                 const KeyItemSet& key_items,
                 ITextRenderer* text_renderer = nullptr) const noexcept;
 
-    // Inspection accessors for headless simulation tests.
+    // Inspection & cheat accessors for headless simulation tests and host hooks.
+    void set_infinite_items(bool enabled) noexcept { infinite_items_ = enabled; }
+    [[nodiscard]] bool infinite_items() const noexcept { return infinite_items_; }
+    void refill_charges_for_infinite_items(const KeyItemSet& key_items) noexcept;
+    void push_notice(TextKey key,
+                     const Localization& localization,
+                     TextColor color = TextColor::Yellow);
+
     [[nodiscard]] TrialPhase phase() const noexcept { return phase_; }
     [[nodiscard]] std::int32_t current_stage() const noexcept { return current_stage_; }
     [[nodiscard]] std::int32_t target_stages() const noexcept { return target_stages_; }
@@ -282,6 +289,7 @@ private:
     bool ryman4_wait_state_ = true;
     bool stage_end_processed_ = false;
     bool time_over_item_miss_dropped_ = false;
+    bool infinite_items_ = false;
 
     std::array<std::int32_t, kKeyItemCount> remaining_charges_{};
     StageGenerationOutput stage_info_;

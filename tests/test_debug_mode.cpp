@@ -287,3 +287,199 @@ TEST_CASE("Non-debug Option, KeyItem, and F2 persist cleanly without polluting o
     REQUIRE(ki_loaded.ok());
     CHECK(ki_loaded.value().equipped_slots[3] == 2);
 }
+
+TEST_CASE("kInfiniteItemsCheatSequence detects smashitem cleanly with overlap recovery") {
+    smashset::DebugCheatDetector detector{
+        std::span<const std::uint8_t>(smashset::kInfiniteItemsCheatSequence)};
+    CHECK(detector.sequence_length() == 9U);
+
+    // Typing "smashdebug" must not trigger smashitem.
+    for (std::uint8_t code : smashset::kDefaultDebugCheatSequence) {
+        CHECK(!detector.feed_token(code));
+    }
+
+    // Extra leading 's' followed by "smashitem" triggers cleanly.
+    const std::array<std::uint8_t, 10> seq{{
+        smashset::dik::kS, smashset::dik::kS, smashset::dik::kM, smashset::dik::kA,
+        smashset::dik::kS, smashset::dik::kH, smashset::dik::kI, smashset::dik::kT,
+        smashset::dik::kE, smashset::dik::kM,
+    }};
+    for (std::size_t i = 0; i + 1U < seq.size(); ++i) {
+        CHECK(!detector.feed_token(seq[i]));
+    }
+    CHECK(detector.feed_token(seq.back()));
+}
+
+TEST_CASE("Typing smashitem on Title enables cheat without unlocking content or blocking saves") {
+    const TempDirGuard tmp(std::filesystem::temp_directory_path() /
+                           "smashset_forever_smashitem_title");
+    const auto save_dir = tmp.path / "Save";
+    const auto gd_path = save_dir / "GameData.sav";
+
+    smashset::Engine eng;
+    eng.init_synthetic(make_min_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x22446688U,
+                       smashset::Localization{},
+                       smashset::default_key_item_set(),
+                       tmp.path);
+    (void)eng.take_audio_commands();
+    CHECK(!eng.infinite_items_mode());
+    CHECK(!eng.debug_mode());
+
+    std::vector<smashset::AudioCommand> audio;
+    type_scancode_sequence(
+        eng,
+        {
+            smashset::dik::kS, smashset::dik::kM, smashset::dik::kA, smashset::dik::kS,
+            smashset::dik::kH, smashset::dik::kI, smashset::dik::kT, smashset::dik::kE,
+            smashset::dik::kM,
+        },
+        &audio);
+
+    CHECK(eng.infinite_items_mode());
+    CHECK(eng.last_action() == smashset::MenuAction::EnableInfiniteItems);
+    CHECK(!eng.debug_mode());
+    CHECK(std::find(audio.begin(),
+                    audio.end(),
+                    smashset::AudioCommand::play_sfx(smashset::SfxId::GetKeyItem)) != audio.end());
+    CHECK(eng.key_item_set().owned_counts[0] == 0);
+
+    // Normal disk saves still work while only smashitem is enabled.
+    advance_idle(eng, 12);
+    tap_key(eng, smashset::dik::kDown);
+    tap_key(eng, smashset::dik::kDown);
+    tap_key(eng, smashset::dik::kDown);
+    tap_key(eng, smashset::dik::kReturn);  // Option
+    tap_key(eng, smashset::dik::kReturn);  // Toggle sight
+    tap_key(eng, smashset::dik::kEscape);  // Save GameData.sav
+    CHECK(std::filesystem::exists(gd_path));
+
+    // smashdebug can also be combined independently afterward.
+    type_scancode_sequence(
+        eng,
+        {
+            smashset::dik::kS, smashset::dik::kM, smashset::dik::kA, smashset::dik::kS,
+            smashset::dik::kH, smashset::dik::kD, smashset::dik::kE, smashset::dik::kB,
+            smashset::dik::kU, smashset::dik::kG,
+        });
+    CHECK(eng.debug_mode());
+    CHECK(eng.infinite_items_mode());
+    CHECK(eng.key_item_set().owned_counts[0] == smashset::kKeyItemCatalog[0].max_count);
+    eng.render();
+}
+
+TEST_CASE("Typing smashitem in TRIAL preserves active consumables 1-8, passive shields 6-14, and RESTART") {
+    smashset::KeyItemSet ki = smashset::default_key_item_set();
+    ki.owned_counts[0] = 2;   // Barrier
+    ki.owned_counts[1] = 2;   // Recover1
+    ki.owned_counts[6] = 2;   // Death shield
+    ki.owned_counts[7] = 2;   // Damage1 shield
+    ki.equipped_slots = {0, 1, 6, 7, -1, -1, -1, -1};
+
+    smashset::Engine eng;
+    eng.init_synthetic(make_min_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x99887766U,
+                       smashset::Localization{},
+                       ki);
+    (void)eng.take_audio_commands();
+
+    advance_idle(eng, 10);
+    tap_key(eng, smashset::dik::kReturn);  // PlayModeSelect
+    advance_idle(eng, 10);
+    tap_key(eng, smashset::dik::kReturn);  // TRIAL
+    REQUIRE(eng.current_scene() == smashset::SceneId::Trial);
+
+    auto park_ball = [&]() {
+        auto& ts = eng.mutable_trial_session();
+        ts.mutable_paddle().serve_timer = 0;
+        for (auto& b : ts.mutable_balls()) {
+            b.x = 180.0;
+            b.y = 24.0;
+            b.prev_x = b.x;
+            b.prev_y = b.y;
+            b.vx = 0.0;
+            b.vy = 0.0;
+            b.endless_timer = 0;
+        }
+    };
+
+    // Consume 1 Barrier charge BEFORE activating smashitem.
+    park_ball();
+    tap_key(eng, smashset::dik::k1);
+    CHECK(eng.trial_session().remaining_charges()[0] == 1);
+
+    // Type "smashitem" live during TRIAL gameplay.
+    std::vector<smashset::AudioCommand> audio;
+    type_scancode_sequence(
+        eng,
+        {
+            smashset::dik::kS, smashset::dik::kM, smashset::dik::kA, smashset::dik::kS,
+            smashset::dik::kH, smashset::dik::kI, smashset::dik::kT, smashset::dik::kE,
+            smashset::dik::kM,
+        },
+        &audio);
+    CHECK(eng.infinite_items_mode());
+    CHECK(eng.trial_session().infinite_items());
+    CHECK(eng.trial_session().remaining_charges()[0] == 2);
+    CHECK(std::find(audio.begin(),
+                    audio.end(),
+                    smashset::AudioCommand::play_sfx(smashset::SfxId::GetKeyItem)) != audio.end());
+
+    // Repeatedly use active consumables 1 (Barrier) and 2 (Recover1): effects fire, 0 charges lost.
+    eng.mutable_trial_session().mutable_paddle().life = 2;
+    for (int i = 0; i < 4; ++i) {
+        park_ball();
+        tap_key(eng, smashset::dik::k2);
+    }
+    CHECK(eng.trial_session().paddle().life == 6);
+    CHECK(eng.trial_session().remaining_charges()[1] == 2);
+
+    for (int i = 0; i < 3; ++i) {
+        park_ball();
+        tap_key(eng, smashset::dik::k1);
+    }
+    CHECK(eng.trial_session().remaining_charges()[0] == 2);
+    CHECK(eng.trial_session().paddle().is_gauge_active(smashset::GaugeKind::Barrier));
+
+    // Repeatedly trigger passive Death (6) and Damage1 (7) shields: reflect without losing charges.
+    auto& ts = eng.mutable_trial_session();
+    ts.mutable_paddle().gauges[static_cast<std::size_t>(smashset::GaugeKind::Barrier)].remaining = 0;
+    ts.mutable_paddle().sight.visible = false;
+    for (int i = 0; i < 3; ++i) {
+        park_ball();
+        ts.mutable_paddle().sight.visible = false;
+        ts.spawn_falling_item_for_test(6, 235.0, ts.paddle().y, 0, 1);
+        advance_idle(eng, 1);
+        ts.mutable_paddle().sight.visible = false;
+        CHECK(ts.phase() == smashset::TrialPhase::Playing);
+        CHECK(ts.paddle().life == 6);
+        CHECK(ts.remaining_charges()[6] == 2);
+
+        park_ball();
+        ts.spawn_falling_item_for_test(7, 235.0, ts.paddle().y, 0, 1);
+        advance_idle(eng, 1);
+        ts.mutable_paddle().sight.visible = false;
+        CHECK(ts.paddle().life == 6);
+        CHECK(ts.remaining_charges()[7] == 2);
+    }
+
+    // Surviving RESTART in TRIAL preserves smashitem cheat.
+    tap_key(eng, smashset::dik::kEscape);
+    advance_idle(eng, 10);
+    tap_key(eng, smashset::dik::kReturn);  // RESTART
+    REQUIRE(eng.current_scene() == smashset::SceneId::Trial);
+    CHECK(eng.trial_session().phase() == smashset::TrialPhase::Playing);
+    CHECK(eng.trial_session().infinite_items());
+    park_ball();
+    eng.mutable_trial_session().mutable_paddle().life = 3;
+    tap_key(eng, smashset::dik::k2);
+    CHECK(eng.trial_session().paddle().life == 4);
+    CHECK(eng.trial_session().remaining_charges()[1] == 2);
+}
+

@@ -37,6 +37,7 @@ struct CliOptions {
     bool play_midi = false;
     bool no_audio = false;
     bool debug_mode = false;
+    bool infinite_items = false;
 };
 
 struct AppContext {
@@ -110,6 +111,8 @@ struct AppContext {
             opts.no_audio = true;
         } else if (arg == "--debug") {
             opts.debug_mode = true;
+        } else if (arg == "--infinite-items") {
+            opts.infinite_items = true;
         }
     }
     return opts;
@@ -291,6 +294,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     if (opts.debug_mode) {
         ctx->engine.enable_debug_mode(true);
     }
+    if (opts.infinite_items) {
+        ctx->engine.enable_infinite_items_mode(true);
+    }
 
     std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
@@ -303,6 +309,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     if (ctx->engine.debug_mode()) {
         std::cout
             << "[smashset] Debug mode: enabled (in-memory unlock; disk saves disabled)\n";
+    }
+    if (ctx->engine.infinite_items_mode()) {
+        std::cout << "[smashset] Infinite items cheat: enabled\n";
     }
 
     if (want_audio && audio_ready) {

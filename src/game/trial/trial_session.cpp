@@ -12,6 +12,18 @@ void TrialSession::log_localized(TextKey key,
     log_.push_line(std::string(localization.get(key)), color);
 }
 
+void TrialSession::push_notice(TextKey key,
+                               const Localization& localization,
+                               TextColor color) {
+    log_localized(key, localization, color);
+}
+
+void TrialSession::refill_charges_for_infinite_items(const KeyItemSet& key_items) noexcept {
+    for (std::size_t i = 0; i < kKeyItemCount; ++i) {
+        remaining_charges_[i] = std::max(remaining_charges_[i], key_items.owned_counts[i]);
+    }
+}
+
 std::int32_t TrialSession::item_drop_denom_for_stage() const noexcept {
     if (current_stage_ <= 2) {
         return 80;

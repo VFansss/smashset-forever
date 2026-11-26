@@ -61,6 +61,8 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::NoticePanicStub, "[PANIC] Gameplay coming in Phase 3."},
         {TextKey::NoticeGunStub, "[GUN] Gameplay coming in Phase 3."},
         {TextKey::NoticeDebugUnlocked, "[DEBUG] All modes & key items unlocked (saves disabled)."},
+        {TextKey::NoticeInfiniteItemsEnabled,
+         "[CHEAT] Infinite Key Items enabled (charges preserved)."},
 
         {TextKey::OptionLabelSight, "Sight Type"},
         {TextKey::OptionLabelBgm, "Music"},

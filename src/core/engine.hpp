@@ -64,6 +64,9 @@ public:
     /// One-way debug unlock activation: unlocks all modes/key items in RAM and disables disk saves.
     void enable_debug_mode(bool play_sfx = true);
 
+    /// One-way infinite Key Item cheat: prevents active hotbar and shield charge consumption.
+    void enable_infinite_items_mode(bool play_sfx = true);
+
     void tick(const InputState& input);
     void render();
 
@@ -80,6 +83,9 @@ public:
     }
     [[nodiscard]] bool is_menu_open() const noexcept { return session_.is_menu_open(); }
     [[nodiscard]] bool debug_mode() const noexcept { return session_.debug_mode(); }
+    [[nodiscard]] bool infinite_items_mode() const noexcept {
+        return session_.infinite_items_mode();
+    }
     [[nodiscard]] MenuAction last_action() const noexcept { return session_.last_action(); }
     [[nodiscard]] Language language() const noexcept { return localization_.language(); }
 
