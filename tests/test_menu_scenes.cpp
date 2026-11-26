@@ -315,17 +315,29 @@ TEST_CASE("PlayModeSelect enforces Ranking unlock gating with Baw SFX for locked
     advance_ticks(locked_eng, idle, 10);
 
     std::vector<smashset::AudioCommand> audio;
-    tap_key(locked_eng, smashset::dik::kReturn, &audio);
-    CHECK(locked_eng.last_action() == smashset::MenuAction::StartTrialStub);
-    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
-
     tap_key(locked_eng, smashset::dik::kDown);
     CHECK(locked_eng.current_cursor() == 1U);
-    audio.clear();
     tap_key(locked_eng, smashset::dik::kReturn, &audio);
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Baw)));
     CHECK(!has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
-    CHECK(locked_eng.last_action() == smashset::MenuAction::StartTrialStub);
+    CHECK(locked_eng.current_scene() == smashset::SceneId::PlayModeSelect);
+
+    tap_key(locked_eng, smashset::dik::kUp);
+    CHECK(locked_eng.current_cursor() == 0U);
+    audio.clear();
+    tap_key(locked_eng, smashset::dik::kReturn, &audio);
+    CHECK(locked_eng.last_action() == smashset::MenuAction::StartTrial);
+    CHECK(locked_eng.current_scene() == smashset::SceneId::Trial);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
+
+    // Pause TRIAL via ESC, wait for the end menu to open, and return via EXIT.
+    tap_key(locked_eng, smashset::dik::kEscape);
+    advance_ticks(locked_eng, idle, 10);
+    tap_key(locked_eng, smashset::dik::kDown);
+    audio.clear();
+    tap_key(locked_eng, smashset::dik::kReturn, &audio);
+    CHECK(locked_eng.current_scene() == smashset::SceneId::PlayModeSelect);
+    CHECK(locked_eng.last_action() == smashset::MenuAction::ReturnToPlayModeSelect);
 
     ranking.trial.cleared = true;
     smashset::Engine unlocked_eng;

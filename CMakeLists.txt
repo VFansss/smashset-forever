@@ -36,11 +36,20 @@ add_library(smashset_core STATIC
     src/core/key_item_set.cpp
     src/core/palette_config.cpp
     src/core/ranking.cpp
+    src/core/stage_patterns.cpp
     src/game/bg_scroller.cpp
     src/game/menu_controller.cpp
     src/game/menu_window.cpp
     src/game/message_log.cpp
     src/game/scenes.cpp
+    src/game/trial/gameplay_assets.cpp
+    src/game/trial/stage_generator.cpp
+    src/game/trial/trial_bosses.cpp
+    src/game/trial/trial_effects.cpp
+    src/game/trial/trial_items.cpp
+    src/game/trial/trial_physics.cpp
+    src/game/trial/trial_render.cpp
+    src/game/trial/trial_session.cpp
     src/translations/localization.cpp
 )
 target_include_directories(smashset_core PUBLIC
@@ -115,6 +124,11 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_menu_scenes.cpp
         tests/test_palette_config.cpp
         tests/test_ranking.cpp
+        tests/test_stage_patterns.cpp
+        tests/test_trial_bosses.cpp
+        tests/test_trial_items.cpp
+        tests/test_trial_physics.cpp
+        tests/test_trial_stage_gen.cpp
     )
     target_link_libraries(smashset_tests PRIVATE smashset_core)
     target_compile_definitions(smashset_tests PRIVATE

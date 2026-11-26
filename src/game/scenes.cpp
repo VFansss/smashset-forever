@@ -436,15 +436,32 @@ void MenuSession::handle_title_confirm(std::size_t index,
 
 void MenuSession::handle_play_mode_confirm(std::size_t index,
                                            const MenuAssets& assets,
+                                           const GameplayAssets& gameplay_assets,
+                                           const std::vector<StageStyle>& stage_styles,
+                                           const StagePatterns& stage_patterns,
                                            const GameData& game_data,
+                                           const RankingData& ranking,
                                            const KeyItemSet& key_items,
                                            const Localization& localization,
                                            std::vector<AudioCommand>& audio_out) {
     switch (index) {
         case 0:
-            last_action_ = MenuAction::StartTrialStub;
-            log_.push_line(std::string(localization.get(TextKey::NoticeTrialStub)),
-                           TextColor::Green);
+            saved_window_rect_ = menu_.current_window_rect();
+            menu_.close_from(saved_window_rect_, 320, 200);
+            scene_ = SceneId::Trial;
+            last_action_ = MenuAction::StartTrial;
+            trial_.init(assets,
+                        gameplay_assets,
+                        stage_styles,
+                        stage_patterns,
+                        ranking,
+                        key_items,
+                        game_data,
+                        localization,
+                        debug_mode_,
+                        next_random(),
+                        active_music_,
+                        audio_out);
             break;
         case 1:
             last_action_ = MenuAction::StartSpeedStub;
@@ -621,21 +638,24 @@ void MenuSession::refresh_description(const RankingData& ranking,
         case SceneId::KeyItem:
             push_key_item_description(key_item_cursor_, key_items, localization);
             break;
+        case SceneId::Trial:
+            break;
     }
 }
 
 void MenuSession::tick(const KeyStateTracker& keys,
                        const KeyConfig& key_config,
                        const MenuAssets& assets,
+                       const GameplayAssets& gameplay_assets,
+                       const std::vector<StageStyle>& stage_styles,
+                       const StagePatterns& stage_patterns,
                        GameData& game_data,
-                       const RankingData& ranking,
+                       RankingData& ranking,
                        KeyItemSet& key_items,
                        Localization& localization,
                        std::vector<AudioCommand>& audio_out,
                        SessionSaveRequests& save_requests) {
     ++debug_blink_frame_;
-    bg_.tick();
-    log_.tick();
 
     if (keys.just_pressed(dik::kF2)) {
         localization.toggle_language();
@@ -643,6 +663,34 @@ void MenuSession::tick(const KeyStateTracker& keys,
         save_requests.save_forever_config = true;
         refresh_description(ranking, key_items, localization);
     }
+
+    if (scene_ == SceneId::Trial) {
+        TrialUpdateResult trial_res;
+        trial_.tick(keys,
+                    key_config,
+                    assets,
+                    gameplay_assets,
+                    stage_styles,
+                    stage_patterns,
+                    game_data,
+                    ranking,
+                    key_items,
+                    localization,
+                    debug_mode_,
+                    active_music_,
+                    audio_out,
+                    trial_res);
+        save_requests.save_ranking = save_requests.save_ranking || trial_res.save_ranking;
+        save_requests.save_key_items = save_requests.save_key_items || trial_res.save_key_items;
+        if (trial_res.request_exit) {
+            last_action_ = MenuAction::ReturnToPlayModeSelect;
+            enter_play_mode_select(assets, game_data, ranking, localization, audio_out);
+        }
+        return;
+    }
+
+    bg_.tick();
+    log_.tick();
 
     if (scene_ == SceneId::Title && !debug_mode_) {
         if (debug_detector_.feed_keyboard(keys)) {
@@ -682,8 +730,16 @@ void MenuSession::tick(const KeyStateTracker& keys,
             push_play_mode_description(menu_.cursor(), ranking, localization);
         }
         if (res.confirmed_index.has_value()) {
-            handle_play_mode_confirm(
-                *res.confirmed_index, assets, game_data, key_items, localization, audio_out);
+            handle_play_mode_confirm(*res.confirmed_index,
+                                     assets,
+                                     gameplay_assets,
+                                     stage_styles,
+                                     stage_patterns,
+                                     game_data,
+                                     ranking,
+                                     key_items,
+                                     localization,
+                                     audio_out);
         }
     }
 }
@@ -884,6 +940,7 @@ void MenuSession::render_key_item(Framebuffer& fb,
 
 void MenuSession::render(Framebuffer& fb,
                          const MenuAssets& assets,
+                         const GameplayAssets& gameplay_assets,
                          const GameData& game_data,
                          const KeyItemSet& key_items,
                          const Localization& localization,
@@ -896,6 +953,9 @@ void MenuSession::render(Framebuffer& fb,
             break;
         case SceneId::KeyItem:
             render_key_item(fb, assets, game_data, key_items, localization, text_renderer);
+            break;
+        case SceneId::Trial:
+            trial_.render(fb, assets, gameplay_assets, game_data, key_items, text_renderer);
             break;
         case SceneId::Title:
         case SceneId::PlayModeSelect:

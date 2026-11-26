@@ -15,11 +15,14 @@
 #include "core/input.hpp"
 #include "core/key_config.hpp"
 #include "core/key_item_set.hpp"
+#include "core/palette_config.hpp"
 #include "core/ranking.hpp"
+#include "core/stage_patterns.hpp"
 #include "core/text_renderer.hpp"
 #include "core/types.hpp"
 #include "game/menu_assets.hpp"
 #include "game/scenes.hpp"
+#include "game/trial/gameplay_assets.hpp"
 #include "translations/localization.hpp"
 
 namespace smashset {
@@ -48,6 +51,11 @@ public:
                         std::optional<std::filesystem::path> writable_save_root = std::nullopt);
 
     void set_text_renderer(ITextRenderer* renderer) noexcept { text_renderer_ = renderer; }
+    void set_gameplay_assets(GameplayAssets assets) { gameplay_assets_ = std::move(assets); }
+    void set_stage_config(std::vector<StageStyle> styles, StagePatterns patterns) {
+        stage_styles_ = std::move(styles);
+        stage_patterns_ = std::move(patterns);
+    }
     void set_language(Language lang) {
         localization_.set_language(lang);
         session_.refresh_description(ranking_, key_item_set_, localization_);
@@ -81,6 +89,19 @@ public:
     [[nodiscard]] const KeyItemSet& key_item_set() const noexcept { return key_item_set_; }
     [[nodiscard]] const ForeverConfig& forever_config() const noexcept { return forever_config_; }
     [[nodiscard]] const Localization& localization() const noexcept { return localization_; }
+    [[nodiscard]] const GameplayAssets& gameplay_assets() const noexcept {
+        return gameplay_assets_;
+    }
+    [[nodiscard]] const StagePatterns& stage_patterns() const noexcept { return stage_patterns_; }
+    [[nodiscard]] const std::vector<StageStyle>& stage_styles() const noexcept {
+        return stage_styles_;
+    }
+    [[nodiscard]] const TrialSession& trial_session() const noexcept {
+        return session_.trial_session();
+    }
+    [[nodiscard]] TrialSession& mutable_trial_session() noexcept {
+        return session_.mutable_trial_session();
+    }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return session_.bg_scroller(); }
     [[nodiscard]] const MessageLog& message_log() const noexcept {
         return session_.message_log();
@@ -98,6 +119,9 @@ private:
     Framebuffer framebuffer_;
     std::optional<AssetLocator> locator_;
     MenuAssets assets_;
+    GameplayAssets gameplay_assets_;
+    std::vector<StageStyle> stage_styles_;
+    StagePatterns stage_patterns_;
     GameData game_data_;
     RankingData ranking_;
     KeyConfig key_config_;

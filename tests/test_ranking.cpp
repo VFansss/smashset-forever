@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <vector>
 
@@ -8,6 +9,14 @@
 #include "test_harness.hpp"
 
 namespace {
+
+[[nodiscard]] std::int32_t read_i32(const std::vector<std::uint8_t>& buf, std::size_t off) {
+    const std::uint32_t b0 = buf[off];
+    const std::uint32_t b1 = buf[off + 1U];
+    const std::uint32_t b2 = buf[off + 2U];
+    const std::uint32_t b3 = buf[off + 3U];
+    return static_cast<std::int32_t>(b0 | (b1 << 8U) | (b2 << 16U) | (b3 << 24U));
+}
 
 void write_i32(std::vector<std::uint8_t>& buf, std::size_t off, std::int32_t value) {
     const auto u = static_cast<std::uint32_t>(value);
@@ -64,6 +73,48 @@ TEST_CASE("RankingData rejects invalid byte sizes") {
     CHECK(!smashset::parse_ranking_data(too_long).ok());
 }
 
+TEST_CASE("ModeRanking records descending top-3 entries, latches cleared, and computes checksum") {
+    smashset::ModeRanking mode{};
+    CHECK(smashset::compute_mode_ranking_checksum(mode) == 225);
+
+    smashset::record_mode_ranking(mode, 10, 50000, 2100, false);
+    smashset::record_mode_ranking(mode, 30, 120000, 3500, true);
+    smashset::record_mode_ranking(mode, 20, 80000, 1900, false);
+    CHECK(mode.top_stages == (std::array<std::int32_t, 3>{30, 20, 10}));
+    CHECK(mode.top_scores == (std::array<std::int32_t, 3>{120000, 80000, 50000}));
+    CHECK(mode.top_speeds == (std::array<std::int32_t, 3>{3500, 2100, 1900}));
+    CHECK(mode.max_stage == 30);
+    CHECK(mode.max_score == 120000);
+    CHECK(mode.max_speed == 3500);
+    CHECK(mode.cleared == true);
+
+    smashset::record_mode_ranking(mode, 5, 1000, 1500, false);
+    CHECK(mode.cleared == true);
+    CHECK(mode.top_stages == (std::array<std::int32_t, 3>{30, 20, 10}));
+
+    smashset::RankingData data = smashset::default_ranking_data();
+    data.trial = mode;
+    const auto bytes = smashset::serialize_ranking_data(data);
+    CHECK(read_i32(std::vector<std::uint8_t>(bytes.begin(), bytes.end()), 41U) ==
+          smashset::compute_mode_ranking_checksum(mode));
+
+    const auto parsed = smashset::parse_ranking_data(bytes);
+    REQUIRE(parsed.ok());
+    CHECK(parsed.value() == data);
+
+    const std::filesystem::path temp_dir =
+        std::filesystem::temp_directory_path() / "smashset_test_ranking_roundtrip";
+    std::error_code ec;
+    std::filesystem::remove_all(temp_dir, ec);
+    const std::filesystem::path sav_file = temp_dir / "Ranking.sav";
+    const auto save_res = smashset::save_ranking_data_to_file(sav_file, data);
+    REQUIRE(save_res.ok());
+    const auto reload_res = smashset::load_ranking_data_from_file(sav_file);
+    REQUIRE(reload_res.ok());
+    CHECK(reload_res.value() == data);
+    std::filesystem::remove_all(temp_dir, ec);
+}
+
 #ifdef SMASHSET_REPO_ROOT
 TEST_CASE("RankingData parses local _original_gamefiles Save/Ranking.sav when present") {
     const std::filesystem::path sav_path =
@@ -73,9 +124,19 @@ TEST_CASE("RankingData parses local _original_gamefiles Save/Ranking.sav when pr
         return;
     }
 
-    const auto res = smashset::load_ranking_data_from_file(sav_path);
+    std::ifstream in(sav_path, std::ios::binary);
+    REQUIRE(in.good());
+    std::vector<std::uint8_t> raw(
+        (std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    REQUIRE(raw.size() == smashset::kRankingByteSize);
+
+    const auto res = smashset::parse_ranking_data(raw);
     REQUIRE(res.ok());
     CHECK(res.value().trial.version == 15);
     CHECK(res.value().gun.version == 15);
+    CHECK(smashset::compute_mode_ranking_checksum(res.value().trial) == read_i32(raw, 41U));
+    CHECK(smashset::compute_mode_ranking_checksum(res.value().speed) == read_i32(raw, 86U));
+    CHECK(smashset::compute_mode_ranking_checksum(res.value().panic) == read_i32(raw, 131U));
+    CHECK(smashset::compute_mode_ranking_checksum(res.value().gun) == read_i32(raw, 176U));
 }
 #endif

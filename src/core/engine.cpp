@@ -7,6 +7,7 @@
 
 #include "core/bmp_loader.hpp"
 #include "core/palette_config.hpp"
+#include "game/trial/stage_generator.hpp"
 
 namespace smashset {
 
@@ -120,6 +121,9 @@ void Engine::init(std::optional<std::filesystem::path> data_root,
     assets_loaded_ = false;
     locator_.reset();
     assets_ = MenuAssets{};
+    gameplay_assets_ = GameplayAssets{};
+    stage_styles_ = default_stage_styles();
+    stage_patterns_ = default_stage_patterns();
     game_data_ = default_game_data();
     ranking_ = default_ranking_data();
     key_config_ = default_key_config();
@@ -160,8 +164,14 @@ void Engine::init(std::optional<std::filesystem::path> data_root,
                 key_item_set_ = res.value();
             }
         }
+        if (const auto path = locator_->resolve("Data/BMP/Palette"); path.has_value()) {
+            if (auto res = load_palette_config(*path); res.ok() && !res.value().empty()) {
+                stage_styles_ = res.value();
+            }
+        }
         if (const auto path = locator_->resolve("SmashSet.exe"); path.has_value()) {
             localization_.load_original_japanese_from_file(*path, sjis_decoder);
+            stage_patterns_ = load_stage_patterns_from_file(*path);
         }
     }
 
@@ -182,6 +192,9 @@ void Engine::init_synthetic(MenuAssets assets,
         locator_.emplace(std::move(*writable_save_root));
     }
     assets_ = std::move(assets);
+    gameplay_assets_ = GameplayAssets{};
+    stage_styles_ = default_stage_styles();
+    stage_patterns_ = default_stage_patterns();
     assets_loaded_ = assets_.has_core_menu_assets();
     game_data_ = game_data;
     ranking_ = ranking;
@@ -217,6 +230,10 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
         (void)save_forever_config_to_file(resolve_save_write_path(*locator_, "forever.dat"),
                                           forever_config_);
     }
+    if (requests.save_ranking) {
+        (void)save_ranking_data_to_file(resolve_save_write_path(*locator_, "Ranking.sav"),
+                                        ranking_);
+    }
 }
 
 void Engine::tick(const InputState& input) {
@@ -251,19 +268,31 @@ void Engine::tick(const InputState& input) {
     session_.tick(key_tracker_,
                   key_config_,
                   assets_,
+                  gameplay_assets_,
+                  stage_styles_,
+                  stage_patterns_,
                   game_data_,
                   ranking_,
                   key_item_set_,
                   localization_,
                   pending_audio_,
                   save_requests);
+    if (session_.current_scene() == SceneId::Trial && locator_.has_value() &&
+        !gameplay_assets_.loaded) {
+        gameplay_assets_ = load_gameplay_assets(*locator_);
+    }
     flush_save_requests(save_requests);
 }
 
 void Engine::render() {
     if (assets_loaded_) {
-        session_.render(
-            framebuffer_, assets_, game_data_, key_item_set_, localization_, text_renderer_);
+        session_.render(framebuffer_,
+                        assets_,
+                        gameplay_assets_,
+                        game_data_,
+                        key_item_set_,
+                        localization_,
+                        text_renderer_);
         return;
     }
     render_diagnostic_fallback();

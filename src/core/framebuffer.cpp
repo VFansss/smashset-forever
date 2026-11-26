@@ -1,6 +1,7 @@
 #include "core/framebuffer.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace smashset {
@@ -51,6 +52,38 @@ void Framebuffer::fill_rect(Rect rect, Color32 color) noexcept {
         std::fill(pixels_.begin() + static_cast<std::ptrdiff_t>(row_start + x0),
                   pixels_.begin() + static_cast<std::ptrdiff_t>(row_start + x1),
                   color);
+    }
+}
+
+void Framebuffer::draw_line(std::int32_t x0,
+                          std::int32_t y0,
+                          std::int32_t x1,
+                          std::int32_t y1,
+                          Color32 color) noexcept {
+    if (width_ <= 0 || height_ <= 0) {
+        return;
+    }
+
+    const std::int32_t dx = std::abs(x1 - x0);
+    const std::int32_t sx = (x0 < x1) ? 1 : -1;
+    const std::int32_t dy = -std::abs(y1 - y0);
+    const std::int32_t sy = (y0 < y1) ? 1 : -1;
+    std::int32_t err = dx + dy;
+
+    while (true) {
+        set_pixel(x0, y0, color);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        const std::int32_t e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
     }
 }
 
@@ -260,6 +293,57 @@ void Framebuffer::blit_image_tinted_color_key(const BmpImage& src,
                             transparent_rgb,
                             tint,
                             clip_rect);
+}
+
+void Framebuffer::blit_gauge_clipped(const BmpImage& fill,
+                                     const BmpImage& clipper,
+                                     std::int32_t dst_x,
+                                     std::int32_t dst_y,
+                                     std::int32_t fill_offset) noexcept {
+    if (fill.width <= 0 || fill.height <= 0 || fill.pixels.empty() || width_ <= 0 ||
+        height_ <= 0) {
+        return;
+    }
+
+    const bool has_clipper =
+        clipper.width > 0 && clipper.height > 0 && !clipper.pixels.empty();
+    const std::int32_t clip_shift_x = fill_offset / 2;
+
+    const std::int32_t py_begin = std::max<std::int32_t>(0, -dst_y);
+    const std::int32_t py_end = std::min<std::int32_t>(fill.height, height_ - dst_y);
+    const std::int32_t px_begin = std::max<std::int32_t>(0, -dst_x);
+    const std::int32_t px_end = std::min<std::int32_t>(fill.width, width_ - dst_x);
+    if (px_begin >= px_end || py_begin >= py_end) {
+        return;
+    }
+
+    for (std::int32_t py = py_begin; py < py_end; ++py) {
+        const std::size_t src_row = static_cast<std::size_t>(py) * static_cast<std::size_t>(fill.width);
+        const std::size_t dst_row =
+            static_cast<std::size_t>(dst_y + py) * static_cast<std::size_t>(width_);
+        const std::int32_t cy = py + fill_offset;
+        const bool cy_in = has_clipper && cy >= 0 && cy < clipper.height;
+        const std::size_t clip_row =
+            cy_in ? static_cast<std::size_t>(cy) * static_cast<std::size_t>(clipper.width) : 0U;
+
+        for (std::int32_t px = px_begin; px < px_end; ++px) {
+            const Color32 px_color = fill.pixels[src_row + static_cast<std::size_t>(px)];
+            if (px_color.r == 0U && px_color.g == 0U && px_color.b == 0U) {
+                continue;
+            }
+            if (cy_in) {
+                const std::int32_t cx = px - clip_shift_x;
+                if (cx >= 0 && cx < clipper.width) {
+                    const Color32 mask_px =
+                        clipper.pixels[clip_row + static_cast<std::size_t>(cx)];
+                    if (mask_px.r != 255U || mask_px.g != 255U || mask_px.b != 255U) {
+                        continue;
+                    }
+                }
+            }
+            pixels_[dst_row + static_cast<std::size_t>(dst_x + px)] = px_color;
+        }
+    }
 }
 
 std::uint64_t Framebuffer::fnv1a_hash() const noexcept {

@@ -12,13 +12,17 @@
 #include "core/input.hpp"
 #include "core/key_config.hpp"
 #include "core/key_item_set.hpp"
+#include "core/palette_config.hpp"
 #include "core/ranking.hpp"
+#include "core/stage_patterns.hpp"
 #include "core/text_renderer.hpp"
 #include "game/bg_scroller.hpp"
 #include "game/menu_assets.hpp"
 #include "game/menu_controller.hpp"
 #include "game/menu_window.hpp"
 #include "game/message_log.hpp"
+#include "game/trial/gameplay_assets.hpp"
+#include "game/trial/trial_session.hpp"
 #include "translations/localization.hpp"
 
 namespace smashset {
@@ -28,6 +32,7 @@ enum class SceneId : std::uint8_t {
     PlayModeSelect = 1,
     Option = 2,
     KeyItem = 3,
+    Trial = 4,
 };
 
 enum class MenuAction : std::uint8_t {
@@ -37,6 +42,7 @@ enum class MenuAction : std::uint8_t {
     OpenKeyConfStub,
     OpenOption,
     ExitGame,
+    StartTrial,
     StartTrialStub,
     StartSpeedStub,
     StartPanicStub,
@@ -47,11 +53,12 @@ enum class MenuAction : std::uint8_t {
     EnableDebugMode,
 };
 
-/// Deferred persistence signals emitted by pure menu scenes (never written in debug mode).
+/// Deferred persistence signals emitted by pure scenes (never written in debug mode).
 struct SessionSaveRequests {
     bool save_game_data = false;
     bool save_key_items = false;
     bool save_forever_config = false;
+    bool save_ranking = false;
 };
 
 /// Owns active scene state, transitions, scrolling background, log, and audio event emission.
@@ -66,8 +73,11 @@ public:
     void tick(const KeyStateTracker& keys,
               const KeyConfig& key_config,
               const MenuAssets& assets,
+              const GameplayAssets& gameplay_assets,
+              const std::vector<StageStyle>& stage_styles,
+              const StagePatterns& stage_patterns,
               GameData& game_data,
-              const RankingData& ranking,
+              RankingData& ranking,
               KeyItemSet& key_items,
               Localization& localization,
               std::vector<AudioCommand>& audio_out,
@@ -75,6 +85,7 @@ public:
 
     void render(Framebuffer& fb,
                 const MenuAssets& assets,
+                const GameplayAssets& gameplay_assets,
                 const GameData& game_data,
                 const KeyItemSet& key_items,
                 const Localization& localization,
@@ -98,8 +109,12 @@ public:
     [[nodiscard]] MenuAction last_action() const noexcept { return last_action_; }
     [[nodiscard]] bool quit_requested() const noexcept { return quit_requested_; }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return bg_; }
-    [[nodiscard]] const MessageLog& message_log() const noexcept { return log_; }
+    [[nodiscard]] const MessageLog& message_log() const noexcept {
+        return (scene_ == SceneId::Trial) ? trial_.message_log() : log_;
+    }
     [[nodiscard]] std::optional<MusicTrack> active_music() const noexcept { return active_music_; }
+    [[nodiscard]] const TrialSession& trial_session() const noexcept { return trial_; }
+    [[nodiscard]] TrialSession& mutable_trial_session() noexcept { return trial_; }
 
 private:
     void enter_title(const MenuAssets& assets,
@@ -146,7 +161,11 @@ private:
 
     void handle_play_mode_confirm(std::size_t index,
                                   const MenuAssets& assets,
+                                  const GameplayAssets& gameplay_assets,
+                                  const std::vector<StageStyle>& stage_styles,
+                                  const StagePatterns& stage_patterns,
                                   const GameData& game_data,
+                                  const RankingData& ranking,
                                   const KeyItemSet& key_items,
                                   const Localization& localization,
                                   std::vector<AudioCommand>& audio_out);
@@ -191,6 +210,7 @@ private:
     BgScroller bg_;
     MessageLog log_;
     MenuController menu_;
+    TrialSession trial_;
     DebugCheatDetector debug_detector_;
     WindowRect saved_window_rect_{320, 240, 0, 0};
     std::optional<MusicTrack> active_music_;
