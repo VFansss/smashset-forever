@@ -65,9 +65,16 @@ Total external files observed: **362** (including dgVoodoo compatibility wrapper
 
 ---
 
-## 5. Open Questions for Phase 1 RE
+## 5. Phase 1 Status & Next Open Questions
 
-1. **Logical Display Mode**: Confirm exact `DDRAW` primary/backbuffer resolution (`640x480` vs other), color depth (8-bit paletted vs 16/32-bit surface conversion), and palette sharing behavior.
-2. **Color Key & Transparency**: Verify whether palette index `0` or a specific RGB color (e.g., magenta/black) is used for `DDCKEY_SRCBLT` across sprites, fonts, and effects.
-3. **Frame Timing**: Determine target simulation tick rate (`timeGetTime` frame delta vs busy/sleep loop at 60 FPS or variable timestep).
-4. **Main Loop & State Architecture**: Map `WinMain` (`0x00462914` -> CRT startup) and identify the screen base class / vtables (`Title`, `Select`, `Game`, `Ranking`, `KeyConf`).
+Verified in [`docs/re/engine_core.md`](engine_core.md):
+1. **Logical Display Mode**: Confirmed **`640 x 480`**, **`16 bpp`**, **`60 FPS`** (`0x0044185f`–`0x0044189a`), windowed if `window`/`Window`/`WINDOW`/`Window.txt` is present.
+2. **Color Key & Transparency**: Confirmed `DDCKEY_SRCBLT` uses **`RGB(0, 0, 0)`** (`m_ColorKey = 0` at `0x00450437` / `0x00450ed3`), not palette index `0` alone.
+3. **Frame Timing**: Confirmed `timeGetTime()` accumulator targeting `1000.0 / 60.0` ms with `200.0 ms` max delta clamp and `Sleep(1)` wait loop (`0x0044b9f6`–`0x0044bbea`).
+4. **Input & Scene Architecture**: Confirmed `CInput` 4-state transition machine (`0..3`) with 4 masked scancodes, `Save/KeyConf.sav` 16-byte layout (`0x0040bc1d`), and all 12 concrete scene classes (`0x004772d8`–`0x00477400`).
+
+Open questions for **Phase 1B / Phase 2**:
+1. **Resource ID Table**: Map all sprite surface IDs (`0..355`), WAV IDs, and MIDI IDs loaded in `0x004418d1`–`0x00442458`.
+2. **Bitmap Font & Text Renderer**: Reverse engineer `Font1..4.bmp`, `FontM1..4.bmp`, `FontMini.bmp`, and the `Shift-JIS` / ASCII glyph drawing helper (`0x0044c1c0` and text blitter).
+3. **Save File Schemas**: Reverse engineer `Save/GameData.sav` (13 B), `Save/KeyItemSet.sav` (169 B), and `Save/Ranking.sav` (180 B).
+4. **Title & Menu Logic**: Document `CTitleScene` (`0x00406150`), `CPlayModeSelectScene` (`0x0040511a`), `CKeyConfScene` (`0x00401270`), and `COptionScene` (`0x00402ac0`).

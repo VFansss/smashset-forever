@@ -1,17 +1,17 @@
 # Roadmap — SmashSet Forever
 
-## Phase 0 — Bootstrap & Windows POC (Current)
+## Phase 0 — Bootstrap & Windows POC (Complete)
 - [x] Establish repository hygiene (`.gitignore`, `.gitattributes`, `.editorconfig`, `.clang-format`), `AGENTS.md`, architecture, style guide, and initial RE baseline.
-- [ ] Configure CMake + Ninja + C++20 build with `FetchContent` for SDL3.
-- [ ] Implement `src/core/` foundation: `Framebuffer`, `BmpLoader` (1/4/8/24-bit BI_RGB), `PaletteConfig`, `AssetLocator`, and `Engine`.
-- [ ] Implement `src/platform/` SDL3 callback host (`--data-dir`, `--smoke-frames`, `--play-midi`) and Win32 MCI MIDI POC player.
-- [ ] Pass headless unit test suite (including optional verification against all local `_original_gamefiles` BMPs and `Palette`) and SDL3 smoke run.
+- [x] Configure CMake + Ninja + C++20 build with `FetchContent` for SDL3.
+- [x] Implement `src/core/` foundation: `Framebuffer`, `BmpLoader` (1/4/8/24-bit BI_RGB), `PaletteConfig`, `AssetLocator`, and `Engine`.
+- [x] Implement `src/platform/` SDL3 callback host (`--data-dir`, `--smoke-frames`, `--play-midi`) and Win32 MCI MIDI POC player.
+- [x] Pass headless unit test suite (including optional verification against all local `_original_gamefiles` BMPs and `Palette`) and SDL3 smoke run.
 
 ## Phase 1 — Core Engine, Display & Input Reverse Engineering
-- [ ] Reverse engineer `SmashSet.exe` startup (`0x00462914` -> `WinMain`), DirectDraw surface configuration, logical resolution, color-key convention, and frame timing (`timeGetTime`).
-- [ ] Reverse engineer `DirectInput` keyboard polling and `Save/KeyConf.sav` scancode mapping.
-- [ ] Document screen state machine (`Title`, `Select`, `MainGame`, `KeyConf`, `Ranking`, `Clear`, `GameOver`).
-- [ ] Replace provisional `640x480` / `60 Hz` POC constants with verified engine parameters.
+- [x] Reverse engineer `SmashSet.exe` startup (`0x00462914` -> `WinMain`), DirectDraw surface configuration (`640x480`, `16 bpp`), `RGB(0,0,0)` color-key convention, and frame timing (`1000.0 / 60.0` ms via `timeGetTime`).
+- [x] Reverse engineer `DirectInput` 4-state keyboard polling and `Save/KeyConf.sav` 16-byte scancode mapping.
+- [x] Document complete 12-scene class/vtable hierarchy (`docs/re/engine_core.md`).
+- [ ] Map resource IDs loaded in `0x004418d1` and align `Engine` / `src/platform/` with `KeyStateTracker` and `KeyConf`.
 
 ## Phase 2 — Menus, Save Files & Audio SFX
 - [ ] Reverse engineer bitmap font rendering (`Font*.bmp`, `FontM*.bmp`) and HUD panels (`Panel1.bmp`, `Panel3.bmp`, gauges).
