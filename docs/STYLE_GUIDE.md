@@ -28,7 +28,7 @@
 - **Span & Views**: Prefer `std::span<const std::uint8_t>` and `std::string_view` for read-only binary/text parsing APIs.
 - **Error Handling**: Do not throw exceptions for expected runtime/asset failures. Return `Result<T>` or `std::optional<T>`.
 - **RAII**: Manage all resources (heap buffers, SDL objects, MCI handles) through RAII wrappers or smart pointers (`std::unique_ptr`). No raw owning `new`/`delete`.
-- **Clean-Room Isolation**: Never include `<windows.h>`, DirectX headers, or `<SDL3/...>` in `src/core/` or `src/game/`.
+- **Platform & Core Isolation**: Never include `<windows.h>`, DirectX headers, or `<SDL3/...>` in `src/core/` or `src/game/`.
 
 ---
 

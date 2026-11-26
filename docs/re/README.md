@@ -1,10 +1,10 @@
 # Reverse-Engineering Notes — Standards & Workflow
 
-This directory stores clean-room technical specifications derived from analyzing `SmashSet.exe` and its external data formats.
+This directory stores independent behavioral and file-format specifications derived from analyzing `SmashSet.exe` and its external data formats.
 
 ## Rules
 
-1. **No Raw Decompiler Dumps**: Never paste raw Ghidra C pseudocode or full assembly listings into documentation or source files. Summarize exact behavior, state transitions, structs, constants, and formulas in clear English prose and tables.
+1. **No Raw Decompiler Dumps or 1:1 Code Translations**: Never paste raw Ghidra C pseudocode or full assembly listings into documentation or source files, and do not mechanically translate decompiled functions line-for-line into C++. Summarize exact behavior, state transitions, structs, constants, and formulas in clear English prose and tables.
 2. **Cite Evidence Precisely**: Always include:
    - Virtual address or range (`0x004xxxxx`, based on image base `0x00400000`)
    - Evidence source (e.g., Ghidra 12.2 static inspection, PE import table, binary inspection of `Save/*.sav`, observed runtime output)

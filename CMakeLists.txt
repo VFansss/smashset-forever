@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 project(smashset_forever
     VERSION 0.1.0
-    DESCRIPTION "Clean-room C++20 reimplementation of SmashSet"
+    DESCRIPTION "Independent open-source C++20 engine reimplementation of SmashSet"
     LANGUAGES CXX
 )
 

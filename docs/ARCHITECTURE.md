@@ -7,6 +7,9 @@
 2. Original game assets remain completely external to the repository and are discovered dynamically at runtime.
 3. Verification relies on deterministic frame hashes, synthetic unit tests, and side-by-side comparison against recorded behavior of the original executable.
 
+### Reimplementation Approach
+**SmashSet Forever** is an **independent modern C++20 engine reimplementation** (comparable to OpenMW, OpenRCT2, or ScummVM), rather than a static instruction-level recompiler or a formal two-team clean-room project. Reverse engineering (`Ghidra` / `REA`) establishes exact behavioral and file-format specifications in `docs/re/`, and the engine itself is authored independently in idiomatic C++20 without copying or mechanically translating decompiled functions.
+
 ---
 
 ## 2. Layered Module Architecture

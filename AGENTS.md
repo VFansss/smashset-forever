@@ -1,25 +1,26 @@
 # AGENTS.md — SmashSet Forever
 
-This document defines mandatory rules, architecture boundaries, legal clean-room policies, and toolchain conventions for all contributors and AI coding agents working on **SmashSet Forever**.
+This document defines mandatory rules, architecture boundaries, legal and reimplementation policies, and toolchain conventions for all contributors and AI coding agents working on **SmashSet Forever**.
 
 ---
 
 ## 1. Mission & License
 
-- **Mission**: Build a legal, asset-free, pixel-perfect **clean-room C++20 reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), running natively across **Windows, Linux, macOS**, and designed for **Browser (Emscripten/WebAssembly)** and **Android** targets.
+- **Mission**: Build a legal, asset-free, pixel-perfect **independent open-source C++20 engine reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), running natively across **Windows, Linux, macOS**, and designed for **Browser (Emscripten/WebAssembly)** and **Android** targets.
 - **License**: GNU Affero General Public License v3.0 (`AGPL-3.0`). See [`LICENSE`](LICENSE).
 
 ---
 
-## 2. Strict Legal & Clean-Room Policy
+## 2. Legal & Reimplementation Policy
 
 1. **No Original Assets or Binaries in Git**:
    - NEVER stage, commit, copy, or embed any file from `_original_gamefiles/`, `Data/`, `Save/`, `SmashSet.exe`, `D3D9.dll`, `dgVoodoo.conf`, `.sav`, `.mid`, or `.sf2` files.
    - `_original_gamefiles/` is for local reverse engineering and developer testing only and must remain ignored by `.gitignore`.
-2. **Clean-Room Implementation**:
-   - NEVER paste raw decompiled output (Ghidra C pseudocode or disassembly) into source files (`src/`, `tests/`).
-   - Document verified reverse-engineering findings—virtual addresses (`0x004xxxxx`), data formats, state transitions, formulas, and invariants—as clean specifications under `docs/re/`.
-   - Implement clean, idiomatic C++20 from those documented specifications.
+2. **Independent Engine Reimplementation (Not a Formal Clean-Room, Not a 1:1 Translation)**:
+   - This project does **not** claim formal two-team "clean-room" isolation. Instead, it follows the standard open-source engine reimplementation model (comparable to OpenMW, OpenRCT2, OpenXCOM, and ScummVM).
+   - Use reverse engineering (`Ghidra` / `REA`) to document verified behavioral specifications—virtual addresses (`0x004xxxxx`), data formats, state transitions, formulas, and invariants—under `docs/re/`.
+   - Implement all code in `src/` and `tests/` as original, idiomatic C++20 with our own engine architecture from those documented specifications.
+   - NEVER paste raw decompiled output (Ghidra C pseudocode or disassembly) or perform mechanical 1:1 line-by-line translations of decompiled functions into source files.
 3. **Asset-Free CI / Test Compatibility**:
    - All default unit tests in `tests/` MUST compile and pass without `_original_gamefiles/` present.
    - Any developer test that inspects local original game assets MUST auto-skip cleanly when `_original_gamefiles/` does not exist on disk.

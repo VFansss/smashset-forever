@@ -1,9 +1,9 @@
 # SmashSet Forever
 
-**SmashSet Forever** is an open-source, legal, asset-free **C++20 clean-room reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**.
+**SmashSet Forever** is an open-source, legal, asset-free, **independent C++20 engine reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**.
 
 > [!IMPORTANT]
-> **Legal & Copyright Notice**: This repository contains **zero original game assets, binaries, graphics, audio, or save data**. You must supply your own legal copy of the original *SmashSet* `Data/` directory to run the game.
+> **Legal & Copyright Notice**: This repository contains **zero original game assets, binaries, graphics, audio, or save data**. You must supply your own legal copy of the original *SmashSet* `Data/` directory to run the game. The engine is written from scratch in modern C++20 from reverse-engineered behavioral and file-format specifications (no copied or 1:1-translated decompiled code).
 
 ---
 
@@ -11,7 +11,7 @@
 
 - **Pixel- & Gameplay-Exact**: Reproduce original rendering, physics, timing, audio triggers, and save compatibility from reverse-engineered specifications.
 - **Cross-Platform by Design**: Pure C++20 core (`src/core/`, `src/game/`) decoupled from an **SDL3** callback host (`src/platform/`), targeting **Windows**, **Linux**, **macOS**, and prepared for **Browser (WebAssembly/Emscripten)** and **Android**.
-- **Clean-Room & Testable**: Headless software framebuffer and deterministic fixed-timestep tests run without graphics hardware or original assets.
+- **Independent & Testable**: Headless software framebuffer and deterministic fixed-timestep tests run without graphics hardware or original assets.
 
 ---
 
@@ -42,7 +42,7 @@ Useful CLI options:
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md) — Rules, clean-room policy, branch workflow, and toolchain guide
+- [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
 - [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — Phased reimplementation plan
