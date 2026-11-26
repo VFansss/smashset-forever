@@ -82,3 +82,8 @@ This document defines mandatory rules, architecture boundaries, legal and reimpl
 - **Reverse Engineering**:
   - Ghidra `12.2` is installed at `C:\Users\alex\tools\ghidra_12.2_PUBLIC` (`GHIDRA_INSTALL_DIR`), using JDK 25 (`C:\Program Files\Microsoft\jdk-25.0.5.102-hotspot`).
   - Document all verified findings under `docs/re/` following [`docs/re/README.md`](docs/re/README.md).
+  - **Local Gitignored RE Cache (`_re_scratch/`)**: When present locally, check `_re_scratch/` first for fast vertical-slice lookups instead of re-importing `SmashSet.exe` from scratch:
+    - `_re_scratch/ghidra/smashset.gpr` — persistent Ghidra `12.2` project (re-query via `analyzeHeadless.bat _re_scratch/ghidra smashset -process SmashSet.exe -noanalysis`).
+    - `_re_scratch/index/` (`functions.json`, `strings.json`, `imports.json`, `segments.json`) & `_re_scratch/decompiled/game/*.c` (`manifest.json`).
+    - Lookup CLI: `py _re_scratch/query.py --stats | --func <addr|name> [--show] | --callers <addr> | --callees <addr> | --string <substr> | --grep <regex> | --imports <substr>`.
+    - Strictly uphold Section 2: NEVER commit `_re_scratch/`, and NEVER copy/paste or mechanically 1:1-translate cached pseudocode into `src/`, `tests/`, or `docs/re/`.
