@@ -1,0 +1,94 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(smashset_forever
+    VERSION 0.1.0
+    DESCRIPTION "Clean-room C++20 reimplementation of SmashSet"
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(SMASHSET_BUILD_APP "Build SDL3 desktop/web application" ON)
+option(SMASHSET_BUILD_TESTS "Build headless unit tests" ON)
+
+function(smashset_apply_warnings target_name)
+    if(MSVC)
+        target_compile_options(${target_name} PRIVATE /W4)
+    else()
+        target_compile_options(${target_name} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endfunction()
+
+add_library(smashset_core STATIC
+    src/core/asset_locator.cpp
+    src/core/bmp_loader.cpp
+    src/core/engine.cpp
+    src/core/framebuffer.cpp
+    src/core/palette_config.cpp
+)
+target_include_directories(smashset_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+smashset_apply_warnings(smashset_core)
+
+if(SMASHSET_BUILD_APP)
+    include(FetchContent)
+
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+    set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+        SDL3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG release-3.4.20
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(SDL3)
+
+    add_library(smashset_platform STATIC
+        src/platform/audio/null_music_player.cpp
+    )
+    if(WIN32)
+        target_sources(smashset_platform PRIVATE
+            src/platform/audio/win32_midi_music_player.cpp
+        )
+        target_link_libraries(smashset_platform PRIVATE winmm)
+    endif()
+    target_link_libraries(smashset_platform PUBLIC smashset_core)
+    smashset_apply_warnings(smashset_platform)
+
+    add_executable(smashset
+        src/platform/main_sdl3.cpp
+    )
+    target_link_libraries(smashset PRIVATE
+        smashset_core
+        smashset_platform
+        SDL3::SDL3
+    )
+    smashset_apply_warnings(smashset)
+endif()
+
+if(SMASHSET_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(smashset_tests
+        tests/test_asset_locator.cpp
+        tests/test_bmp_loader.cpp
+        tests/test_framebuffer.cpp
+        tests/test_main.cpp
+        tests/test_palette_config.cpp
+    )
+    target_link_libraries(smashset_tests PRIVATE smashset_core)
+    target_compile_definitions(smashset_tests PRIVATE
+        SMASHSET_REPO_ROOT="${CMAKE_SOURCE_DIR}"
+    )
+    smashset_apply_warnings(smashset_tests)
+
+    add_test(NAME smashset_unit_tests COMMAND smashset_tests)
+endif()

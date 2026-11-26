@@ -1,0 +1,26 @@
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <string_view>
+
+namespace smashset::platform {
+
+class IMusicPlayer {
+public:
+    virtual ~IMusicPlayer() = default;
+
+    virtual bool play(const std::filesystem::path& path, bool loop) = 0;
+    virtual void stop() = 0;
+    virtual void pause() = 0;
+    virtual void resume() = 0;
+    virtual void update() = 0;
+
+    [[nodiscard]] virtual bool is_playing() const noexcept = 0;
+    [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+};
+
+[[nodiscard]] std::unique_ptr<IMusicPlayer> create_null_music_player();
+[[nodiscard]] std::unique_ptr<IMusicPlayer> create_platform_music_player();
+
+}  // namespace smashset::platform
