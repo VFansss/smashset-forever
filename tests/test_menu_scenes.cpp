@@ -11,7 +11,9 @@
 #include "core/engine.hpp"
 #include "core/game_data.hpp"
 #include "core/input.hpp"
+#include "core/localization.hpp"
 #include "core/ranking.hpp"
+#include "core/text_renderer.hpp"
 #include "test_harness.hpp"
 
 namespace {
@@ -359,6 +361,112 @@ TEST_CASE("Title EXIT item and ESC cleanly signal quit_requested and stop music"
     CHECK(eng_esc.last_action() == smashset::MenuAction::ExitGame);
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
+}
+
+namespace {
+
+class RecordingTextRenderer final : public smashset::ITextRenderer {
+public:
+    struct DrawCall {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::string text;
+        smashset::Color32 color;
+    };
+
+    void draw_outlined_text(smashset::Framebuffer& fb,
+                            std::int32_t x,
+                            std::int32_t y,
+                            std::string_view utf8_text,
+                            smashset::Color32 color,
+                            std::optional<smashset::Rect> clip_rect) override {
+        (void)fb;
+        (void)clip_rect;
+        calls.push_back(DrawCall{x, y, std::string(utf8_text), color});
+    }
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "RecordingTextRenderer"; }
+
+    std::vector<DrawCall> calls;
+};
+
+}  // namespace
+
+TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRenderer") {
+    smashset::Localization loc;
+    // Inject synthetic JA strings using empty-ish PE or direct helper via minimal PE32.
+    std::vector<std::uint8_t> pe(0x200U + 0x1000U, 0U);
+    pe[0] = 'M';
+    pe[1] = 'Z';
+    pe[0x3C] = 0x80U;
+    pe[0x80] = 'P';
+    pe[0x81] = 'E';
+    pe[0x84] = 0x4CU;
+    pe[0x85] = 0x01U;
+    pe[0x86] = 1U;
+    pe[0x94] = 224U;
+    pe[0x98] = 0x0BU;
+    pe[0x99] = 0x01U;
+    pe[0xB4 + 3U] = 0x00U;
+    pe[0xB4 + 2U] = 0x40U;  // ImageBase 0x00400000 at 0x98+28 = 0xB4 (LE: 00 00 40 00)
+    pe[0xB4] = 0x00U;
+    pe[0xB5] = 0x00U;
+    pe[0xB6] = 0x40U;
+    pe[0xB7] = 0x00U;
+    const std::size_t sec = 0x98U + 224U;
+    pe[sec + 8U] = 0x00U;
+    pe[sec + 9U] = 0x10U;  // VirtualSize 0x1000
+    pe[sec + 12U] = 0x00U;
+    pe[sec + 13U] = 0xF0U;
+    pe[sec + 14U] = 0x08U;  // VirtualAddress 0x0008F000
+    pe[sec + 16U] = 0x00U;
+    pe[sec + 17U] = 0x10U;  // SizeOfRawData 0x1000
+    pe[sec + 21U] = 0x02U;  // PointerToRawData 0x200
+    const std::string_view ja_play = "JA_PLAY_DESC";
+    const std::size_t off = 0x200U + (0x0048FD40U - 0x0048F000U);
+    for (std::size_t i = 0; i < ja_play.size(); ++i) {
+        pe[off + i] = static_cast<std::uint8_t>(ja_play[i]);
+    }
+    REQUIRE(loc.load_original_japanese_from_bytes(pe) == 1U);
+
+    RecordingTextRenderer mock_renderer;
+    smashset::Engine eng;
+    eng.init_synthetic(make_synthetic_menu_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x12345678U,
+                       loc);
+    eng.set_text_renderer(&mock_renderer);
+    (void)eng.take_audio_commands();
+
+    CHECK(eng.language() == smashset::Language::English);
+    eng.render();
+    const bool has_en_log = std::any_of(mock_renderer.calls.begin(),
+                                        mock_renderer.calls.end(),
+                                        [](const auto& c) {
+                                            return c.text.find("[PLAY]") != std::string::npos;
+                                        });
+    CHECK(has_en_log);
+
+    // Press F2 -> toggles to Japanese, emits SfxId::Pi, and updates MessageLog immediately.
+    std::vector<smashset::AudioCommand> audio;
+    tap_key(eng, smashset::dik::kF2, &audio);
+    CHECK(eng.language() == smashset::Language::Japanese);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Pi)));
+
+    mock_renderer.calls.clear();
+    eng.render();
+    const bool has_ja_log = std::any_of(mock_renderer.calls.begin(),
+                                        mock_renderer.calls.end(),
+                                        [&](const auto& c) { return c.text == ja_play; });
+    CHECK(has_ja_log);
+
+    // Press F2 again -> toggles back to English.
+    audio.clear();
+    tap_key(eng, smashset::dik::kF2, &audio);
+    CHECK(eng.language() == smashset::Language::English);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Pi)));
 }
 
 #ifdef SMASHSET_REPO_ROOT
