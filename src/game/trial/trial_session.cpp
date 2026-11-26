@@ -298,6 +298,7 @@ void TrialSession::init(const MenuAssets& menu_assets,
     milestone_500k_triggered_ = false;
     milestone_1m_triggered_ = false;
     stage_end_processed_ = false;
+    paused_music_.reset();
 
     for (std::size_t i = 0; i < kKeyItemCount; ++i) {
         remaining_charges_[i] = key_items.owned_counts[i];
@@ -426,10 +427,9 @@ void TrialSession::tick(const KeyStateTracker& keys,
                         std::vector<AudioCommand>& audio_out,
                         TrialUpdateResult& result_out) {
     ++total_ticks_;
-    ++scene_ticks_;
     ++debug_blink_frame_;
 
-    if (!game_data.is_simple_mode()) {
+    if (!game_data.is_simple_mode() && phase_ != TrialPhase::PausedAbort) {
         bg_.tick();
     }
     log_.tick();
@@ -449,6 +449,7 @@ void TrialSession::tick(const KeyStateTracker& keys,
         if (keys.just_pressed(dik::kEscape)) {
             phase_ = TrialPhase::PausedAbort;
         } else {
+            ++scene_ticks_;
             tick_hotbar_keys(keys, key_items, localization, audio_out);
             tick_paddle_and_sight(keys, key_config, game_data, localization, audio_out);
             tick_tiles_and_blocks(key_items, localization, audio_out);
@@ -504,11 +505,13 @@ void TrialSession::tick(const KeyStateTracker& keys,
         }
     }
 
-    tick_effects(lower_effects_, rng_, &audio_out);
-    tick_effects(upper_effects_, rng_, &audio_out);
-    for (auto& col : grid_) {
-        for (FieldTile& t : col) {
-            tick_effects(t.local_effects, rng_, &audio_out);
+    if (phase_ != TrialPhase::PausedAbort) {
+        tick_effects(lower_effects_, rng_, &audio_out);
+        tick_effects(upper_effects_, rng_, &audio_out);
+        for (auto& col : grid_) {
+            for (FieldTile& t : col) {
+                tick_effects(t.local_effects, rng_, &audio_out);
+            }
         }
     }
 
@@ -531,6 +534,13 @@ void TrialSession::tick(const KeyStateTracker& keys,
                     audio_out.push_back(AudioCommand::stop_music());
                     active_music.reset();
                 }
+                end_menu_.configure(320,
+                                    240,
+                                    WindowRect{320, 240, 0, 0},
+                                    std::vector<MenuItem>{
+                                        MenuItem{"RESTART", 0, false},
+                                        MenuItem{"EXIT", 0, false},
+                                    });
             } else if (phase_ == TrialPhase::GameClear) {
                 record_mode_ranking(ranking.trial, current_stage_, score_, hud_.speed, true);
                 result_out.save_ranking = true;
@@ -541,46 +551,84 @@ void TrialSession::tick(const KeyStateTracker& keys,
                     audio_out.push_back(AudioCommand::stop_music());
                     active_music.reset();
                 }
+                end_menu_.configure(320,
+                                    240,
+                                    WindowRect{320, 240, 0, 0},
+                                    std::vector<MenuItem>{
+                                        MenuItem{"RESTART", 0, false},
+                                        MenuItem{"EXIT", 0, false},
+                                    });
             } else if (phase_ == TrialPhase::PausedAbort) {
-                result_out.save_key_items = true;
-                log_localized(TextKey::LogGameAbort, localization, TextColor::White);
+                paused_music_ = active_music;
                 audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
                 if (active_music.has_value()) {
                     audio_out.push_back(AudioCommand::stop_music());
                     active_music.reset();
                 }
+                end_menu_.configure(320,
+                                    240,
+                                    WindowRect{320, 240, 0, 0},
+                                    std::vector<MenuItem>{
+                                        MenuItem{"CONTINUE", 0, false},
+                                        MenuItem{"RESTART", 0, false},
+                                        MenuItem{"EXIT", 0, false},
+                                    });
             }
-
-            end_menu_.configure(320,
-                                240,
-                                WindowRect{320, 240, 0, 0},
-                                std::vector<MenuItem>{
-                                    MenuItem{"RESTART", 0, false},
-                                    MenuItem{"EXIT", 0, false},
-                                });
         }
 
-        const MenuUpdateResult menu_res = end_menu_.tick(keys, key_config, audio_out);
-        if (menu_res.confirmed_index.has_value()) {
-            if (*menu_res.confirmed_index == 0U) {
-                init(menu_assets,
-                     gameplay_assets,
-                     styles,
-                     patterns,
-                     ranking,
-                     key_items,
-                     game_data,
-                     localization,
-                     debug_mode,
-                     rng_.next_u32(),
-                     active_music,
-                     audio_out);
-                result_out.restarted = true;
-            } else {
-                result_out.request_exit = true;
+        auto resume_from_pause = [&]() {
+            phase_ = TrialPhase::Playing;
+            stage_end_processed_ = false;
+            end_menu_.close_from(end_menu_.current_window_rect(), 320, 240);
+            if (game_data.bgm_enabled && paused_music_.has_value()) {
+                audio_out.push_back(AudioCommand::play_music(*paused_music_, true));
+                active_music = paused_music_;
             }
-        } else if (menu_res.cancelled && end_menu_.is_open()) {
-            result_out.request_exit = true;
+            paused_music_.reset();
+        };
+
+        auto do_restart = [&]() {
+            init(menu_assets,
+                 gameplay_assets,
+                 styles,
+                 patterns,
+                 ranking,
+                 key_items,
+                 game_data,
+                 localization,
+                 debug_mode,
+                 rng_.next_u32(),
+                 active_music,
+                 audio_out);
+            result_out.restarted = true;
+        };
+
+        const MenuUpdateResult menu_res = end_menu_.tick(keys, key_config, audio_out);
+        if (phase_ == TrialPhase::PausedAbort) {
+            if (menu_res.cancelled && end_menu_.is_open()) {
+                resume_from_pause();
+            } else if (menu_res.confirmed_index.has_value()) {
+                if (*menu_res.confirmed_index == 0U) {
+                    resume_from_pause();
+                } else if (*menu_res.confirmed_index == 1U) {
+                    result_out.save_key_items = true;
+                    do_restart();
+                } else {
+                    result_out.save_key_items = true;
+                    log_localized(TextKey::LogGameAbort, localization, TextColor::White);
+                    result_out.request_exit = true;
+                }
+            }
+        } else {
+            if (menu_res.cancelled && end_menu_.is_open()) {
+                result_out.request_exit = true;
+            } else if (menu_res.confirmed_index.has_value()) {
+                if (*menu_res.confirmed_index == 0U) {
+                    do_restart();
+                } else {
+                    result_out.request_exit = true;
+                }
+            }
         }
     }
 }

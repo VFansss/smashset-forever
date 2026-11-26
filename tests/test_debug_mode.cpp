@@ -472,6 +472,7 @@ TEST_CASE("Typing smashitem in TRIAL preserves active consumables 1-8, passive s
     // Surviving RESTART in TRIAL preserves smashitem cheat.
     tap_key(eng, smashset::dik::kEscape);
     advance_idle(eng, 10);
+    tap_key(eng, smashset::dik::kDown);    // Index 0: CONTINUE -> Index 1: RESTART
     tap_key(eng, smashset::dik::kReturn);  // RESTART
     REQUIRE(eng.current_scene() == smashset::SceneId::Trial);
     CHECK(eng.trial_session().phase() == smashset::TrialPhase::Playing);

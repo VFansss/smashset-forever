@@ -306,6 +306,7 @@ private:
     BgScroller bg_;
     MessageLog log_;
     MenuController end_menu_;
+    std::optional<MusicTrack> paused_music_;
     TrialRng rng_{0x534D5348U};
     std::uint32_t debug_blink_frame_ = 0;
 };

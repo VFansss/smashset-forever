@@ -426,3 +426,93 @@ TEST_CASE("TrialSession::render is deterministic and renders clipped status gaug
     a.session.render(fb_a, a.menu_assets, a.gp_assets, a.game_data, a.key_items, nullptr);
     CHECK(fnv1a_pixels(fb_a.pixels()) != hash_base);
 }
+
+TEST_CASE("Pause menu pauses simulation and BGM, resumes on CONTINUE or ESC, and supports RESTART/EXIT") {
+    SessionFixture fix;
+    fix.init();
+    fix.session.mutable_paddle().serve_timer = 0;
+    auto& b0 = fix.session.mutable_balls()[0];
+    b0.x = 160.0;
+    b0.y = 48.0;
+    b0.vx = -1.5;
+    b0.vy = 0.0;
+
+    smashset::InputState idle;
+    fix.step(idle);
+    const double paused_ball_x = fix.session.balls()[0].x;
+    const std::int32_t paused_timer = fix.session.stage_timer();
+    const std::int32_t paused_scene_ticks = fix.session.scene_ticks();
+    REQUIRE(fix.active_music == smashset::MusicTrack::Bgm1);
+
+    // Press ESC -> enters PausedAbort and stops BGM.
+    smashset::InputState esc;
+    esc.keys[smashset::dik::kEscape] = true;
+    std::vector<smashset::AudioCommand> audio;
+    fix.step(esc, &audio);
+    CHECK(fix.session.phase() == smashset::TrialPhase::PausedAbort);
+    CHECK(!fix.active_music.has_value());
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
+
+    // Wait 12 ticks while paused -> ball, timer, and scene_ticks stay frozen.
+    for (int t = 0; t < 12; ++t) {
+        fix.step(idle);
+    }
+    CHECK(fix.session.end_menu().is_open());
+    CHECK(std::abs(fix.session.balls()[0].x - paused_ball_x) < 1e-9);
+    CHECK(fix.session.stage_timer() == paused_timer);
+    CHECK(fix.session.scene_ticks() == paused_scene_ticks);
+
+    // Press Return on index 0 (CONTINUE) -> resumes Playing and restores BGM.
+    smashset::InputState ret;
+    ret.keys[smashset::dik::kReturn] = true;
+    audio.clear();
+    fix.step(ret, &audio);
+    CHECK(fix.session.phase() == smashset::TrialPhase::Playing);
+    CHECK(fix.active_music == smashset::MusicTrack::Bgm1);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Bgm1, true)));
+
+    // Pause a second time and resume via ESC instead of CONTINUE.
+    fix.step(idle);
+    fix.step(esc);
+    CHECK(fix.session.phase() == smashset::TrialPhase::PausedAbort);
+    for (int t = 0; t < 12; ++t) {
+        fix.step(idle);
+    }
+    audio.clear();
+    fix.step(esc, &audio);
+    CHECK(fix.session.phase() == smashset::TrialPhase::Playing);
+    CHECK(fix.active_music == smashset::MusicTrack::Bgm1);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Bgm1, true)));
+
+    // Advance one playing frame -> ball moves and timer decrements cleanly.
+    const double x_before = fix.session.balls()[0].x;
+    const std::int32_t timer_before = fix.session.stage_timer();
+    fix.step(idle);
+    CHECK(fix.session.balls()[0].x != x_before);
+    CHECK(fix.session.stage_timer() == timer_before - 1);
+
+    // Verify RESTART (index 1) and EXIT (index 2) still function from pause menu.
+    fix.step(esc);
+    for (int t = 0; t < 12; ++t) {
+        fix.step(idle);
+    }
+    smashset::InputState down;
+    down.keys[smashset::dik::kDown] = true;
+    fix.step(down);
+    const auto restart_res = fix.step(ret);
+    CHECK(restart_res.restarted);
+    CHECK(fix.session.phase() == smashset::TrialPhase::Playing);
+    CHECK(fix.session.paddle().serve_timer == 180);
+
+    fix.step(idle);
+    fix.step(esc);
+    for (int t = 0; t < 12; ++t) {
+        fix.step(idle);
+    }
+    fix.step(down);
+    fix.step(idle);
+    fix.step(down);
+    const auto exit_res = fix.step(ret);
+    CHECK(exit_res.request_exit);
+}
+

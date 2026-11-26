@@ -330,10 +330,23 @@ TEST_CASE("PlayModeSelect enforces Ranking unlock gating with Baw SFX for locked
     CHECK(locked_eng.current_scene() == smashset::SceneId::Trial);
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
 
-    // Pause TRIAL via ESC, wait for the end menu to open, and return via EXIT.
+    // Pause TRIAL via ESC, wait for pause menu, verify CONTINUE and ESC resume, then EXIT.
     tap_key(locked_eng, smashset::dik::kEscape);
     advance_ticks(locked_eng, idle, 10);
-    tap_key(locked_eng, smashset::dik::kDown);
+    tap_key(locked_eng, smashset::dik::kReturn);  // Index 0: CONTINUE
+    CHECK(locked_eng.current_scene() == smashset::SceneId::Trial);
+    CHECK(locked_eng.trial_session().phase() == smashset::TrialPhase::Playing);
+
+    tap_key(locked_eng, smashset::dik::kEscape);
+    advance_ticks(locked_eng, idle, 10);
+    tap_key(locked_eng, smashset::dik::kEscape);  // ESC inside pause menu also resumes
+    CHECK(locked_eng.current_scene() == smashset::SceneId::Trial);
+    CHECK(locked_eng.trial_session().phase() == smashset::TrialPhase::Playing);
+
+    tap_key(locked_eng, smashset::dik::kEscape);
+    advance_ticks(locked_eng, idle, 10);
+    tap_key(locked_eng, smashset::dik::kDown);    // Index 1: RESTART
+    tap_key(locked_eng, smashset::dik::kDown);    // Index 2: EXIT
     audio.clear();
     tap_key(locked_eng, smashset::dik::kReturn, &audio);
     CHECK(locked_eng.current_scene() == smashset::SceneId::PlayModeSelect);
