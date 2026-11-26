@@ -1,2 +1,49 @@
-# smashset-forever
-SmashSet Forever is an open-source recomp the 2000–2003 Japanese freeware PC game SmashSet
+# SmashSet Forever
+
+**SmashSet Forever** is an open-source, legal, asset-free **C++20 clean-room reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**.
+
+> [!IMPORTANT]
+> **Legal & Copyright Notice**: This repository contains **zero original game assets, binaries, graphics, audio, or save data**. You must supply your own legal copy of the original *SmashSet* `Data/` directory to run the game.
+
+---
+
+## Project Goals
+
+- **Pixel- & Gameplay-Exact**: Reproduce original rendering, physics, timing, audio triggers, and save compatibility from reverse-engineered specifications.
+- **Cross-Platform by Design**: Pure C++20 core (`src/core/`, `src/game/`) decoupled from an **SDL3** callback host (`src/platform/`), targeting **Windows**, **Linux**, **macOS**, and prepared for **Browser (WebAssembly/Emscripten)** and **Android**.
+- **Clean-Room & Testable**: Headless software framebuffer and deterministic fixed-timestep tests run without graphics hardware or original assets.
+
+---
+
+## Building & Testing (Windows / MinGW)
+
+Prerequisites: CMake >= 3.24, Ninja, C++20 compiler (tested with w64devkit GCC 16.2.0), and network access on initial configure for CMake `FetchContent` to download SDL3 (`release-3.4.20`).
+
+```powershell
+cmake --preset win-mingw-debug
+cmake --build --preset win-mingw-debug
+ctest --preset win-mingw-debug --output-on-failure
+```
+
+## Running the Phase 0 POC
+
+Point the executable at an existing *SmashSet* directory (containing `Data/`):
+
+```powershell
+.\build\win-mingw-debug\smashset.exe --data-dir C:\path\to\SmashSet
+```
+
+Useful CLI options:
+- `--data-dir <path>`: Explicit directory containing `Data/` (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data` or `./_original_gamefiles` in local dev).
+- `--smoke-frames <N>`: Render `N` frames and exit cleanly (for automated verification).
+- `--play-midi`: Play `Data/MIDI/Title.mid` on Windows via MCI sequencer (off by default).
+
+---
+
+## Documentation
+
+- [`AGENTS.md`](AGENTS.md) — Rules, clean-room policy, branch workflow, and toolchain guide
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
+- [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Phased reimplementation plan
+- [`docs/re/binary_overview.md`](docs/re/binary_overview.md) — Reverse-engineering baseline for `SmashSet.exe`

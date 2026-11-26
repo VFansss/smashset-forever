@@ -1,0 +1,36 @@
+# Original copyrighted game assets and binaries (NEVER commit!)
+_original_gamefiles/
+Data/
+Save/
+SmashSet.exe
+D3D9.dll
+dgVoodoo.conf
+*.sav
+*.mid
+*.sf2
+
+# Build artifacts
+build/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+.cache/
+
+# Reverse-engineering databases and scratch dumps
+*.gpr
+*.rep/
+*.idb
+*.i64
+_re_scratch/
+evidence*.json
+
+# IDE, OS, and crash artifacts
+.vscode/
+.idea/
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+*.log
+*.dmp
