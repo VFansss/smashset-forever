@@ -40,11 +40,13 @@
 
 ## Phase 4 — Remaining Original Parity
 
-- [ ] Increment `GameData+0x04` total play-time frames (`play_time_frames`) each tick and flush `GameData.sav`, `KeyConf.sav`, and `Ranking.sav` on clean application exit (`CGameMain::Shutdown`).
-- [ ] Add 2-player Gamepad / Joystick support via the SDL3 Gamepad API (P1/P2 D-pad & analog axes, action buttons `0..3`, and cancel button matching `CInput`).
-- [ ] Implement remaining global engine hotkeys (`Right Alt+F9` fullscreen toggle, `Alt+F12` instant exit, `Right Alt+F10` frame-step pause, `Right Alt+Numpad1` FPS counter at `(550, 20)`, `Right Alt+F11` debug spinner toggle) and the mouse-click easter egg message (`"マウスは使用しません(ﾟ∀ﾟ)"`).
-- [ ] Match original Windows host startup polish: `"Now Loading..."` splash screen, `window`/`Window`/`WINDOW`/`Window.txt` fullscreen-vs-windowed marker check, single-instance guard, embedded application icon, and hide mouse cursor in fullscreen mode.
-- [ ] Reconcile minor legacy documentation notes in `docs/re/engine_core.md` (`Right Alt+F9` / `Right Ctrl+F11` hotkey labels, `CScene` base class naming) and `docs/re/resources.md` (`GameData+0x04` play-time frame counter).
+- [x] Increment `GameData+0x04` total play-time frames (`play_time_frames`) each tick and flush `GameData.sav`, `KeyConf.sav`, and `Ranking.sav` on clean application exit (`CGameMain::Shutdown`).
+- [x] Add 2-player Gamepad / Joystick support via the SDL3 Gamepad API (P1/P2 D-pad & analog axes, action buttons, and cancel button matching `CInput`, kept cleanly isolated in `src/platform/main_sdl3.cpp` + `InputState::pads`).
+- [x] Implement global debug overlays (`Right Alt+Numpad1` FPS counter at `(550, 20)`, `Right Alt+F11` debug spinner toggle at `(624, 464)`) and the mouse-click easter egg message (`"マウスは使用しません(ﾟ∀ﾟ)"` / `"Mouse is not used"` with 1% rare variants), plus full RE documentation (`docs/re/engine_core.md`, `README.md`).
+  - [x] *Scope note honored*: `Right Alt+F9` fullscreen hotkey, `Alt+F12` / `Right Ctrl+F11` instant exit, and `Right Alt+F10` frame-step pause omitted per owner note and documented in `docs/re/engine_core.md`.
+- [x] Cross-platform startup & display polish: `"Now Loading..."` splash screen, `OPTION -> Full Screen` toggle persisted cleanly in `Save/forever.dat` (syncing fullscreen window state & cursor hiding in `main_sdl3.cpp`), fully WASM/Linux/Android compatible with zero Win32-specific host hacks.
+  - [x] *Scope notes honored*: omitted file-based `window`/`Window.txt` check, omitted Win32 `FindWindowA` single-instance lock, and deferred application icon extraction to Phase A-0.
+- [x] Reconcile legacy documentation notes in `docs/re/engine_core.md` (`Right Alt+F9` / `Right Ctrl+F11` / `Right Alt+F10` hotkey behavior, `CScene` base class naming, mouse easter egg, `play_time_frames`, joystick channels), `docs/re/resources.md`, and `docs/SAVEDATA.md`.
 
 ## Phase A — Cross-Platform Expansion & Parity Verification
 

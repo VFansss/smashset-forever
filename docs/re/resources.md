@@ -121,9 +121,9 @@ Exact file size: **13 bytes** (little-endian).
 | Offset | Size | Type | Field Role | Default (`0x00407cd0`/`0x00407d30`) | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `0x00` | 4 | `int32_t` | Format version / header tag | `15` (`0x0F`) | Loaded into `CGameData+0x08` |
-| `0x04` | 4 | `int32_t` | Aim sight / gameplay flags | `0` | Loaded into `CGameData+0x0C` |
+| `0x04` | 4 | `int32_t` | `play_time_frames` | `0` | Loaded into `CGameData+0x0C`; incremented `+1` every frame (`0x00407d56`) and saved on exit |
 | `0x08` | 1 | `uint8_t` | BGM enabled flag (`0` / `1`) | `1` (`true`) | Loaded into `CGameData+0x10` (`0x00402470`) |
-| `0x09` | 4 | `int32_t` | Display / effect mode flags | `0` | Clamped to `0` if `(uint)val > 3` on load (`0x00407e5d`); bit 1 (`val & 2`, `0x00403580`) enables lightweight/simple rendering mode (suppresses scrolling BG, panels, and title logo sprite) |
+| `0x09` | 4 | `int32_t` | Display / effect mode flags | `0` | Bit `0` (`val & 1`): Sight Type B (`UP+DOWN` toggle); bit `1` (`val & 2`, `0x00403580`): simple rendering mode. Clamped to `0` if `(uint)val > 3` on load (`0x00407e5d`) |
 
 ---
 

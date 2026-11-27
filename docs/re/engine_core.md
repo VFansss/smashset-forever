@@ -148,18 +148,26 @@ All scenes share the 4-slot vtable layout `[dtor, Init, Update, Draw]`:
 | `CGamePanicScene` (inherits `CGameBase`) | `0x00404a00` | `0x0047735c` | `0x004038e7` | `0x00403a6d` | `0x004045cf` |
 | `CGameGunScene` (inherits `CGameBase`) | `0x00404b98` | `0x00477370` | `0x004038e7` | `0x00403a6d` | `0x004045cf` |
 | `CPlayModeSelectScene` | `0x0040511a` | `0x00477390` | `0x00405231` | `0x00405262` | `0x00405566` |
-| `CUnknownTitleSubScene` | `0x00405f05` | `0x004773a8` | `0x00460f74` | `0x00460f74` | `0x00460f74` |
+| `CScene` (base class) | `0x00405f05` | `0x004773a8` | `0x00460f74` | `0x00460f74` | `0x00460f74` |
 | `CTitleScene` | `0x00406150` | `0x004773c0` | `0x004062ad` | `0x004062e6` | `0x00406514` |
 | `CVsGameScene` | `0x00406710` | `0x004773d8` | `0x00406a7b` | `0x00406b13` | `0x00406f78` |
 | `CVsMenuScene` | `0x004070a6` | `0x004773f0` | `0x00407226` | `0x00407257` | `0x0040742c` |
 | `CVsRuleScene` | `0x0040746f` | `0x00477400` | `0x004075ef` | `0x00407620` | `0x004078a1` |
 
-*(Note: `0x00460f74` is the pure/null stub method in `CScene`; `0x00401220` is a global helper, not a scene constructor.)*
+*(Note: `0x00460f74` is the pure/null stub method in `CScene`; `0x00401220` is a global audio stop helper, not a scene constructor.)*
 
-### Built-In Global Hotkeys & Debug Overlays (`0x00442551` – `0x00442f18`)
-- `Right Alt` (`0xB8` held) + `F9` (`0x43` just pressed): toggles FPS limit (`0x0044a51a`).
-- `Right Ctrl` (`0x9D` held) + `F11` (`0x57` just pressed): terminates process via `ChangeScene(nullptr)` after calling `0x0044a548`.
-- `Right Alt` (`0xB8` held) + `F10` (`0x44` just pressed): toggles pause/step debug mode (`0x00442dfd`–`0x00442e52`); while paused, `Left Alt` (`0x38` just pressed) + `Tab` (`0x0F` held) exits via `ChangeScene(nullptr)` (`0x00442e9d`–`0x00442ec6`) and `Right Alt + F10` resumes.
-- `Right Alt` (`0xB8` held) + `Numpad 1` (`0x4F` just pressed): toggles `"FPS : %d"` overlay drawn at `(550, 20)` (`0x00442aa7`–`0x00442b2d`).
-- `Right Alt` (`0xB8` held) + `F11` (`0x57` just pressed): toggles a 4-frame rotating `"■"` debug spinner drawn at `(624, 464)` (`0x00442951`–`0x00442982`, `0x00442cf6`–`0x00442dc7`).
-- Clicking Left/Right mouse button displays the developer easter-egg toast (`"マウスは使用しません(ﾟ∀ﾟ)"` etc., `"Mouse is not used"` at `0x00442b32`–`0x00442cf1`).
+### 2-Player Joystick Mapping (`0x0044db40`, `0x004430b9`, `0x004439e1`)
+- `CInput::UpdateJoy` (`0x0044db40`) polls DirectInput joystick channels `0` (P1) and `1` (P2), mapping signed X/Y axes (`Up`, `Down`, `Left`, `Right`) and buttons `0..3` into 4-state virtual indices `0..7` (P1) and `8..15` (P2).
+- `GetPlayerActionState` (`0x004430b9`) reads joystick `N` alongside the configured keyboard `DIK_*` scancode; `IsCancelPressed` (`0x004439e1`) accepts `DIK_ESCAPE` (`0x01`) or either joystick's button `1`.
+
+### Frame Update, Play-Time Counter & Clean Exit Flush (`0x0044291e`, `0x00407d56`, `0x0044298b`)
+- Every frame in `CGameMain::Update` (`0x0044291e`), active scene `Update()` runs and `GameData+0x04` (`play_time_frames`) increments by `1` (`0x00407d56`).
+- When `ChangeScene(nullptr)` (`0x0044298b`) exits the game, it flushes `GameData.sav`, `Ranking.sav`, and `KeyConf.sav` in sequence before closing the main window.
+
+### Built-In Global Hotkeys, Debug Overlays & Easter Egg (`0x0044245a` – `0x00442f18`)
+- `Right Alt` (`0xB8` held) + `F9` (`0x43` just pressed): toggles windowed vs. fullscreen mode via `0x0044a51a` -> `0x0044a5a4` + `ShowCursor`. *(Intentionally omitted in SmashSet Forever in favor of the `OPTION -> Full Screen` toggle stored in `Save/forever.dat`.)*
+- `Right Ctrl` (`0x9D` held) + `F11` (`0x57` just pressed): swaps/reinitializes DirectMusic/MCI audio (`0x0044a548` -> `0x0044ec1c`). *(Omitted in SmashSet Forever.)*
+- `Right Alt` (`0xB8` held) + `F10` (`0x44` just pressed): toggles frame-step pause mode (`0x00442dea`); while paused, holding `Tab` (`0x0F`) or pressing `Left Alt` (`0x38`) steps one frame and `Right Alt + F10` resumes. *(Omitted in SmashSet Forever.)*
+- `Right Alt` (`0xB8` held) + `Numpad 1` (`0x4F` just pressed): toggles `"FPS : %d"` (`0x0048FC8C`) drawn at `(550, 20)` (`0x00442aa7`–`0x00442b2d`). *(Implemented in SmashSet Forever.)*
+- `Right Alt` (`0xB8` held) + `F11` (`0x57` just pressed): toggles a 4-frame colored `"■"` debug spinner drawn at `(624, 464)` cycling colors `Yellow -> Red -> LightBlue -> Green` (`0x00442951`–`0x00442982`, `0x00442cf6`–`0x00442dc7`). *(Implemented in SmashSet Forever.)*
+- **Mouse-Click Easter Egg (`0x00442b32`–`0x00442cf1`)**: clicking the Left or Right mouse button while the cursor is inside the client window pushes a white notice into the active scene's `CMessageLog` (`"マウスは使用しません"` at `0x0048FCB4`/`0x0048FCF0`), with a `1/100` chance (`rand() % 100 == 0`) of emitting the rare kaomoji variant `"マウスは使用しません(ﾟ∀ﾟ)"` (`0x0048FC98`, Left) or `"マウスは使用しません（　´_ゝ`）"` (`0x0048FCCC`, Right). *(Implemented in SmashSet Forever with localized EN + runtime-extracted JA support.)*

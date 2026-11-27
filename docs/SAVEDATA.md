@@ -23,7 +23,7 @@ Verified in `CGameData` constructor (`0x00407cd0`), serializer (`0x00407d70`), a
 | Offset | Size | Type | Field | Default / Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `0x00` | 4 | `int32` | `version` | `15` (`0x0F`) |
-| `0x04` | 4 | `int32` | `play_flags` | General play/session counter incremented during runtime (`0x00407d56`) |
+| `0x04` | 4 | `int32` | `play_time_frames` | Total play-time frame counter incremented every frame (`0x00407d56`) and flushed on clean exit |
 | `0x08` | 1 | `uint8` | `bgm_enabled` | `1` = BGM ON, `0` = BGM OFF (`0x00408132`) |
 | `0x09` | 4 | `int32` | `display_flags` | Bit `0` (`0x004035e0`): Sight Type (`0` = A `[SPACE]`, `1` = B `[UP]+[DOWN]`).<br>Bit `1` (`0x00403580`): Draw Type (`0` = Normal A, `1` = Simple B).<br>Out-of-range values (`> 3` or `< 0`) clamp to `0` on load (`0x00407e5d`). |
 
@@ -125,11 +125,13 @@ Format: plain UTF-8 `key=value` lines (`#` comments, forward-compatible unknown-
 # SmashSet Forever engine settings (kept separate from original Save/*.sav files)
 version=1
 language=en
+fullscreen=false
 ```
 
 Currently supported keys:
 - `version`: positive integer schema version (currently `1`).
 - `language`: `en` (default) or `ja`. Updated automatically on disk when toggling language with `F2` (unless debug mode is active or `--data-dir` is read-only).
+- `fullscreen`: `false` (default, `640x480` resizable window) or `true` (fullscreen display with hidden mouse cursor). Updated automatically on disk when toggled via `OPTION -> Full Screen`.
 
 ---
 

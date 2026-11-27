@@ -57,9 +57,17 @@ Useful CLI options:
 - `--lang <en|ja>`: Select initial UI language (`en` default, or `ja` to extract original Shift-JIS text from `SmashSet.exe` at runtime; can also be toggled live with `F2`).
 - `--debug`: Enable one-way Debug Unlock Mode (unlocks all Play modes and Key Items in memory; suppresses disk save writes). Can also be activated on the Main Menu by typing `smashdebug`.
 - `--infinite-items`: Enable the one-way infinite Key Items cheat (hotbar `1`-`8` consumables and passive shields never lose charges). Can also be activated at any time (menu or live in TRIAL) by typing `smashitem`. Does not unlock content and does not block saves.
-- `--smoke-frames <N>`: Render `N` frames and exit cleanly (for automated verification).
+- `--smoke-frames <N>`: Render `N` frames and exit cleanly (for automated verification; suppresses shutdown save writes).
 - `--play-midi`: Allow MIDI sequencer playback even during `--smoke-frames`.
 - `--no-audio`: Disable both MIDI BGM and SDL3 SFX playback.
+
+### Controls, Gamepads & Debug Overlays
+- **2-Player Gamepad Support**: Plug in up to two controllers via SDL3's cross-platform Gamepad API (works across Windows, Linux, macOS, Browser/WASM, and Android). D-pad or Left Stick moves cursor/paddle, `A`/`X`/`Y` confirms or toggles Aim Sight, and `B`/`Start`/`Back` pauses/cancels.
+- **Full Screen Mode**: Toggle `OPTION -> Full Screen` in-game (saved in `Save/forever.dat` without touching original `.sav` files); fullscreen automatically hides the mouse cursor.
+- **Global Diagnostic Overlays & Easter Egg** (matching `SmashSet.exe`):
+  - `Right Alt + Numpad 1`: Toggle live `FPS : <N>` counter at `(550, 20)`.
+  - `Right Alt + F11`: Toggle the 4-frame colored corner spinner at `(624, 464)`.
+  - **Mouse Click Easter Egg**: Left- or right-clicking the game window prints the original `"Mouse is not used"` (`"マウスは使用しません"` / rare kaomoji variants at 1% chance) notice in the message log.
 
 ---
 
