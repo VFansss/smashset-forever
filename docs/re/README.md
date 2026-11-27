@@ -17,3 +17,12 @@ This directory stores independent behavioral and file-format specifications deri
 - **Verified Behavior**
 - **Data Structures & Constants**
 - **Open Questions / Follow-Up Targets**
+
+
+## Specifications
+- [engine_core.md](engine_core.md) — Startup lifecycle, DirectDraw/Timing, Input abstractions, Scene classes
+- [resources.md](resources.md) — Sprite sheets, Audio IDs, binary Save formats, Palette parsing
+- [gameplay_physics.md](gameplay_physics.md) — Ball/paddle/sight physics, block grid, Trial stages & items
+- [gameplay_bosses.md](gameplay_bosses.md) — Trial bosses (`BigEye1/2`, `Ryman1/2`, `UFO1/2`, `Gray1/2`)
+- [keyconf_and_modes.md](keyconf_and_modes.md) — `CKeyConfScene`, `FontM3.bmp` audit, `SPEED`/`PANIC`/`GUN` modes & remaining bosses
+- [vs_mode.md](vs_mode.md) — 2-player `VS` scenes, `CVsHud`, P2 mechanics, and all 5 VS rule variants
