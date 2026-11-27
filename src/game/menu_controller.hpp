@@ -41,7 +41,8 @@ public:
                    std::int32_t center_y,
                    WindowRect restored_window,
                    std::vector<MenuItem> items,
-                   std::size_t initial_cursor = 0);
+                   std::size_t initial_cursor = 0,
+                   bool cancel_focuses_last = false);
 
     void close_from(WindowRect restored_window,
                     std::int32_t center_x = 320,
@@ -70,6 +71,7 @@ private:
     std::int32_t height_ = 0;
     std::size_t cursor_ = 0;
     std::uint32_t repeat_timer_ = 0;
+    bool cancel_focuses_last_ = false;
 };
 
 }  // namespace smashset

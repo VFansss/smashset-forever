@@ -93,6 +93,6 @@ Private bundles stay strictly inside gitignored `build/private/`, carry the `PRI
   - `SdlSoundPlayer::load_from_memory` plays all 51 `.wav` SFX via WebAudio.
 - **Persistent Saves (`IDBFS`)**:
   - SDL3 is configured with `SDL_EMSCRIPTEN_PERSISTENT_PATH=/storage`, automatically mounting IndexedDB (`autoPersist: true`) before `SDL_AppInit()`.
-  - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import .sav** to restore `.sav` / `forever.dat` files into IndexedDB.
+  - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import Saves** to restore only recognized save files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`, `forever.dat`) into IndexedDB.
 - **Remaining Phase A-0 items**:
   - **MIDI BGM** and **Japanese (`F2`) runtime text rendering** currently fall back cleanly to `NullMusicPlayer` and English `BitmapFont` glyphs until Phase A-0 adds the portable MIDI synthesizer, portable Shift-JIS decoder, and software Unicode/JP rasterizer.

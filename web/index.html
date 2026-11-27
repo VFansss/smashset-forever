@@ -20,11 +20,20 @@
         <span id="status-pill" class="pill">Loading WASM...</span>
         <span id="gamepad-pill" class="pill pill-muted">Gamepad: Waiting</span>
         <button id="btn-export-saves" type="button" disabled>Export Saves</button>
-        <button id="btn-import-saves" type="button" disabled>Import .sav</button>
+        <button
+          id="btn-import-saves"
+          type="button"
+          title="Allowed files: GameData.sav, KeyConf.sav, KeyItemSet.sav, Ranking.sav, forever.dat"
+          disabled
+        >
+          Import Saves
+        </button>
         <input id="import-saves-input" type="file" multiple accept=".sav,.dat" hidden />
         <button id="btn-fullscreen" type="button" disabled>Fullscreen</button>
       </div>
     </header>
+
+    <div id="save-notice" class="notice-bar hidden" role="status" aria-live="polite"></div>
 
     <main class="stage-wrapper">
       <div class="canvas-stage">
@@ -66,6 +75,16 @@
             </ul>
           </div>
         </section>
+
+        <section id="exit-overlay" class="overlay-card overlay-center hidden" aria-label="Session Ended">
+          <h2>Session Ended</h2>
+          <p class="legal-note">
+            SmashSet Forever exited cleanly and saved your progress to browser storage.
+          </p>
+          <div class="launch-actions">
+            <button id="btn-reload" type="button" class="btn-primary">Play Again (Reload)</button>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -78,7 +97,7 @@
           <div><strong>Back / Pause</strong>: Esc / Gamepad B or START</div>
           <div><strong>Key Items Hotbar</strong>: <code>1</code>–<code>8</code> / LB &amp; RB + X or RT</div>
           <div><strong>Audio Note</strong>: Browser unlocks WebAudio SFX when you click Start; MIDI BGM &amp; JA bitmap glyphs arrive in Phase A-0.</div>
-          <div><strong>Saves</strong>: Persisted automatically in browser IndexedDB (<code>/storage</code>); use <em>Export Saves</em> to back up desktop-compatible <code>.sav</code> files.</div>
+          <div><strong>Saves</strong>: Persisted automatically in browser IndexedDB (<code>/storage</code>); Import/Export accepts <code>GameData.sav</code>, <code>KeyConf.sav</code>, <code>KeyItemSet.sav</code>, <code>Ranking.sav</code>, and <code>forever.dat</code>.</div>
         </div>
       </details>
 

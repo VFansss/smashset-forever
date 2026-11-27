@@ -9,12 +9,14 @@ void MenuController::configure(std::int32_t center_x,
                                std::int32_t center_y,
                                WindowRect restored_window,
                                std::vector<MenuItem> items,
-                               std::size_t initial_cursor) {
+                               std::size_t initial_cursor,
+                               bool cancel_focuses_last) {
     center_x_ = center_x;
     center_y_ = center_y;
     items_ = std::move(items);
     cursor_ = items_.empty() ? 0U : std::min(initial_cursor, items_.size() - 1U);
     repeat_timer_ = 0;
+    cancel_focuses_last_ = cancel_focuses_last;
 
     // Auto-size matching CMenuSuper::RecalcSize (0x00448e13): w = max_len*24 + 20, h = 10 + N*34.
     width_ = 0;
@@ -39,6 +41,7 @@ void MenuController::close_from(WindowRect restored_window,
     height_ = 0;
     cursor_ = 0;
     repeat_timer_ = 0;
+    cancel_focuses_last_ = false;
     window_.set_current(restored_window);
     window_.animate_to(WindowRect{center_x_, center_y_, 0, 0});
 }
@@ -119,9 +122,18 @@ MenuUpdateResult MenuController::tick(const KeyStateTracker& keys,
     }
 
     if (keys.just_pressed(dik::kEscape)) {
-        audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
         result.cancelled = true;
-        result.confirmed_index = items_.size() - 1U;
+        if (cancel_focuses_last_) {
+            const std::size_t last_index = items_.size() - 1U;
+            if (cursor_ != last_index) {
+                cursor_ = last_index;
+                audio_out.push_back(AudioCommand::play_sfx(SfxId::Select));
+                result.cursor_changed = (cursor_ != prev_cursor);
+            }
+        } else {
+            audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
+            result.confirmed_index = items_.size() - 1U;
+        }
     }
 
     return result;

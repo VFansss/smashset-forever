@@ -6,6 +6,15 @@
   const DB_KEY = "user_smashset_zip";
   const SAVE_DIR = "/storage/smashset-forever/SmashSetForever/Save";
 
+  const KNOWN_SAVE_FILES = Object.freeze({
+    "gamedata.sav": { canonical: "GameData.sav", exactBytes: 13 },
+    "keyconf.sav": { canonical: "KeyConf.sav", exactBytes: 16 },
+    "keyitemset.sav": { canonical: "KeyItemSet.sav", exactBytes: 169 },
+    "ranking.sav": { canonical: "Ranking.sav", exactBytes: 180 },
+    "forever.dat": { canonical: "forever.dat", minBytes: 1, maxBytes: 65536, isText: true },
+  });
+  const KNOWN_SAVE_LIST = "GameData.sav, KeyConf.sav, KeyItemSet.sav, Ranking.sav, forever.dat";
+
   const dom = {
     title: document.getElementById("app-title"),
     versionBadge: document.getElementById("version-badge"),
@@ -13,11 +22,14 @@
     privateBadge: document.getElementById("private-badge"),
     statusPill: document.getElementById("status-pill"),
     gamepadPill: document.getElementById("gamepad-pill"),
+    saveNotice: document.getElementById("save-notice"),
     btnFullscreen: document.getElementById("btn-fullscreen"),
     btnExportSaves: document.getElementById("btn-export-saves"),
     btnImportSaves: document.getElementById("btn-import-saves"),
     importSavesInput: document.getElementById("import-saves-input"),
     overlay: document.getElementById("onboarding-overlay"),
+    exitOverlay: document.getElementById("exit-overlay"),
+    btnReload: document.getElementById("btn-reload"),
     dropzone: document.getElementById("dropzone"),
     zipInput: document.getElementById("zip-file-input"),
     zipStatus: document.getElementById("zip-status"),
@@ -34,6 +46,7 @@
 
   let wasmModule = null;
   let gameRunning = false;
+  let gameExited = false;
   let selectedZipName = "";
   let selectedZipBytes = null;
   let telemetryTimer = null;
@@ -47,6 +60,64 @@
     const clean = String(line ?? "");
     dom.consoleLog.textContent += clean + "\n";
     dom.consoleLog.scrollTop = dom.consoleLog.scrollHeight;
+  }
+
+  function showSaveNotice(text, isWarning = false) {
+    if (dom.saveNotice) {
+      dom.saveNotice.textContent = text;
+      dom.saveNotice.classList.remove("hidden", "notice-ok", "notice-warn");
+      dom.saveNotice.classList.add(isWarning ? "notice-warn" : "notice-ok");
+    }
+    appendLog(`[web] ${text}`);
+  }
+
+  function toUint8Array(data) {
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    if (ArrayBuffer.isView(data)) {
+      return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    }
+    return null;
+  }
+
+  function validateSaveFile(filename, rawBytes) {
+    const base = String(filename || "").split(/[\\/]/).pop() || "";
+    const spec = KNOWN_SAVE_FILES[base.toLowerCase()];
+    if (!spec) {
+      return {
+        ok: false,
+        reason: `Unsupported file "${base}" (allowed: ${KNOWN_SAVE_LIST})`,
+      };
+    }
+
+    const bytes = toUint8Array(rawBytes);
+    if (!bytes) {
+      return { ok: false, reason: `Invalid file data for "${base}"` };
+    }
+
+    if (spec.exactBytes !== undefined && bytes.byteLength !== spec.exactBytes) {
+      return {
+        ok: false,
+        reason: `"${base}" must be exactly ${spec.exactBytes} bytes (got ${bytes.byteLength})`,
+      };
+    }
+
+    if (spec.isText) {
+      if (bytes.byteLength < spec.minBytes || bytes.byteLength > spec.maxBytes) {
+        return {
+          ok: false,
+          reason: `"${base}" size must be ${spec.minBytes}..${spec.maxBytes} bytes (got ${bytes.byteLength})`,
+        };
+      }
+      if (bytes.includes(0)) {
+        return {
+          ok: false,
+          reason: `"${base}" must be plain text without NUL bytes`,
+        };
+      }
+    }
+
+    return { ok: true, canonical: spec.canonical, bytes };
   }
 
   function openAssetDb() {
@@ -255,9 +326,10 @@
   }
 
   function startRuntime(useZipBytes) {
-    if (!wasmModule || gameRunning) return;
+    if (!wasmModule || gameRunning || gameExited) return;
     gameRunning = true;
     dom.overlay.classList.add("hidden");
+    if (dom.exitOverlay) dom.exitOverlay.classList.add("hidden");
     dom.btnFullscreen.disabled = false;
     dom.btnExportSaves.disabled = false;
     dom.btnImportSaves.disabled = false;
@@ -285,10 +357,44 @@
 
     if (telemetryTimer !== null) clearInterval(telemetryTimer);
     telemetryTimer = setInterval(() => {
-      if (!wasmModule) return;
+      if (!wasmModule || !gameRunning) return;
       const ticks = wasmModule._smashset_web_get_tick_count();
       dom.tickCounter.textContent = `tick ${ticks}`;
     }, 250);
+  }
+
+  function handleRuntimeExit() {
+    if (gameExited) return;
+    gameExited = true;
+    gameRunning = false;
+    if (telemetryTimer !== null) {
+      clearInterval(telemetryTimer);
+      telemetryTimer = null;
+    }
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    dom.btnFullscreen.disabled = true;
+    dom.btnExportSaves.disabled = true;
+    dom.btnImportSaves.disabled = true;
+    refreshLaunchButtons();
+
+    try {
+      wasmModule?.FS?.syncfs(false, (err) => {
+        if (err) {
+          appendLog(`[web] Exit IndexedDB sync error: ${err}`);
+        }
+      });
+    } catch {
+      // Ignore sync errors after runtime teardown.
+    }
+
+    setStatus("Exited", false);
+    dom.overlay.classList.add("hidden");
+    if (dom.exitOverlay) {
+      dom.exitOverlay.classList.remove("hidden");
+    }
+    appendLog("[web] Game exited cleanly.");
   }
 
   function updateGamepadPill() {
@@ -354,14 +460,16 @@
         const entries = wasmModule.FS.readdir(SAVE_DIR).filter((n) => n !== "." && n !== "..");
         const packed = [];
         for (const name of entries) {
+          const spec = KNOWN_SAVE_FILES[name.toLowerCase()];
+          if (!spec) continue;
           const full = `${SAVE_DIR}/${name}`;
           const stat = wasmModule.FS.stat(full);
           if (wasmModule.FS.isFile(stat.mode)) {
-            packed.push({ name: `Save/${name}`, bytes: wasmModule.FS.readFile(full) });
+            packed.push({ name: `Save/${spec.canonical}`, bytes: wasmModule.FS.readFile(full) });
           }
         }
         if (packed.length === 0) {
-          appendLog("[web] No save files exist under IDBFS yet.");
+          showSaveNotice(`No recognized save files exist in browser storage yet (${KNOWN_SAVE_LIST}).`, true);
           return;
         }
         const blob = buildStoreZip(packed);
@@ -373,9 +481,9 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        appendLog(`[web] Exported ${packed.length} save file(s) to smashset-forever-saves.zip`);
+        showSaveNotice(`Exported ${packed.length} save file(s) to smashset-forever-saves.zip.`);
       } catch (err) {
-        appendLog(`[web] Save export failed: ${err}`);
+        showSaveNotice(`Save export failed: ${err}`, true);
       }
     });
 
@@ -383,27 +491,50 @@
     dom.importSavesInput.addEventListener("change", async () => {
       if (!wasmModule || !gameRunning || !dom.importSavesInput.files?.length) return;
       try {
-        wasmModule.FS.mkdirTree(SAVE_DIR);
-        let imported = 0;
+        const accepted = [];
+        const rejected = [];
         for (const file of dom.importSavesInput.files) {
           const bytes = new Uint8Array(await file.arrayBuffer());
-          wasmModule.FS.writeFile(`${SAVE_DIR}/${file.name}`, bytes);
-          imported++;
+          const check = validateSaveFile(file.name, bytes);
+          if (check.ok) {
+            accepted.push(check);
+          } else {
+            rejected.push(check.reason);
+          }
         }
+
+        if (accepted.length === 0) {
+          showSaveNotice(`Import rejected: ${rejected.join("; ")}`, true);
+          return;
+        }
+
+        wasmModule.FS.mkdirTree(SAVE_DIR);
+        for (const item of accepted) {
+          wasmModule.FS.writeFile(`${SAVE_DIR}/${item.canonical}`, item.bytes);
+        }
+
+        const importedNames = accepted.map((item) => item.canonical).join(", ");
+        const skipNote = rejected.length > 0 ? ` Skipped: ${rejected.join("; ")}.` : "";
         wasmModule.FS.syncfs(false, (err) => {
           if (err) {
-            appendLog(`[web] Save IndexedDB sync error: ${err}`);
+            showSaveNotice(`Save IndexedDB sync error: ${err}`, true);
           } else {
-            appendLog(
-              `[web] Imported ${imported} save file(s) into IndexedDB. Reload page to load imported saves.`
+            showSaveNotice(
+              `Imported ${accepted.length} save file(s) (${importedNames}). Reload page to load imported saves.${skipNote}`,
+              rejected.length > 0
             );
           }
         });
       } catch (err) {
-        appendLog(`[web] Save import failed: ${err}`);
+        showSaveNotice(`Save import failed: ${err}`, true);
+      } finally {
+        dom.importSavesInput.value = "";
       }
-      dom.importSavesInput.value = "";
     });
+
+    if (dom.btnReload) {
+      dom.btnReload.addEventListener("click", () => window.location.reload());
+    }
 
     window.addEventListener("keydown", (ev) => {
       if (
@@ -461,8 +592,12 @@
   window.SmashSetWeb = {
     getModule: () => wasmModule,
     isRunning: () => gameRunning,
+    hasExited: () => gameExited,
+    onExit: () => handleRuntimeExit(),
+    validateSaveFile: (name, bytes) => validateSaveFile(name, bytes),
     getStatus: () => ({
       running: gameRunning,
+      exited: gameExited,
       zipName: selectedZipName,
       tickCount: wasmModule ? wasmModule._smashset_web_get_tick_count() : 0,
       frameHashHex: wasmModule

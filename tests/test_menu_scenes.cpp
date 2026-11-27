@@ -531,7 +531,7 @@ TEST_CASE("KeyItemScene renders green felt grid, skips unowned items, and assign
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Baw)));
 }
 
-TEST_CASE("Title EXIT item and ESC cleanly signal quit_requested and stop music") {
+TEST_CASE("Title EXIT item quits cleanly and ESC focuses EXIT without quitting") {
     smashset::Engine eng_exit;
     eng_exit.init_synthetic(make_synthetic_menu_assets());
     (void)eng_exit.take_audio_commands();
@@ -555,9 +555,24 @@ TEST_CASE("Title EXIT item and ESC cleanly signal quit_requested and stop music"
 
     audio.clear();
     tap_key(eng_esc, smashset::dik::kEscape, &audio);
+    CHECK(!eng_esc.quit_requested());
+    CHECK(eng_esc.current_cursor() == 4U);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Select)));
+    CHECK(!has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
+
+    // Pressing ESC while already on EXIT stays on EXIT without quitting or re-playing SFX.
+    audio.clear();
+    tap_key(eng_esc, smashset::dik::kEscape, &audio);
+    CHECK(!eng_esc.quit_requested());
+    CHECK(eng_esc.current_cursor() == 4U);
+    CHECK(audio.empty());
+
+    // Confirming EXIT afterwards cleanly quits and stops music.
+    audio.clear();
+    tap_key(eng_esc, smashset::dik::kReturn, &audio);
     CHECK(eng_esc.quit_requested());
     CHECK(eng_esc.last_action() == smashset::MenuAction::ExitGame);
-    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
 }
 
@@ -750,6 +765,9 @@ TEST_CASE("Integration check with _original_gamefiles resolves all audio, KeyIte
     CHECK(eng.current_scene() == smashset::SceneId::Title);
     advance_ticks(eng, idle, 12);
     tap_key(eng, smashset::dik::kEscape);
+    CHECK(eng.current_cursor() == 4U);
+    CHECK(!eng.quit_requested());
+    tap_key(eng, smashset::dik::kReturn);
     CHECK(eng.quit_requested());
 }
 #endif

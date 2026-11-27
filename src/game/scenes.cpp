@@ -219,7 +219,7 @@ void MenuSession::enter_title(const MenuAssets& assets,
         MenuItem{"OPTION", 0, false},
         MenuItem{"EXIT", 0, false},
     };
-    menu_.configure(320, 240, saved_window_rect_, std::move(items));
+    menu_.configure(320, 240, saved_window_rect_, std::move(items), 0U, true);
     push_title_description(menu_.cursor(), localization);
     ensure_music(MusicTrack::Title, game_data, audio_out);
 }

@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #ifdef __EMSCRIPTEN__
+#include <emscripten/em_js.h>
 #include <emscripten/emscripten.h>
 #endif
 
@@ -475,6 +476,14 @@ void sync_fullscreen_and_cursor(AppContext& ctx) noexcept {
 
 }  // namespace
 
+#ifdef __EMSCRIPTEN__
+EM_JS(void, smashset_notify_web_exit, (), {
+    if (window.SmashSetWeb && typeof window.SmashSetWeb.onExit === "function") {
+        window.SmashSetWeb.onExit();
+    }
+})
+#endif
+
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const CliOptions opts = parse_cli(argc, argv);
     if (opts.show_help) {
@@ -836,6 +845,9 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
     if (ctx->window != nullptr) {
         SDL_DestroyWindow(ctx->window);
     }
+#ifdef __EMSCRIPTEN__
+    smashset_notify_web_exit();
+#endif
 }
 
 #ifdef __EMSCRIPTEN__
