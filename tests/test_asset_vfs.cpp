@@ -202,6 +202,27 @@ TEST_CASE("Build info exposes valid asset-free public baseline metadata") {
     CHECK(!smashset::build_info::kPrivateBundleEnabled);
     CHECK(!smashset::is_private_bundle_enabled());
     CHECK(smashset::embedded_private_bundle_bytes().empty());
+
+    CHECK(smashset::build_info::kProjectLinks.size() >= 5U);
+    std::size_t download_count = 0U;
+    std::size_t donation_count = 0U;
+    bool repo_matched = false;
+    for (const auto& link : smashset::build_info::kProjectLinks) {
+        CHECK(!link.id.empty());
+        CHECK(!link.type.empty());
+        CHECK(!link.name.empty());
+        CHECK(!link.url.empty());
+        if (link.type == "download") {
+            ++download_count;
+        } else if (link.type == "donation") {
+            ++donation_count;
+        } else if (link.type == "repository" && link.url == smashset::build_info::kRepoUrl) {
+            repo_matched = true;
+        }
+    }
+    CHECK(download_count >= 1U);
+    CHECK(donation_count >= 2U);
+    CHECK(repo_matched);
 }
 
 TEST_CASE("ZipArchive verifies CRC-32, Stored and Deflate entries, and wrapper prefix stripping") {

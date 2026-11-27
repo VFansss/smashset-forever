@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the pure-stdlib build orchestrator (tools/build.py)."""
+"""Unit tests for the root pure-stdlib build orchestrator (build.py)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ import tempfile
 import unittest
 import zipfile
 
-TOOLS_DIR = pathlib.Path(__file__).resolve().parent
-if str(TOOLS_DIR) not in sys.path:
-    sys.path.insert(0, str(TOOLS_DIR))
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import build as build_tool  # noqa: E402
 
@@ -27,7 +27,25 @@ class BuildToolTests(unittest.TestCase):
         with self.assertRaises(build_tool.BuildToolError):
             build_tool.parse_semver("01.2.3")
 
-    def test_sync_markdown_markers_and_drift_check(self) -> None:
+    def test_resolve_configs_supports_debug_release_and_both(self) -> None:
+        self.assertEqual(build_tool.resolve_configs("debug"), ["debug"])
+        self.assertEqual(build_tool.resolve_configs("release"), ["release"])
+        self.assertEqual(build_tool.resolve_configs("both"), ["debug", "release"])
+        with self.assertRaises(build_tool.BuildToolError):
+            build_tool.resolve_configs("invalid")
+
+    def test_typed_links_filtering_and_multiple_donations(self) -> None:
+        info = build_tool.load_project_info()
+        downloads = info.links_by_type("download")
+        donations = info.links_by_type("donation")
+        repos = info.links_by_type("repository")
+        self.assertGreaterEqual(len(downloads), 2)
+        self.assertGreaterEqual(len(donations), 2)
+        self.assertEqual(len(repos), 1)
+        self.assertTrue(all(link.type == "download" for link in downloads))
+        self.assertTrue(all(link.type == "donation" for link in donations))
+
+    def test_sync_markdown_markers_downloads_and_all_links(self) -> None:
         info = build_tool.load_project_info()
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -39,7 +57,10 @@ class BuildToolTests(unittest.TestCase):
                 encoding="utf-8",
             )
             assets_doc.write_text(
-                "# Assets\n<!-- BEGIN:AUTO_PROJECT_LINKS -->\nold\n<!-- END:AUTO_PROJECT_LINKS -->\n",
+                "# Downloads\n"
+                "<!-- BEGIN:AUTO_DOWNLOAD_LINKS -->\nold\n<!-- END:AUTO_DOWNLOAD_LINKS -->\n"
+                "# All\n"
+                "<!-- BEGIN:AUTO_PROJECT_LINKS -->\nold\n<!-- END:AUTO_PROJECT_LINKS -->\n",
                 encoding="utf-8",
             )
 
@@ -49,10 +70,55 @@ class BuildToolTests(unittest.TestCase):
             changed = build_tool.sync_markdown_files(info, root=root, check_only=False)
             self.assertEqual(len(changed), 2)
             self.assertIn(info.version, readme.read_text(encoding="utf-8"))
-            self.assertIn(info.links.original_site, assets_doc.read_text(encoding="utf-8"))
+
+            assets_text = assets_doc.read_text(encoding="utf-8")
+            dl_section = assets_text.split("<!-- BEGIN:AUTO_DOWNLOAD_LINKS -->")[1].split(
+                "<!-- END:AUTO_DOWNLOAD_LINKS -->"
+            )[0]
+            for dl in info.links_by_type("download"):
+                self.assertIn(dl.url, dl_section)
+            for don in info.links_by_type("donation"):
+                self.assertNotIn(don.url, dl_section)
+                self.assertIn(don.url, assets_text)
 
             drifted_after = build_tool.sync_markdown_files(info, root=root, check_only=True)
             self.assertEqual(drifted_after, [])
+
+    def test_interactive_menu_dispatches_expected_cli_commands(self) -> None:
+        answers = iter(
+            [
+                "1",       # Action 1: Build
+                "win",     # Target
+                "both",    # Config
+                "y",       # Run CTest
+                "n",       # Smoke
+                "n",       # Package
+                "7",       # Action 7: Show Project Info & Links
+                "download",
+                "n",       # JSON? No
+                "0",       # Exit
+            ]
+        )
+        dispatched: list[list[str]] = []
+        outputs: list[str] = []
+
+        def fake_dispatch(cli_args: list[str]) -> int:
+            dispatched.append(cli_args)
+            return 0
+
+        rc = build_tool.run_interactive_menu(
+            input_fn=lambda _prompt: next(answers),
+            output_fn=outputs.append,
+            dispatch_fn=fake_dispatch,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            dispatched,
+            [
+                ["build", "-t", "win", "-c", "both", "--test"],
+                ["info", "--link-type", "download"],
+            ],
+        )
 
     def test_private_bundle_strips_saves_and_wrappers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -52,9 +52,9 @@
 
 ### -1 - Build Orchestrator, Metadata & Monorepo Foundations (Complete)
 
-- [x] Add a single-source-of-truth project metadata & links manifest (`config/project_info.json`): canonical semantic version + curated external links (GitHub repo, original 2001–2003 Japanese site & archive mirrors for user-supplied `SmashSet.zip`, project info/donation pages) automatically propagated into Markdown docs, C++ build metadata, the WASM web shell, and Android resources.
-- [x] Implement a pure Python 3 standard-library CLI orchestrator (`tools/build.py`, zero `pip` dependencies via declarative `argparse` + subcommands):
-  - [x] Fast selective local builds or full matrix (`--target win|linux|macos|wasm|android|all`, Debug/Release, `test`, `smoke`, `sync`).
+- [x] Add a single-source-of-truth project metadata & typed links manifest ([`config/project_info.json`](../config/project_info.json) backed by [`config/project_info.schema.json`](../config/project_info.schema.json)): canonical semantic version + typed external links (`repository`, `official`, `download`, `donation`, etc.) automatically propagated into Markdown docs, C++ build metadata (`kProjectLinks`), the WASM web shell, and Android resources.
+- [x] Implement a pure Python 3 standard-library CLI & interactive orchestrator at repo root ([`build.py`](../build.py), zero `pip` dependencies via declarative `argparse`, `@dataclass`, and optional TTY menu):
+  - [x] Fast selective local builds or matrix (`--target win|linux|macos|wasm|android|all`, `-c debug|release|both`, `test`, `smoke`, `sync`, `info --link-type`).
   - [x] Version stamping & bump helper (`bump` / `sync`) updating `CMakeLists.txt` (dynamically via `config/project_info.json`) and docs consistently (`web/` and `android/` ready for Phase A-1 / A-3).
   - [x] Produce 100% **asset-free** public distributable packages by default (`--package` -> `dist/`, compatible with AGPLv3 and freeware redistribution rules).
   - [x] Provide an explicit opt-in `--private-bundle <zip|dir>` flag generating personal standalone builds strictly inside gitignored `build/private/` (never writing original bytes into `src/` or Git, marked `PRIVATE BUILD — DO NOT REDISTRIBUTE`).

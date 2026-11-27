@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pure Python stdlib monorepo build orchestrator and metadata sync CLI for SmashSet Forever.
+"""Pure Python stdlib monorepo build orchestrator, interactive CLI, and metadata sync tool.
 
 Zero external dependencies: uses only Python 3 standard library modules (argparse, dataclasses,
-json, pathlib, re, shutil, subprocess, sys, zipfile).
+json, pathlib, platform, re, shutil, struct, subprocess, sys, typing, zipfile).
 """
 
 from __future__ import annotations
@@ -10,22 +10,25 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import json
-import os
 import pathlib
 import platform
 import re
+import shlex
 import shutil
 import struct
 import subprocess
 import sys
+from typing import Callable
 import zipfile
 
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+REPO_ROOT = pathlib.Path(__file__).resolve().parent
 PROJECT_INFO_PATH = REPO_ROOT / "config" / "project_info.json"
 
 AUTO_META_BEGIN = "<!-- BEGIN:AUTO_PROJECT_META -->"
 AUTO_META_END = "<!-- END:AUTO_PROJECT_META -->"
+AUTO_DOWNLOAD_BEGIN = "<!-- BEGIN:AUTO_DOWNLOAD_LINKS -->"
+AUTO_DOWNLOAD_END = "<!-- END:AUTO_DOWNLOAD_LINKS -->"
 AUTO_LINKS_BEGIN = "<!-- BEGIN:AUTO_PROJECT_LINKS -->"
 AUTO_LINKS_END = "<!-- END:AUTO_PROJECT_LINKS -->"
 
@@ -43,7 +46,7 @@ FORBIDDEN_PUBLIC_PACKAGE_EXTS = {
     ".wav",
     ".bmp",
     ".sf2",
-    ".exe",  # Only smashset.exe (explicitly whitelisted) is allowed in Win package.
+    ".exe",  # Only the freshly compiled target binary is whitelisted explicitly.
 }
 
 
@@ -62,15 +65,9 @@ class OriginalGameInfo:
 
 
 @dataclass(frozen=True)
-class ProjectLinks:
-    repository: str
-    original_site: str
-    original_archive: str
-    donations: str
-
-
-@dataclass(frozen=True)
-class AssetMirror:
+class ProjectLink:
+    id: str
+    type: str
     name: str
     url: str
     note: str
@@ -84,10 +81,26 @@ class ProjectInfo:
     license: str
     description: str
     original_game: OriginalGameInfo
-    links: ProjectLinks
-    asset_mirrors: tuple[AssetMirror, ...]
+    links: tuple[ProjectLink, ...]
     monorepo_paths: dict[str, str]
     raw: dict
+
+    def links_by_type(self, link_type: str | None = None) -> tuple[ProjectLink, ...]:
+        if link_type is None:
+            return self.links
+        needle = link_type.strip().lower()
+        return tuple(link for link in self.links if link.type.lower() == needle)
+
+    def available_link_types(self) -> tuple[str, ...]:
+        seen: list[str] = []
+        for link in self.links:
+            if link.type not in seen:
+                seen.append(link.type)
+        return tuple(seen)
+
+    def primary_url(self, link_type: str, default: str = "") -> str:
+        matches = self.links_by_type(link_type)
+        return matches[0].url if matches else default
 
 
 @dataclass(frozen=True)
@@ -143,10 +156,18 @@ def load_project_info(path: pathlib.Path = PROJECT_INFO_PATH) -> ProjectInfo:
         raise BuildToolError(f"Project metadata file not found: {path}")
     raw = json.loads(path.read_text(encoding="utf-8"))
     orig = raw["original_game"]
-    links = raw["links"]
-    mirrors = tuple(
-        AssetMirror(name=m["name"], url=m["url"], note=m["note"])
-        for m in raw.get("asset_mirrors", [])
+    raw_links = raw.get("links", [])
+    if not isinstance(raw_links, list):
+        raise BuildToolError("'links' in config/project_info.json must be a JSON array.")
+    links = tuple(
+        ProjectLink(
+            id=entry["id"],
+            type=entry["type"],
+            name=entry["name"],
+            url=entry["url"],
+            note=entry.get("note", ""),
+        )
+        for entry in raw_links
     )
     return ProjectInfo(
         name=raw["name"],
@@ -162,13 +183,7 @@ def load_project_info(path: pathlib.Path = PROJECT_INFO_PATH) -> ProjectInfo:
             executable=orig["executable"],
             license_summary=orig["license_summary"],
         ),
-        links=ProjectLinks(
-            repository=links["repository"],
-            original_site=links["original_site"],
-            original_archive=links["original_archive"],
-            donations=links["donations"],
-        ),
-        asset_mirrors=mirrors,
+        links=links,
         monorepo_paths=dict(raw.get("monorepo", {}).get("paths", {})),
         raw=raw,
     )
@@ -195,7 +210,21 @@ def bump_semver(current: str, part: str | None = None, explicit: str | None = No
     raise BuildToolError("Specify either <major|minor|patch> or --set X.Y.Z.")
 
 
+def resolve_configs(config: str) -> list[str]:
+    normalized = config.strip().lower()
+    if normalized == "debug":
+        return ["debug"]
+    if normalized == "release":
+        return ["release"]
+    if normalized == "both":
+        return ["debug", "release"]
+    raise BuildToolError(
+        f"Unknown build configuration '{config}'. Choose from: debug, release, both."
+    )
+
+
 def render_meta_block(info: ProjectInfo) -> str:
+    repo_url = info.primary_url("repository")
     return "\n".join(
         [
             AUTO_META_BEGIN,
@@ -204,22 +233,32 @@ def render_meta_block(info: ProjectInfo) -> str:
             f"| **Version** | `{info.version}` |",
             f"| **License** | `{info.license}` |",
             f"| **Target Original** | *{info.original_game.title}* v{info.original_game.version} ({info.original_game.years}, {info.original_game.developer}) |",
-            f"| **Repository** | <{info.links.repository}> |",
+            f"| **Repository** | <{repo_url}> |",
             AUTO_META_END,
         ]
     )
 
 
+def render_download_links_block(info: ProjectInfo) -> str:
+    lines = [
+        AUTO_DOWNLOAD_BEGIN,
+        "| Mirror / Source | Link | Notes |",
+        "| :--- | :--- | :--- |",
+    ]
+    for link in info.links_by_type("download"):
+        lines.append(f"| **{link.name}** | <{link.url}> | {link.note} |")
+    lines.append(AUTO_DOWNLOAD_END)
+    return "\n".join(lines)
+
+
 def render_links_block(info: ProjectInfo) -> str:
     lines = [
         AUTO_LINKS_BEGIN,
-        "| Resource | Link | Notes |",
-        "| :--- | :--- | :--- |",
-        f"| **SmashSet Forever Repository** | <{info.links.repository}> | Source code, issue tracker, and releases |",
-        f"| **Support / Donations** | <{info.links.donations}> | Optional project support page |",
+        "| Type | Resource | Link | Notes |",
+        "| :--- | :--- | :--- | :--- |",
     ]
-    for mirror in info.asset_mirrors:
-        lines.append(f"| **{mirror.name}** | <{mirror.url}> | {mirror.note} |")
+    for link in info.links:
+        lines.append(f"| `{link.type}` | **{link.name}** | <{link.url}> | {link.note} |")
     lines.append(AUTO_LINKS_END)
     return "\n".join(lines)
 
@@ -241,6 +280,7 @@ def sync_markdown_files(
 ) -> list[pathlib.Path]:
     targets = [root / "README.md", root / "docs" / "ASSETS.md"]
     meta_block = render_meta_block(info)
+    downloads_block = render_download_links_block(info)
     links_block = render_links_block(info)
     changed: list[pathlib.Path] = []
 
@@ -249,6 +289,9 @@ def sync_markdown_files(
             continue
         original = doc_path.read_text(encoding="utf-8")
         updated = replace_marker_block(original, AUTO_META_BEGIN, AUTO_META_END, meta_block)
+        updated = replace_marker_block(
+            updated, AUTO_DOWNLOAD_BEGIN, AUTO_DOWNLOAD_END, downloads_block
+        )
         updated = replace_marker_block(updated, AUTO_LINKS_BEGIN, AUTO_LINKS_END, links_block)
         if updated != original:
             changed.append(doc_path)
@@ -268,7 +311,7 @@ def default_host_target() -> str:
 
 
 def resolve_targets(requested: str) -> list[str]:
-    if requested == "all":
+    if requested.strip().lower() == "all":
         return list(TARGET_SPECS.keys())
     items = [item.strip().lower() for item in requested.split(",") if item.strip()]
     if not items:
@@ -494,8 +537,14 @@ def resolve_smoke_data_source(explicit: str | None, root: pathlib.Path = REPO_RO
     return None
 
 
+def _tool_status_label(val: str) -> str:
+    return "ok" if val != "<missing>" else "missing"
+
+
 def cmd_info(args: argparse.Namespace) -> int:
     info = load_project_info()
+    link_filter = getattr(args, "link_type", None)
+    selected_links = info.links_by_type(link_filter)
     tools_status = {
         name: shutil.which(name) or "<missing>"
         for name in ("cmake", "ninja", "g++", "clang++", "emcc", "gradle")
@@ -507,8 +556,18 @@ def cmd_info(args: argparse.Namespace) -> int:
             "version": info.version,
             "license": info.license,
             "original_game": info.raw["original_game"],
-            "links": info.raw["links"],
-            "asset_mirrors": info.raw.get("asset_mirrors", []),
+            "available_link_types": list(info.available_link_types()),
+            "links_filter": link_filter,
+            "links": [
+                {
+                    "id": link.id,
+                    "type": link.type,
+                    "name": link.name,
+                    "url": link.url,
+                    "note": link.note,
+                }
+                for link in selected_links
+            ],
             "monorepo": info.monorepo_paths,
             "host_target": default_host_target(),
             "tools": tools_status,
@@ -518,18 +577,21 @@ def cmd_info(args: argparse.Namespace) -> int:
 
     print(f"{info.name} v{info.version} ({info.license})")
     print(f"Target original : {info.original_game.title} v{info.original_game.version} ({info.original_game.years})")
-    print(f"Repository      : {info.links.repository}")
-    print(f"Original site   : {info.links.original_site}")
-    print(f"Original archive: {info.links.original_archive}")
-    print(f"Donations       : {info.links.donations}")
+    print(f"Repository      : {info.primary_url('repository')}")
     print(f"Host target     : {default_host_target()}")
-    print("Tools           : " + ", ".join(f"{k}={PathOrMissing(v)}" for k, v in tools_status.items()))
+    print("Link types      : " + ", ".join(info.available_link_types()))
+    if link_filter:
+        print(f"Links (type={link_filter}):")
+    else:
+        print("Links:")
+    if not selected_links:
+        print("  (no links matched filter)")
+    else:
+        for link in selected_links:
+            print(f"  [{link.type}] {link.name}: {link.url}")
+    print("Tools           : " + ", ".join(f"{k}={_tool_status_label(v)}" for k, v in tools_status.items()))
     print("Monorepo layout : " + ", ".join(f"{k}->{v}" for k, v in info.monorepo_paths.items()))
     return 0
-
-
-def PathOrMissing(val: str) -> str:
-    return "ok" if val != "<missing>" else "missing"
 
 
 def cmd_sync(args: argparse.Namespace) -> int:
@@ -681,6 +743,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     sync_markdown_files(info, check_only=False)
     is_all = args.target.strip().lower() == "all"
     targets = resolve_targets(args.target)
+    configs = resolve_configs(args.config)
     built_count = 0
     for target in targets:
         if is_all:
@@ -688,16 +751,17 @@ def cmd_build(args: argparse.Namespace) -> int:
             if incompat is not None:
                 print(f"[build.py] Skipping {target}: {incompat}")
                 continue
-        build_single_target(
-            info=info,
-            target=target,
-            config=args.config,
-            run_tests=args.test,
-            run_smoke=args.smoke,
-            do_package=args.package,
-            private_bundle=args.private_bundle,
-        )
-        built_count += 1
+        for cfg in configs:
+            build_single_target(
+                info=info,
+                target=target,
+                config=cfg,
+                run_tests=args.test,
+                run_smoke=args.smoke,
+                do_package=args.package,
+                private_bundle=args.private_bundle,
+            )
+            built_count += 1
     if is_all and built_count == 0:
         raise BuildToolError("No compatible targets built for '--target all' on this host.")
     return 0
@@ -709,11 +773,12 @@ def cmd_test(args: argparse.Namespace) -> int:
     if incompat is not None:
         raise BuildToolError(incompat)
 
-    preset = preset_for(target, args.config)
-    if not args.no_build:
-        run_cmd(["cmake", "--preset", preset])
-        run_cmd(["cmake", "--build", "--preset", preset])
-    run_cmd(["ctest", "--preset", preset, "--output-on-failure"])
+    for cfg in resolve_configs(args.config):
+        preset = preset_for(target, cfg)
+        if not args.no_build:
+            run_cmd(["cmake", "--preset", preset])
+            run_cmd(["cmake", "--build", "--preset", preset])
+        run_cmd(["ctest", "--preset", preset, "--output-on-failure"])
     return 0
 
 
@@ -735,15 +800,166 @@ def cmd_smoke(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_interactive_menu(
+    input_fn: Callable[[str], str] = input,
+    output_fn: Callable[[str], None] = print,
+    dispatch_fn: Callable[[list[str]], int] | None = None,
+) -> int:
+    """Interactive menu orchestrator loop for human workflows."""
+    info = load_project_info()
+    host = default_host_target()
+
+    def ask(prompt: str, default: str = "") -> str:
+        suffix = f" [{default}]" if default else ""
+        raw = input_fn(f"{prompt}{suffix}: ").strip()
+        return raw if raw else default
+
+    def ask_choice(prompt: str, default: str, choices: tuple[str, ...]) -> str:
+        opts = "/".join(choices)
+        while True:
+            val = ask(f"{prompt} ({opts})", default).lower()
+            if val in choices:
+                return val
+            output_fn(f"[build.py] Invalid choice '{val}'. Allowed: {', '.join(choices)}.")
+
+    def ask_yes_no(prompt: str, default: bool = False) -> bool:
+        hint = "Y/n" if default else "y/N"
+        while True:
+            raw = input_fn(f"{prompt} [{hint}]: ").strip().lower()
+            if not raw:
+                return default
+            if raw in {"y", "yes"}:
+                return True
+            if raw in {"n", "no"}:
+                return False
+            output_fn("[build.py] Please answer 'y' or 'n'.")
+
+    def invoke(cli_args: list[str]) -> int:
+        rendered = " ".join(shlex.quote(arg) for arg in cli_args)
+        output_fn(f"[build.py] CLI: py build.py {rendered}")
+        if dispatch_fn is not None:
+            return int(dispatch_fn(cli_args))
+        return main(cli_args)
+
+    output_fn(f"=== {info.name} v{info.version} Interactive Orchestrator ===")
+
+    while True:
+        output_fn("")
+        output_fn("Select an action:")
+        output_fn("  1) Build (CMake / CTest / Smoke / Public Package)")
+        output_fn("  2) Personal Private Bundle Build (--private-bundle -> build/private/)")
+        output_fn("  3) Run Unit Tests")
+        output_fn("  4) Run Smoke Test")
+        output_fn("  5) Sync Docs & Links")
+        output_fn("  6) Bump Version")
+        output_fn("  7) Show Project Info & Links")
+        output_fn("  0) Exit")
+
+        try:
+            choice = input_fn("Choice [0-7]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            output_fn("\n[build.py] Exiting interactive menu.")
+            return 0
+
+        if choice in {"0", "q", "quit", "exit"}:
+            return 0
+
+        try:
+            if choice == "1":
+                target = ask("Target (win/linux/macos/wasm/android/all)", host)
+                cfg = ask_choice("Config", "debug", ("debug", "release", "both"))
+                run_tests = ask_yes_no("Run CTest unit tests?", default=True)
+                run_smoke = ask_yes_no("Run smoke test when local assets exist?", default=False)
+                do_pkg = ask_yes_no("Create asset-free public package in dist/?", default=False)
+                cli = ["build", "-t", target, "-c", cfg]
+                if run_tests:
+                    cli.append("--test")
+                if run_smoke:
+                    cli.append("--smoke")
+                if do_pkg:
+                    cli.append("--package")
+                invoke(cli)
+            elif choice == "2":
+                target = ask("Target (win/linux/macos)", host)
+                cfg = ask_choice("Config", "release", ("debug", "release", "both"))
+                default_bundle = "_original_gamefiles"
+                bundle_path = ask("Path to SmashSet directory or .zip", default_bundle)
+                invoke(["build", "-t", target, "-c", cfg, "--private-bundle", bundle_path])
+            elif choice == "3":
+                target = ask("Target", host)
+                cfg = ask_choice("Config", "debug", ("debug", "release", "both"))
+                no_build = ask_yes_no("Skip CMake build step (--no-build)?", default=False)
+                cli = ["test", "-t", target, "-c", cfg]
+                if no_build:
+                    cli.append("--no-build")
+                invoke(cli)
+            elif choice == "4":
+                cfg = ask_choice("Config", "release", ("debug", "release"))
+                lang = ask_choice("Language", "ja", ("ja", "en"))
+                data_dir = ask("Data directory or .zip (empty for default _original_gamefiles)", "")
+                play_midi = ask_yes_no("Enable MIDI playback (--play-midi)?", default=False)
+                cli = ["smoke", "-c", cfg, "--lang", lang]
+                if data_dir:
+                    cli.extend(["--data-dir", data_dir])
+                if play_midi:
+                    cli.append("--play-midi")
+                invoke(cli)
+            elif choice == "5":
+                check_only = ask_yes_no("Check-only mode without modifying files (--check)?", default=False)
+                cli = ["sync"]
+                if check_only:
+                    cli.append("--check")
+                invoke(cli)
+            elif choice == "6":
+                part = ask_choice("Bump component", "patch", ("patch", "minor", "major", "set"))
+                if part == "set":
+                    explicit = ask("Explicit SemVer (X.Y.Z)", info.version)
+                    invoke(["bump", "--set", explicit])
+                else:
+                    invoke(["bump", part])
+                info = load_project_info()
+            elif choice == "7":
+                types_hint = ", ".join(info.available_link_types())
+                link_type = ask(f"Filter links by type ({types_hint}, empty for all)", "")
+                as_json = ask_yes_no("Output JSON?", default=False)
+                cli = ["info"]
+                if link_type:
+                    cli.extend(["--link-type", link_type])
+                if as_json:
+                    cli.append("--json")
+                invoke(cli)
+            else:
+                output_fn(f"[build.py] Unknown option '{choice}'. Enter 0-7.")
+        except (EOFError, KeyboardInterrupt):
+            output_fn("\n[build.py] Cancelled interactive action.")
+            return 0
+        except BuildToolError as exc:
+            output_fn(f"[build.py] Error: {exc}")
+
+
+def cmd_interactive(_args: argparse.Namespace) -> int:
+    return run_interactive_menu()
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="build.py",
         description="SmashSet Forever monorepo build orchestrator, version manager, and doc sync CLI.",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="Launch the interactive orchestrator menu.",
+    )
+    sub = parser.add_subparsers(dest="command", required=False)
 
-    p_info = sub.add_parser("info", help="Show version, metadata links, monorepo layout, and toolchain status.")
+    p_interactive = sub.add_parser("interactive", help="Launch the interactive orchestrator menu.")
+    p_interactive.set_defaults(func=cmd_interactive)
+
+    p_info = sub.add_parser("info", help="Show version, typed metadata links, monorepo layout, and toolchain status.")
     p_info.add_argument("--json", action="store_true", help="Output metadata as JSON.")
+    p_info.add_argument("--link-type", help="Filter displayed links by type (e.g. download, donation).")
     p_info.set_defaults(func=cmd_info)
 
     p_sync = sub.add_parser("sync", help="Propagate config/project_info.json metadata/links into docs.")
@@ -766,7 +982,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_build.add_argument(
         "-c",
         "--config",
-        choices=["debug", "release"],
+        choices=["debug", "release", "both"],
         default="debug",
         help="Build configuration (default: debug).",
     )
@@ -786,7 +1002,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     p_test = sub.add_parser("test", help="Build (unless --no-build) and run the CTest unit test suite.")
     p_test.add_argument("-t", "--target", default=default_host_target(), help="Target platform (default: host).")
-    p_test.add_argument("-c", "--config", choices=["debug", "release"], default="debug", help="Build configuration.")
+    p_test.add_argument(
+        "-c",
+        "--config",
+        choices=["debug", "release", "both"],
+        default="debug",
+        help="Build configuration (default: debug).",
+    )
     p_test.add_argument("--no-build", action="store_true", help="Run CTest without re-running CMake build.")
     p_test.set_defaults(func=cmd_test)
 
@@ -804,6 +1026,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.interactive:
+        return run_interactive_menu()
+    if args.command is None:
+        if argv is None and sys.stdin.isatty():
+            return run_interactive_menu()
+        parser.print_help()
+        return 0
     try:
         return int(args.func(args))
     except BuildToolError as exc:

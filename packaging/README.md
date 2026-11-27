@@ -1,6 +1,6 @@
 # Packaging & Distribution Templates
 
-This directory holds platform packaging manifests and release helpers used by [`tools/build.py`](../tools/build.py).
+This directory holds platform packaging manifests and release helpers used by [`build.py`](../build.py).
 
 Policy reminders (`AGENTS.md`):
 - Public distributable packages built under gitignored `dist/` MUST remain **100% asset-free** (containing only the compiled SmashSet Forever binary, documentation, and license).

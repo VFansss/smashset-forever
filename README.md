@@ -20,17 +20,18 @@
 
 ## Original Asset Links & Project Resources
 
-Managed centrally in [`config/project_info.json`](config/project_info.json) and synced via `py tools/build.py sync` (see [`docs/ASSETS.md`](docs/ASSETS.md)):
+Managed centrally in [`config/project_info.json`](config/project_info.json) (validated by [`config/project_info.schema.json`](config/project_info.schema.json)) and synced via `py build.py sync` (see [`docs/ASSETS.md`](docs/ASSETS.md)):
 
 <!-- BEGIN:AUTO_PROJECT_LINKS -->
-| Resource | Link | Notes |
-| :--- | :--- | :--- |
-| **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and releases |
-| **Support / Donations** | <https://github.com/sponsors/VFansss> | Optional project support page |
-| **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
-| **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese distribution site |
-| **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
-| **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
+| Type | Resource | Link | Notes |
+| :--- | :--- | :--- | :--- |
+| `repository` | **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and asset-free releases |
+| `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
+| `download` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
+| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
+| `download` | **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
+| `donation` | **GitHub Sponsors** | <https://github.com/sponsors/VFansss> | Support ongoing open-source engine maintenance on GitHub |
+| `donation` | **Ko-fi Support Page** | <https://ko-fi.com/vfansss> | Alternative tip/donation page (update URL in config/project_info.json if different) |
 <!-- END:AUTO_PROJECT_LINKS -->
 
 ---
@@ -68,13 +69,19 @@ cmake --build --preset win-mingw-debug --target smashset
 # Output: build\win-mingw-debug\smashset.exe
 ```
 
-### Using the Build Orchestrator (`tools/build.py`)
+### Using the Build Orchestrator (`build.py`)
 
-For convenience across targets, version bumps, doc syncs, and packaging (pure Python 3 standard library):
+For convenience across targets, interactive menus, version bumps, doc syncs, and packaging (pure Python 3 standard library):
 
 ```powershell
-py tools/build.py info
-py tools/build.py build -t win -c release --test --smoke --package
+# Launch interactive menu (when running on a TTY with no subcommand):
+py build.py
+
+# Or invoke declarative CLI subcommands directly:
+py build.py info
+py build.py info --link-type download
+py build.py build -t win -c both --test
+py build.py build -t win -c release --test --smoke --package
 ```
 
 `smashset.exe` is statically linked against SDL3 (no extra DLLs required). Public builds never contain original game assets: place it anywhere and pass `--data-dir` pointing to either an unpacked *SmashSet* folder OR a user-supplied `.zip` archive (`SmashSet.zip`), or set `SMASHSET_DATA_DIR`.

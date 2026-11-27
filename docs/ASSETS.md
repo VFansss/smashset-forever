@@ -17,19 +17,34 @@
 
 ---
 
-## Original Game Sources & Community Links
+## Download Sources
 
-The original 2000–2003 *SmashSet* freeware distribution permitted unmodified non-commercial redistribution. You can obtain your own unmodified copy from the historical links below (automatically kept synchronized with [`config/project_info.json`](../config/project_info.json) via `py tools/build.py sync`):
+The original 2000–2003 *SmashSet* freeware distribution permitted unmodified non-commercial redistribution. You can obtain your own unmodified archive from the `download` links below (kept synchronized with [`config/project_info.json`](../config/project_info.json) via `py build.py sync`):
 
-<!-- BEGIN:AUTO_PROJECT_LINKS -->
-| Resource | Link | Notes |
+<!-- BEGIN:AUTO_DOWNLOAD_LINKS -->
+| Mirror / Source | Link | Notes |
 | :--- | :--- | :--- |
-| **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and releases |
-| **Support / Donations** | <https://github.com/sponsors/VFansss> | Optional project support page |
-| **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
-| **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese distribution site |
+| **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
 | **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
 | **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
+<!-- END:AUTO_DOWNLOAD_LINKS -->
+
+---
+
+## All Project & Support Links
+
+Full typed link directory from [`config/project_info.json`](../config/project_info.json) (filterable in CLI via `py build.py info --link-type <type>`):
+
+<!-- BEGIN:AUTO_PROJECT_LINKS -->
+| Type | Resource | Link | Notes |
+| :--- | :--- | :--- | :--- |
+| `repository` | **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and asset-free releases |
+| `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
+| `download` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
+| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
+| `download` | **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
+| `donation` | **GitHub Sponsors** | <https://github.com/sponsors/VFansss> | Support ongoing open-source engine maintenance on GitHub |
+| `donation` | **Ko-fi Support Page** | <https://ko-fi.com/vfansss> | Alternative tip/donation page (update URL in config/project_info.json if different) |
 <!-- END:AUTO_PROJECT_LINKS -->
 
 ---
@@ -53,7 +68,7 @@ The original 2000–2003 *SmashSet* freeware distribution permitted unmodified n
 3. **Opt-In Personal Standalone Build (`--private-bundle`)**:
    For personal offline convenience only, developers may create a self-contained binary inside gitignored `build/private/`:
    ```powershell
-   py tools/build.py build -t win -c release --private-bundle C:\Downloads\SmashSet.zip
+   py build.py build -t win -c release --private-bundle C:\Downloads\SmashSet.zip
    ```
    > [!CAUTION]
    > Private bundle executables embed your personal copy of *SmashSet*'s assets in memory and are tagged **`PRIVATE BUILD — DO NOT REDISTRIBUTE`**. Never commit `build/private/` or share private binaries publicly. Public packages generated with `--package` always remain 100% asset-free under `dist/`.
