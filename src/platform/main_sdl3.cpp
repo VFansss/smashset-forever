@@ -3,6 +3,7 @@
 #include <SDL3/SDL_main.h>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdint>
 #include <filesystem>
@@ -44,6 +45,7 @@ struct AppContext {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     SDL_Texture* texture = nullptr;
+    std::array<SDL_Gamepad*, 2> gamepads{nullptr, nullptr};
 
     smashset::Engine engine;
     smashset::InputState input;
@@ -53,8 +55,15 @@ struct AppContext {
 
     std::uint64_t last_ticks_ns = 0;
     std::uint64_t accumulator_ns = 0;
+    std::uint64_t fps_window_start_ns = 0;
+    std::uint32_t fps_window_frames = 0;
     std::uint64_t rendered_frames = 0;
     std::optional<std::uint64_t> smoke_frames;
+    bool applied_fullscreen = false;
+    bool mouse_left_held = false;
+    bool mouse_right_held = false;
+    bool mouse_left_pending = false;
+    bool mouse_right_pending = false;
 };
 
 [[nodiscard]] bool ascii_iequals(std::string_view a, std::string_view b) noexcept {
@@ -260,6 +269,104 @@ std::size_t preload_sound_effects(const smashset::Engine& engine,
     return loaded;
 }
 
+void attach_gamepad(AppContext& ctx, SDL_JoystickID id) noexcept {
+    for (SDL_Gamepad* existing : ctx.gamepads) {
+        if (existing != nullptr && SDL_GetGamepadID(existing) == id) {
+            return;
+        }
+    }
+    for (SDL_Gamepad*& slot : ctx.gamepads) {
+        if (slot == nullptr) {
+            slot = SDL_OpenGamepad(id);
+            return;
+        }
+    }
+}
+
+void detach_gamepad(AppContext& ctx, SDL_JoystickID id) noexcept {
+    for (SDL_Gamepad*& slot : ctx.gamepads) {
+        if (slot != nullptr && SDL_GetGamepadID(slot) == id) {
+            SDL_CloseGamepad(slot);
+            slot = nullptr;
+            return;
+        }
+    }
+}
+
+void open_initial_gamepads(AppContext& ctx) noexcept {
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    if (ids == nullptr) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        attach_gamepad(ctx, ids[i]);
+    }
+    SDL_free(ids);
+}
+
+void close_all_gamepads(AppContext& ctx) noexcept {
+    for (SDL_Gamepad*& slot : ctx.gamepads) {
+        if (slot != nullptr) {
+            SDL_CloseGamepad(slot);
+            slot = nullptr;
+        }
+    }
+}
+
+void poll_gamepads(AppContext& ctx) noexcept {
+    constexpr int kAxisDeadzone = 16000;
+    for (std::size_t i = 0; i < ctx.gamepads.size(); ++i) {
+        smashset::PlayerPadInput& pad = ctx.input.pads[i];
+        pad = smashset::PlayerPadInput{};
+        SDL_Gamepad* gp = ctx.gamepads[i];
+        if (gp == nullptr) {
+            continue;
+        }
+        const Sint16 lx = SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX);
+        const Sint16 ly = SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTY);
+        pad.up = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP) || (ly < -kAxisDeadzone);
+        pad.down = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || (ly > kAxisDeadzone);
+        pad.left = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || (lx < -kAxisDeadzone);
+        pad.right = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || (lx > kAxisDeadzone);
+        pad.action = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_SOUTH) ||
+                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_WEST) ||
+                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_NORTH);
+        pad.cancel = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_EAST) ||
+                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_START) ||
+                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_BACK);
+    }
+}
+
+void render_loading_splash(SDL_Renderer* renderer) noexcept {
+    if (renderer == nullptr) {
+        return;
+    }
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+    SDL_RenderDebugText(renderer, 264.0f, 236.0f, "Now Loading...");
+    SDL_RenderPresent(renderer);
+}
+
+void sync_fullscreen_and_cursor(AppContext& ctx) noexcept {
+    if (ctx.window == nullptr || ctx.smoke_frames.has_value()) {
+        return;
+    }
+    const bool desired = ctx.engine.fullscreen_enabled();
+    if (desired == ctx.applied_fullscreen) {
+        return;
+    }
+    if (SDL_SetWindowFullscreen(ctx.window, desired)) {
+        ctx.applied_fullscreen = desired;
+        if (desired) {
+            SDL_HideCursor();
+        } else {
+            SDL_ShowCursor();
+        }
+    }
+}
+
 }  // namespace
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
@@ -271,6 +378,42 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init(VIDEO) failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;
+    }
+
+    if (!SDL_CreateWindowAndRenderer("SmashSet Forever",
+                                     smashset::kDefaultScreenWidth,
+                                     smashset::kDefaultScreenHeight,
+                                     SDL_WINDOW_RESIZABLE,
+                                     &ctx->window,
+                                     &ctx->renderer)) {
+        SDL_Log("SDL_CreateWindowAndRenderer failed: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    if (!SDL_SetRenderLogicalPresentation(ctx->renderer,
+                                          smashset::kDefaultScreenWidth,
+                                          smashset::kDefaultScreenHeight,
+                                          SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+        SDL_Log("SDL_SetRenderLogicalPresentation failed: %s", SDL_GetError());
+    }
+
+    ctx->texture = SDL_CreateTexture(ctx->renderer,
+                                     SDL_PIXELFORMAT_RGBA32,
+                                     SDL_TEXTUREACCESS_STREAMING,
+                                     smashset::kDefaultScreenWidth,
+                                     smashset::kDefaultScreenHeight);
+    if (ctx->texture == nullptr) {
+        SDL_Log("SDL_CreateTexture failed: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    SDL_SetTextureScaleMode(ctx->texture, SDL_SCALEMODE_NEAREST);
+
+    render_loading_splash(ctx->renderer);
+
+    if (SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        open_initial_gamepads(*ctx);
+    } else {
+        SDL_Log("SDL gamepad unavailable (%s); continuing with keyboard.", SDL_GetError());
     }
 
     const bool want_audio =
@@ -336,6 +479,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     if (opts.infinite_items) {
         ctx->engine.enable_infinite_items_mode(true);
     }
+    sync_fullscreen_and_cursor(*ctx);
 
     std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
@@ -372,40 +516,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         }
     }
 
-    if (!SDL_CreateWindowAndRenderer("SmashSet Forever",
-                                     smashset::kDefaultScreenWidth,
-                                     smashset::kDefaultScreenHeight,
-                                     SDL_WINDOW_RESIZABLE,
-                                     &ctx->window,
-                                     &ctx->renderer)) {
-        SDL_Log("SDL_CreateWindowAndRenderer failed: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!SDL_SetRenderLogicalPresentation(ctx->renderer,
-                                          smashset::kDefaultScreenWidth,
-                                          smashset::kDefaultScreenHeight,
-                                          SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
-        SDL_Log("SDL_SetRenderLogicalPresentation failed: %s", SDL_GetError());
-    }
-
-    ctx->texture = SDL_CreateTexture(ctx->renderer,
-                                     SDL_PIXELFORMAT_RGBA32,
-                                     SDL_TEXTUREACCESS_STREAMING,
-                                     smashset::kDefaultScreenWidth,
-                                     smashset::kDefaultScreenHeight);
-    if (ctx->texture == nullptr) {
-        SDL_Log("SDL_CreateTexture failed: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    SDL_SetTextureScaleMode(ctx->texture, SDL_SCALEMODE_NEAREST);
-
     const char* video_driver = SDL_GetCurrentVideoDriver();
     std::cout << "[smashset] SDL video driver: "
               << (video_driver != nullptr ? video_driver : "<unknown>") << '\n';
 
-    ctx->last_ticks_ns = SDL_GetTicksNS();
+    const std::uint64_t now_ns = SDL_GetTicksNS();
+    ctx->last_ticks_ns = now_ns;
+    ctx->fps_window_start_ns = now_ns;
     *appstate = ctx.release();
     return SDL_APP_CONTINUE;
 }
@@ -430,6 +547,28 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                 ctx->input.keys[*dik_code] = false;
             }
             break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (event->button.button == SDL_BUTTON_LEFT) {
+                ctx->mouse_left_held = true;
+                ctx->mouse_left_pending = true;
+            } else if (event->button.button == SDL_BUTTON_RIGHT) {
+                ctx->mouse_right_held = true;
+                ctx->mouse_right_pending = true;
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (event->button.button == SDL_BUTTON_LEFT) {
+                ctx->mouse_left_held = false;
+            } else if (event->button.button == SDL_BUTTON_RIGHT) {
+                ctx->mouse_right_held = false;
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_ADDED:
+            attach_gamepad(*ctx, event->gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            detach_gamepad(*ctx, event->gdevice.which);
+            break;
         default:
             break;
     }
@@ -448,20 +587,31 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     ctx->last_ticks_ns = now_ns;
     ctx->accumulator_ns += frame_delta_ns;
 
+    poll_gamepads(*ctx);
+
+    const auto step_once = [&]() {
+        ctx->input.mouse_left = ctx->mouse_left_held || ctx->mouse_left_pending;
+        ctx->input.mouse_right = ctx->mouse_right_held || ctx->mouse_right_pending;
+        ctx->engine.tick(ctx->input);
+        ctx->mouse_left_pending = false;
+        ctx->mouse_right_pending = false;
+        dispatch_audio_commands(*ctx);
+    };
+
     if (ctx->smoke_frames.has_value()) {
         // Step deterministically once per smoke frame regardless of host frame speed.
-        ctx->engine.tick(ctx->input);
-        dispatch_audio_commands(*ctx);
+        step_once();
     } else {
         while (ctx->accumulator_ns >= kFixedStepNs) {
-            ctx->engine.tick(ctx->input);
-            dispatch_audio_commands(*ctx);
+            step_once();
             ctx->accumulator_ns -= kFixedStepNs;
             if (ctx->engine.quit_requested()) {
                 break;
             }
         }
     }
+
+    sync_fullscreen_and_cursor(*ctx);
 
     if (ctx->engine.quit_requested()) {
         ctx->music_player->stop();
@@ -484,6 +634,15 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     SDL_RenderTexture(ctx->renderer, ctx->texture, nullptr, nullptr);
     SDL_RenderPresent(ctx->renderer);
 
+    ++ctx->fps_window_frames;
+    const std::uint64_t fps_elapsed_ns = SDL_GetTicksNS() - ctx->fps_window_start_ns;
+    if (fps_elapsed_ns >= kNsPerSecond) {
+        ctx->input.measured_fps = static_cast<std::uint32_t>(
+            (static_cast<std::uint64_t>(ctx->fps_window_frames) * kNsPerSecond) / fps_elapsed_ns);
+        ctx->fps_window_frames = 0;
+        ctx->fps_window_start_ns = SDL_GetTicksNS();
+    }
+
     ++ctx->rendered_frames;
     if (ctx->smoke_frames.has_value() && ctx->rendered_frames >= *ctx->smoke_frames) {
         std::cout << "[smashset] Smoke run complete: rendered " << ctx->rendered_frames
@@ -501,6 +660,14 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
     if (!ctx) {
         return;
     }
+
+    if (!ctx->smoke_frames.has_value()) {
+        ctx->engine.shutdown();
+    }
+    if (ctx->applied_fullscreen) {
+        SDL_ShowCursor();
+    }
+    close_all_gamepads(*ctx);
 
     if (ctx->sound_player) {
         ctx->sound_player->stop_all();

@@ -58,12 +58,15 @@ enum class TextKey : std::uint16_t {
     OptionLabelSight,
     OptionLabelBgm,
     OptionLabelDraw,
+    OptionLabelFullscreen,
     OptionSightA,
     OptionSightB,
     OptionBgmOn,
     OptionBgmOff,
     OptionDrawA,
     OptionDrawB,
+    OptionFullscreenOn,
+    OptionFullscreenOff,
     OptionHintMove,
     OptionHintSelect,
     OptionHintBack,
@@ -76,6 +79,9 @@ enum class TextKey : std::uint16_t {
     DescOptionDraw0,
     DescOptionDraw1,
     DescOptionDraw2,
+    DescOptionFullscreen0,
+    DescOptionFullscreen1,
+    DescOptionFullscreen2,
 
     KeyItemHintSelect,
     KeyItemHintAssign,
@@ -289,6 +295,10 @@ enum class TextKey : std::uint16_t {
     LogVsP1Win,
     LogVsP2Win,
     LogVsDraw,
+
+    EasterEggMouseCommon,
+    EasterEggMouseRareLeft,
+    EasterEggMouseRareRight,
 
     kCount,
 };

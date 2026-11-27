@@ -18,7 +18,7 @@ Result<GameData> parse_game_data(std::span<const std::uint8_t> bytes) {
 
     GameData out;
     out.version = detail::read_le_i32(bytes, 0U);
-    out.play_flags = detail::read_le_i32(bytes, 4U);
+    out.play_time_frames = detail::read_le_i32(bytes, 4U);
     out.bgm_enabled = (bytes[8U] != 0U);
     out.display_flags = detail::read_le_i32(bytes, 9U);
     // Out-of-range display_flags (> 3 or negative) reset to 0 per 0x00407e5d.
@@ -32,7 +32,7 @@ std::array<std::uint8_t, kGameDataByteSize> serialize_game_data(const GameData& 
     std::array<std::uint8_t, kGameDataByteSize> out{};
     const std::span<std::uint8_t> out_span(out);
     detail::write_le_i32(out_span, 0U, data.version);
-    detail::write_le_i32(out_span, 4U, data.play_flags);
+    detail::write_le_i32(out_span, 4U, data.play_time_frames);
     out[8U] = data.bgm_enabled ? 1U : 0U;
     detail::write_le_i32(out_span, 9U, data.display_flags);
     return out;

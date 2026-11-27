@@ -127,6 +127,7 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_main.cpp
         tests/test_menu_scenes.cpp
         tests/test_palette_config.cpp
+        tests/test_phase4_parity.cpp
         tests/test_ranking.cpp
         tests/test_singleplay_modes.cpp
         tests/test_stage_patterns.cpp

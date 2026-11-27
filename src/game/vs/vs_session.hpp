@@ -108,6 +108,10 @@ public:
                 std::int32_t p2_wins,
                 ITextRenderer* text_renderer = nullptr) const noexcept;
 
+    void push_notice(TextKey key,
+                     const Localization& localization,
+                     TextColor color = TextColor::White);
+
     [[nodiscard]] VsRule rule() const noexcept { return rule_; }
     [[nodiscard]] VsPhase phase() const noexcept { return phase_; }
     [[nodiscard]] MusicTrack bgm_track() const noexcept { return bgm_track_; }

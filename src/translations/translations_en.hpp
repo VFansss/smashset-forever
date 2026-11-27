@@ -67,12 +67,15 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::OptionLabelSight, "Sight Type"},
         {TextKey::OptionLabelBgm, "Music"},
         {TextKey::OptionLabelDraw, "Draw Type"},
+        {TextKey::OptionLabelFullscreen, "Full Screen"},
         {TextKey::OptionSightA, "[  A  ]    B  "},
         {TextKey::OptionSightB, "   A    [  B  ]"},
         {TextKey::OptionBgmOn, "[  ON  ]   OFF "},
         {TextKey::OptionBgmOff, "   ON   [ OFF ]"},
         {TextKey::OptionDrawA, "[  A  ]    B  "},
         {TextKey::OptionDrawB, "   A    [  B  ]"},
+        {TextKey::OptionFullscreenOn, "[  ON  ]   OFF "},
+        {TextKey::OptionFullscreenOff, "   ON   [ OFF ]"},
         {TextKey::OptionHintMove, "Move: UP / DOWN"},
         {TextKey::OptionHintSelect, "Toggle: ENTER"},
         {TextKey::OptionHintBack, "Back: ESC"},
@@ -85,6 +88,9 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::DescOptionDraw0, "Choose rendering detail mode:"},
         {TextKey::DescOptionDraw1, "A: Normal"},
         {TextKey::DescOptionDraw2, "B: Simple (use if gameplay stutters)"},
+        {TextKey::DescOptionFullscreen0, "Toggle fullscreen display mode:"},
+        {TextKey::DescOptionFullscreen1, "ON  : Fullscreen (hides cursor)"},
+        {TextKey::DescOptionFullscreen2, "OFF : Windowed (640x480)"},
 
         {TextKey::KeyItemHintSelect, "Select: UP / DOWN"},
         {TextKey::KeyItemHintAssign, "Set Slot: 1 - 8"},
@@ -296,6 +302,10 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::LogVsP1Win, "1P WIN!"},
         {TextKey::LogVsP2Win, "2P WIN!"},
         {TextKey::LogVsDraw, "DRAW!"},
+
+        {TextKey::EasterEggMouseCommon, "Mouse is not used"},
+        {TextKey::EasterEggMouseRareLeft, "Mouse is not used (^o^)"},
+        {TextKey::EasterEggMouseRareRight, "Mouse is not used (-_-)"},
     }};
 
 }  // namespace smashset

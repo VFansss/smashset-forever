@@ -70,10 +70,20 @@ public:
     void tick(const InputState& input);
     void render();
 
+    /// Flushes GameData.sav, Ranking.sav, and KeyConf.sav once on clean exit (suppressed in debug mode).
+    void shutdown();
+
     [[nodiscard]] const Framebuffer& framebuffer() const noexcept { return framebuffer_; }
     [[nodiscard]] std::uint64_t tick_count() const noexcept { return tick_count_; }
     [[nodiscard]] bool assets_loaded() const noexcept { return assets_loaded_; }
     [[nodiscard]] bool quit_requested() const noexcept { return session_.quit_requested(); }
+    [[nodiscard]] bool fullscreen_enabled() const noexcept { return forever_config_.fullscreen; }
+    [[nodiscard]] bool fps_overlay_enabled() const noexcept {
+        return session_.fps_overlay_enabled();
+    }
+    [[nodiscard]] bool debug_spinner_enabled() const noexcept {
+        return session_.debug_spinner_enabled();
+    }
 
     [[nodiscard]] SceneId current_scene() const noexcept { return session_.current_scene(); }
     [[nodiscard]] std::size_t current_cursor() const noexcept { return session_.current_cursor(); }
@@ -148,6 +158,9 @@ private:
     std::vector<AudioCommand> pending_audio_;
     std::uint64_t tick_count_ = 0;
     bool assets_loaded_ = false;
+    bool prev_mouse_left_ = false;
+    bool prev_mouse_right_ = false;
+    bool shutdown_flushed_ = false;
 };
 
 }  // namespace smashset

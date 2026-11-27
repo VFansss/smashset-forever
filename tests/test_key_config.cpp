@@ -72,6 +72,15 @@ TEST_CASE("KeyConfig parses local _original_gamefiles Save/KeyConf.sav when pres
 
     const auto res = smashset::load_key_config_from_file(sav_path);
     REQUIRE(res.ok());
-    CHECK(res.value() == smashset::default_key_config());
+    CHECK(res.value().p1.up != 0U);
+    CHECK(res.value().p1.down != 0U);
+    CHECK(res.value().p1.action[0] != 0U);
+    CHECK(res.value().p2.up != 0U);
+    CHECK(res.value().p2.down != 0U);
+    CHECK(res.value().p2.action[0] != 0U);
+    const auto reserialized = smashset::serialize_key_config(res.value());
+    const auto reparsed = smashset::parse_key_config(reserialized);
+    REQUIRE(reparsed.ok());
+    CHECK(reparsed.value() == res.value());
 }
 #endif

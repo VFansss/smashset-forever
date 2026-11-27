@@ -62,6 +62,12 @@ void VsSession::log_localized(TextKey key,
     log_.push_line(std::string(localization.get(key)), color);
 }
 
+void VsSession::push_notice(TextKey key,
+                            const Localization& localization,
+                            TextColor color) {
+    log_localized(key, localization, color);
+}
+
 void VsSession::add_paddle_life(PaddleState& p,
                                 std::int32_t delta,
                                 std::vector<AudioCommand>& audio_out) noexcept {

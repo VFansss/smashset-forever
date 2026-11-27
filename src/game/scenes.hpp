@@ -7,6 +7,7 @@
 
 #include "core/audio_events.hpp"
 #include "core/debug_cheat.hpp"
+#include "core/forever_config.hpp"
 #include "core/framebuffer.hpp"
 #include "core/game_data.hpp"
 #include "core/input.hpp"
@@ -76,6 +77,13 @@ struct SessionSaveRequests {
     bool save_key_config = false;
 };
 
+/// Global host telemetry & mouse edge triggers processed per tick across all scenes.
+struct OverlayTickInput {
+    bool mouse_left_clicked = false;
+    bool mouse_right_clicked = false;
+    std::uint32_t measured_fps = 60;
+};
+
 /// Owns active scene state, transitions, scrolling background, log, and audio event emission.
 class MenuSession {
 public:
@@ -92,16 +100,19 @@ public:
               const std::vector<StageStyle>& stage_styles,
               const StagePatterns& stage_patterns,
               GameData& game_data,
+              ForeverConfig& forever_config,
               RankingData& ranking,
               KeyItemSet& key_items,
               Localization& localization,
               std::vector<AudioCommand>& audio_out,
-              SessionSaveRequests& save_requests);
+              SessionSaveRequests& save_requests,
+              const OverlayTickInput& overlay_input = {});
 
     void render(Framebuffer& fb,
                 const MenuAssets& assets,
                 const GameplayAssets& gameplay_assets,
                 const GameData& game_data,
+                const ForeverConfig& forever_config,
                 const KeyItemSet& key_items,
                 const Localization& localization,
                 ITextRenderer* text_renderer = nullptr) const noexcept;
@@ -125,12 +136,17 @@ public:
     [[nodiscard]] std::size_t option_cursor() const noexcept { return option_cursor_; }
     [[nodiscard]] std::size_t key_item_cursor() const noexcept { return key_item_cursor_; }
     [[nodiscard]] std::size_t key_conf_step() const noexcept { return key_conf_step_; }
+    [[nodiscard]] bool is_capturing_key_conf() const noexcept {
+        return scene_ == SceneId::KeyConf && key_conf_step_ < 6U;
+    }
     [[nodiscard]] VsRule vs_rule() const noexcept { return vs_rule_; }
     [[nodiscard]] std::int32_t vs_p1_wins() const noexcept { return vs_p1_wins_; }
     [[nodiscard]] std::int32_t vs_p2_wins() const noexcept { return vs_p2_wins_; }
     [[nodiscard]] bool is_menu_open() const noexcept { return menu_.is_open(); }
     [[nodiscard]] bool debug_mode() const noexcept { return debug_mode_; }
     [[nodiscard]] bool infinite_items_mode() const noexcept { return infinite_items_mode_; }
+    [[nodiscard]] bool fps_overlay_enabled() const noexcept { return fps_overlay_enabled_; }
+    [[nodiscard]] bool debug_spinner_enabled() const noexcept { return debug_spinner_enabled_; }
     [[nodiscard]] MenuAction last_action() const noexcept { return last_action_; }
     [[nodiscard]] bool quit_requested() const noexcept { return quit_requested_; }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return bg_; }
@@ -233,6 +249,7 @@ private:
                      const KeyConfig& key_config,
                      const MenuAssets& assets,
                      GameData& game_data,
+                     ForeverConfig& forever_config,
                      const Localization& localization,
                      std::vector<AudioCommand>& audio_out,
                      SessionSaveRequests& save_requests);
@@ -275,8 +292,11 @@ private:
     void render_option(Framebuffer& fb,
                        const MenuAssets& assets,
                        const GameData& game_data,
+                       const ForeverConfig& forever_config,
                        const Localization& localization,
                        ITextRenderer* text_renderer) const noexcept;
+
+    void push_active_log(TextKey key, const Localization& localization);
 
     void render_key_item(Framebuffer& fb,
                          const MenuAssets& assets,
@@ -318,6 +338,9 @@ private:
     VsRule vs_rule_ = VsRule::Normal;
     std::int32_t vs_p1_wins_ = 0;
     std::int32_t vs_p2_wins_ = 0;
+    bool fps_overlay_enabled_ = false;
+    bool debug_spinner_enabled_ = false;
+    std::uint32_t displayed_fps_ = 60;
     std::uint32_t debug_blink_frame_ = 0;
     std::uint32_t rng_state_ = 0x534D5348U;
 };

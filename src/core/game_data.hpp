@@ -16,7 +16,7 @@ inline constexpr std::int32_t kDefaultGameDataVersion = 15;
 /// Persistent general settings matching Save/GameData.sav (13 bytes, 0x00407cd0).
 struct GameData {
     std::int32_t version = kDefaultGameDataVersion;
-    std::int32_t play_flags = 0;
+    std::int32_t play_time_frames = 0;  ///< Incremented each update tick (0x00407d56).
     bool bgm_enabled = true;
     std::int32_t display_flags = 0;
 

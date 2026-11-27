@@ -10,7 +10,7 @@ namespace {
 
 constexpr Color32 kColorKeyBlack{0, 0, 0, 255};
 constexpr std::size_t kTitleBgIndex = 2;
-constexpr std::size_t kOptionItemCount = 3;
+constexpr std::size_t kOptionItemCount = 4;
 constexpr std::int32_t kFloorGridCols = 21;
 constexpr std::int32_t kFloorGridRows = 11;
 
@@ -122,10 +122,23 @@ void MenuSession::init(const MenuAssets& assets,
     vs_rule_ = VsRule::Normal;
     vs_p1_wins_ = 0;
     vs_p2_wins_ = 0;
+    fps_overlay_enabled_ = false;
+    debug_spinner_enabled_ = false;
+    displayed_fps_ = 60;
     debug_blink_frame_ = 0;
     rng_state_ = (rng_seed == 0U) ? 0x534D5348U : rng_seed;
 
     enter_title(assets, game_data, localization, audio_out);
+}
+
+void MenuSession::push_active_log(TextKey key, const Localization& localization) {
+    if (scene_ == SceneId::Trial) {
+        trial_.push_notice(key, localization, TextColor::White);
+    } else if (scene_ == SceneId::VsGame) {
+        vs_.push_notice(key, localization, TextColor::White);
+    } else {
+        log_.push_line(std::string(localization.get(key)), TextColor::White);
+    }
 }
 
 void MenuSession::activate_debug_mode(KeyItemSet& key_items,
@@ -476,6 +489,10 @@ void MenuSession::push_option_description(std::size_t cursor, const Localization
         line0 = TextKey::DescOptionDraw0;
         line1 = TextKey::DescOptionDraw1;
         line2 = TextKey::DescOptionDraw2;
+    } else if (cursor == 3U) {
+        line0 = TextKey::DescOptionFullscreen0;
+        line1 = TextKey::DescOptionFullscreen1;
+        line2 = TextKey::DescOptionFullscreen2;
     }
 
     log_.push_blank_lines(1);
@@ -692,6 +709,7 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
                               const KeyConfig& key_config,
                               const MenuAssets& assets,
                               GameData& game_data,
+                              ForeverConfig& forever_config,
                               const Localization& localization,
                               std::vector<AudioCommand>& audio_out,
                               SessionSaveRequests& save_requests) {
@@ -722,8 +740,11 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
             game_data.toggle_sight_type();
         } else if (option_cursor_ == 1U) {
             game_data.toggle_bgm();
-        } else {
+        } else if (option_cursor_ == 2U) {
             game_data.toggle_simple_mode();
+        } else {
+            forever_config.fullscreen = !forever_config.fullscreen;
+            save_requests.save_forever_config = true;
         }
     }
 
@@ -1060,12 +1081,33 @@ void MenuSession::tick(const KeyStateTracker& keys,
                        const std::vector<StageStyle>& stage_styles,
                        const StagePatterns& stage_patterns,
                        GameData& game_data,
+                       ForeverConfig& forever_config,
                        RankingData& ranking,
                        KeyItemSet& key_items,
                        Localization& localization,
                        std::vector<AudioCommand>& audio_out,
-                       SessionSaveRequests& save_requests) {
+                       SessionSaveRequests& save_requests,
+                       const OverlayTickInput& overlay_input) {
     ++debug_blink_frame_;
+    displayed_fps_ = overlay_input.measured_fps;
+
+    // Verified global overlays & mouse easter egg (0x0044291e, 0x00442a52).
+    if (keys.just_pressed(dik::kNumpad1) && keys.is_down(dik::kRAlt)) {
+        fps_overlay_enabled_ = !fps_overlay_enabled_;
+    }
+    if (keys.just_pressed(dik::kF11) && keys.is_down(dik::kRAlt)) {
+        debug_spinner_enabled_ = !debug_spinner_enabled_;
+    }
+    if (overlay_input.mouse_left_clicked) {
+        const TextKey egg_key = (next_random() % 100U == 0U) ? TextKey::EasterEggMouseRareLeft
+                                                             : TextKey::EasterEggMouseCommon;
+        push_active_log(egg_key, localization);
+    }
+    if (overlay_input.mouse_right_clicked) {
+        const TextKey egg_key = (next_random() % 100U == 0U) ? TextKey::EasterEggMouseRareRight
+                                                             : TextKey::EasterEggMouseCommon;
+        push_active_log(egg_key, localization);
+    }
 
     if (keys.just_pressed(dik::kF2)) {
         localization.toggle_language();
@@ -1137,7 +1179,14 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     if (scene_ == SceneId::Option) {
-        tick_option(keys, key_config, assets, game_data, localization, audio_out, save_requests);
+        tick_option(keys,
+                    key_config,
+                    assets,
+                    game_data,
+                    forever_config,
+                    localization,
+                    audio_out,
+                    save_requests);
         return;
     }
 
@@ -1208,13 +1257,14 @@ void MenuSession::tick(const KeyStateTracker& keys,
 void MenuSession::render_option(Framebuffer& fb,
                                 const MenuAssets& assets,
                                 const GameData& game_data,
+                                const ForeverConfig& forever_config,
                                 const Localization& localization,
                                 ITextRenderer* text_renderer) const noexcept {
     const bool simple_mode = game_data.is_simple_mode();
     bg_.render(fb, assets, true, simple_mode);
     log_.render(fb, assets.mini_font, text_renderer);
 
-    // Matches 0x00402e85: rows positioned relative to origin (340, 5) at y +15, +35, +55.
+    // Matches 0x00402e85: rows positioned relative to origin (340, 5) at y +15, +35, +55 (+75 Full Screen).
     constexpr std::int32_t kOriginX = 340;
     constexpr std::int32_t kOriginY = 5;
     draw_ui_text(fb,
@@ -1238,6 +1288,13 @@ void MenuSession::render_option(Framebuffer& fb,
                  kOriginY + 55,
                  localization.get(TextKey::OptionLabelDraw),
                  option_cursor_ == 2U ? TextColor::Red : TextColor::White);
+    draw_ui_text(fb,
+                 assets.mini_font,
+                 text_renderer,
+                 kOriginX,
+                 kOriginY + 75,
+                 localization.get(TextKey::OptionLabelFullscreen),
+                 option_cursor_ == 3U ? TextColor::Red : TextColor::White);
 
     draw_ui_text(fb,
                  assets.mini_font,
@@ -1262,33 +1319,41 @@ void MenuSession::render_option(Framebuffer& fb,
                  kOriginY + 55,
                  localization.get(simple_mode ? TextKey::OptionDrawB : TextKey::OptionDrawA),
                  TextColor::White);
+    draw_ui_text(fb,
+                 assets.mini_font,
+                 text_renderer,
+                 kOriginX + 100,
+                 kOriginY + 75,
+                 localization.get(forever_config.fullscreen ? TextKey::OptionFullscreenOn
+                                                            : TextKey::OptionFullscreenOff),
+                 TextColor::White);
 
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 90,
+                 110,
                  localization.get(TextKey::OptionHintMove),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 110,
+                 130,
                  localization.get(TextKey::OptionHintSelect),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 130,
+                 150,
                  localization.get(TextKey::OptionHintBack),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 150,
+                 170,
                  localization.get(TextKey::HintLangToggle),
                  TextColor::Cyan);
 
@@ -1445,6 +1510,7 @@ void MenuSession::render(Framebuffer& fb,
                          const MenuAssets& assets,
                          const GameplayAssets& gameplay_assets,
                          const GameData& game_data,
+                         const ForeverConfig& forever_config,
                          const KeyItemSet& key_items,
                          const Localization& localization,
                          ITextRenderer* text_renderer) const noexcept {
@@ -1452,7 +1518,7 @@ void MenuSession::render(Framebuffer& fb,
 
     switch (scene_) {
         case SceneId::Option:
-            render_option(fb, assets, game_data, localization, text_renderer);
+            render_option(fb, assets, game_data, forever_config, localization, text_renderer);
             break;
         case SceneId::KeyItem:
             render_key_item(fb, assets, game_data, key_items, localization, text_renderer);
@@ -1544,8 +1610,14 @@ void MenuSession::render(Framebuffer& fb,
         }
     }
 
-    // Flashing corner indicator at (624, 464) matching 0x00442a52 when debug unlock is active.
-    if (debug_mode_) {
+    if (fps_overlay_enabled_) {
+        const std::string fps_text = "FPS : " + std::to_string(displayed_fps_);
+        draw_ui_text(
+            fb, assets.mini_font, text_renderer, 550, 20, fps_text, TextColor::White);
+    }
+
+    // Flashing corner indicator at (624, 464) matching 0x00442a52 (debug unlock or RAlt+F11).
+    if (debug_mode_ || debug_spinner_enabled_) {
         constexpr std::array<TextColor, 4> kBlinkColors{{
             TextColor::Yellow,
             TextColor::Red,

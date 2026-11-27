@@ -10,7 +10,7 @@
 TEST_CASE("GameData defaults match SmashSet specification and round-trip cleanly") {
     const smashset::GameData defaults = smashset::default_game_data();
     CHECK(defaults.version == 15);
-    CHECK(defaults.play_flags == 0);
+    CHECK(defaults.play_time_frames == 0);
     CHECK(defaults.bgm_enabled == true);
     CHECK(defaults.display_flags == 0);
     CHECK(!defaults.is_simple_mode());

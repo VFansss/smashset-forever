@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -120,6 +121,9 @@ void Engine::init(std::optional<std::filesystem::path> data_root,
                   Localization::ShiftJisDecoder sjis_decoder) {
     tick_count_ = 0;
     assets_loaded_ = false;
+    prev_mouse_left_ = false;
+    prev_mouse_right_ = false;
+    shutdown_flushed_ = false;
     locator_.reset();
     assets_ = MenuAssets{};
     gameplay_assets_ = GameplayAssets{};
@@ -188,6 +192,9 @@ void Engine::init_synthetic(MenuAssets assets,
                             KeyItemSet key_item_set,
                             std::optional<std::filesystem::path> writable_save_root) {
     tick_count_ = 0;
+    prev_mouse_left_ = false;
+    prev_mouse_right_ = false;
+    shutdown_flushed_ = false;
     locator_.reset();
     if (writable_save_root.has_value()) {
         locator_.emplace(std::move(*writable_save_root));
@@ -246,8 +253,21 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
     }
 }
 
+void Engine::shutdown() {
+    if (shutdown_flushed_ || !locator_.has_value() || session_.debug_mode()) {
+        return;
+    }
+    shutdown_flushed_ = true;
+    (void)save_game_data_to_file(resolve_save_write_path(*locator_, "GameData.sav"), game_data_);
+    (void)save_ranking_data_to_file(resolve_save_write_path(*locator_, "Ranking.sav"), ranking_);
+    (void)save_key_config_to_file(resolve_save_write_path(*locator_, "KeyConf.sav"), key_config_);
+}
+
 void Engine::tick(const InputState& input) {
     ++tick_count_;
+    if (game_data_.play_time_frames < std::numeric_limits<std::int32_t>::max()) {
+        ++game_data_.play_time_frames;
+    }
 
     std::array<bool, kKeyboardKeyCount> raw_keys = input.keys;
     if (input.up) {
@@ -268,9 +288,36 @@ void Engine::tick(const InputState& input) {
     if (input.confirm) {
         raw_keys[dik::kReturn] = true;
     }
-    if (input.cancel) {
+    if (input.cancel || input.pads[0].cancel || input.pads[1].cancel) {
         raw_keys[dik::kEscape] = true;
     }
+
+    if (!session_.is_capturing_key_conf()) {
+        const auto apply_pad = [&](const PlayerPadInput& pad, const PlayerKeyBindings& dst) {
+            if (pad.up) {
+                raw_keys[dst.up] = true;
+            }
+            if (pad.down) {
+                raw_keys[dst.down] = true;
+            }
+            if (pad.left) {
+                raw_keys[dst.left] = true;
+            }
+            if (pad.right) {
+                raw_keys[dst.right] = true;
+            }
+            if (pad.action) {
+                raw_keys[dst.action[0]] = true;
+            }
+        };
+        apply_pad(input.pads[0], key_config_.p1);
+        apply_pad(input.pads[1], key_config_.p2);
+    }
+
+    const bool mouse_left_clicked = input.mouse_left && !prev_mouse_left_;
+    const bool mouse_right_clicked = input.mouse_right && !prev_mouse_right_;
+    prev_mouse_left_ = input.mouse_left;
+    prev_mouse_right_ = input.mouse_right;
 
     key_tracker_.update(raw_keys);
 
@@ -282,11 +329,13 @@ void Engine::tick(const InputState& input) {
                   stage_styles_,
                   stage_patterns_,
                   game_data_,
+                  forever_config_,
                   ranking_,
                   key_item_set_,
                   localization_,
                   pending_audio_,
-                  save_requests);
+                  save_requests,
+                  OverlayTickInput{mouse_left_clicked, mouse_right_clicked, input.measured_fps});
     if ((session_.current_scene() == SceneId::Trial ||
          session_.current_scene() == SceneId::VsGame) &&
         locator_.has_value() && !gameplay_assets_.loaded) {
@@ -301,6 +350,7 @@ void Engine::render() {
                         assets_,
                         gameplay_assets_,
                         game_data_,
+                        forever_config_,
                         key_item_set_,
                         localization_,
                         text_renderer_);

@@ -27,8 +27,10 @@ TEST_CASE("ForeverConfig defaults, serialization, and parsing round-trip cleanly
     smashset::ForeverConfig cfg = smashset::default_forever_config();
     CHECK(cfg.format_version == 1);
     CHECK(cfg.language == smashset::Language::English);
+    CHECK(cfg.fullscreen == false);
 
     cfg.language = smashset::Language::Japanese;
+    cfg.fullscreen = true;
     const std::string text = smashset::serialize_forever_config(cfg);
     const auto parsed = smashset::parse_forever_config(text);
     REQUIRE(parsed.ok());
@@ -41,12 +43,18 @@ TEST_CASE("ForeverConfig handles comments, whitespace, case-insensitivity, and u
         "\n"
         "  VERSION = 2\r\n"
         "  LaNgUaGe = JA  \n"
+        "  FullScreen = ON \n"
         "future_option = enabled\n";
 
     const auto parsed = smashset::parse_forever_config(sample);
     REQUIRE(parsed.ok());
     CHECK(parsed.value().format_version == 2);
     CHECK(parsed.value().language == smashset::Language::Japanese);
+    CHECK(parsed.value().fullscreen == true);
+
+    const auto parsed_off = smashset::parse_forever_config("fullscreen=0\n");
+    REQUIRE(parsed_off.ok());
+    CHECK(parsed_off.value().fullscreen == false);
 
     CHECK(!smashset::parse_forever_config("missing_equals_line").ok());
     CHECK(!smashset::parse_forever_config("version=0").ok());
@@ -59,6 +67,7 @@ TEST_CASE("ForeverConfig file save and load round-trip cleanly") {
 
     smashset::ForeverConfig cfg;
     cfg.language = smashset::Language::Japanese;
+    cfg.fullscreen = true;
     REQUIRE(smashset::save_forever_config_to_file(cfg_path, cfg).ok());
 
     const auto loaded = smashset::load_forever_config_from_file(cfg_path);

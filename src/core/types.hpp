@@ -28,6 +28,17 @@ struct Rect {
     bool operator==(const Rect&) const = default;
 };
 
+struct PlayerPadInput {
+    bool up = false;
+    bool down = false;
+    bool left = false;
+    bool right = false;
+    bool action = false;  // Button 0 (Confirm / Aim Sight)
+    bool cancel = false;  // Button 1 (Cancel / Back / Pause)
+
+    bool operator==(const PlayerPadInput&) const = default;
+};
+
 struct InputState {
     bool up = false;
     bool down = false;
@@ -38,6 +49,10 @@ struct InputState {
     bool cancel = false;
     bool quit_requested = false;
     std::array<bool, 256> keys{};
+    std::array<PlayerPadInput, 2> pads{};
+    bool mouse_left = false;
+    bool mouse_right = false;
+    std::uint32_t measured_fps = 60;
 };
 
 template <typename T>

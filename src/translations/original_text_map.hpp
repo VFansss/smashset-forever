@@ -289,6 +289,11 @@ inline constexpr auto kOriginalJaStringRefs = std::to_array<OriginalStringRef>({
     {TextKey::LogVsP1Win, 0x0048B8F4U},
     {TextKey::LogVsP2Win, 0x0048B904U},
     {TextKey::LogVsDraw, 0x0048B914U},
+
+    // Global mouse-click easter egg (0x00442a52)
+    {TextKey::EasterEggMouseCommon, 0x0048FCB4U},
+    {TextKey::EasterEggMouseRareLeft, 0x0048FC98U},
+    {TextKey::EasterEggMouseRareRight, 0x0048FCCCU},
 });
 
 }  // namespace smashset

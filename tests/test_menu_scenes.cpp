@@ -412,17 +412,23 @@ TEST_CASE("OptionScene toggles Sight, BGM live, and Draw Type cleanly, and ESC r
     CHECK(eng.game_data().bgm_enabled);
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Select, true)));
 
-    // Down to Draw Type (2), toggle Simple mode ON, Down wraps to 0, ESC returns to Title.
+    // Down to Draw Type (2), toggle Simple mode ON, Down to Full Screen (3), toggle ON, wrap cleanly.
     tap_key(eng, smashset::dik::kDown);
     CHECK(eng.option_cursor() == 2U);
     tap_key(eng, smashset::dik::kReturn);
     CHECK(eng.game_data().is_simple_mode());
+
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 3U);
+    CHECK(!eng.fullscreen_enabled());
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.fullscreen_enabled());
     eng.render();
 
     tap_key(eng, smashset::dik::kDown);
     CHECK(eng.option_cursor() == 0U);
     tap_key(eng, smashset::dik::kUp);
-    CHECK(eng.option_cursor() == 2U);
+    CHECK(eng.option_cursor() == 3U);
 
     audio.clear();
     tap_key(eng, smashset::dik::kEscape, &audio);

@@ -86,6 +86,14 @@ Result<ForeverConfig> parse_forever_config(std::string_view raw_text) {
                 } else if (ascii_iequals(val, "en") || ascii_iequals(val, "english")) {
                     out.language = Language::English;
                 }
+            } else if (ascii_iequals(key, "fullscreen")) {
+                if (ascii_iequals(val, "true") || ascii_iequals(val, "1") ||
+                    ascii_iequals(val, "on") || ascii_iequals(val, "yes")) {
+                    out.fullscreen = true;
+                } else if (ascii_iequals(val, "false") || ascii_iequals(val, "0") ||
+                           ascii_iequals(val, "off") || ascii_iequals(val, "no")) {
+                    out.fullscreen = false;
+                }
             }
         }
 
@@ -106,6 +114,9 @@ std::string serialize_forever_config(const ForeverConfig& cfg) {
     out += '\n';
     out += "language=";
     out += (cfg.language == Language::Japanese ? "ja" : "en");
+    out += '\n';
+    out += "fullscreen=";
+    out += (cfg.fullscreen ? "true" : "false");
     out += '\n';
     return out;
 }
