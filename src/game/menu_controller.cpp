@@ -8,11 +8,12 @@ namespace smashset {
 void MenuController::configure(std::int32_t center_x,
                                std::int32_t center_y,
                                WindowRect restored_window,
-                               std::vector<MenuItem> items) {
+                               std::vector<MenuItem> items,
+                               std::size_t initial_cursor) {
     center_x_ = center_x;
     center_y_ = center_y;
     items_ = std::move(items);
-    cursor_ = 0;
+    cursor_ = items_.empty() ? 0U : std::min(initial_cursor, items_.size() - 1U);
     repeat_timer_ = 0;
 
     // Auto-size matching CMenuSuper::RecalcSize (0x00448e13): w = max_len*24 + 20, h = 10 + N*34.

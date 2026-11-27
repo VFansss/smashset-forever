@@ -435,7 +435,8 @@ StageGenerationOutput generate_trial_stage(
     const KeyItemSet& key_items,
     TrialRng& rng,
     std::array<std::array<FieldTile, kFieldRows>, kFieldCols>& grid,
-    std::vector<EnemyEntity>& enemies_out) {
+    std::vector<EnemyEntity>& enemies_out,
+    SinglePlayMode mode) {
     StageGenerationOutput info;
     enemies_out.clear();
 
@@ -494,7 +495,8 @@ StageGenerationOutput generate_trial_stage(
 
     // Perimeter walls on row = 0 and row = 10 (cols 1..19), matching 0x004157dc.
     const std::int32_t base_wall_id = pick_from_list(style.wall, 0, 0);
-    const bool allow_ryman_wall = (style.name == "OFFICE" || style.name == "CITY");
+    const bool allow_ryman_wall =
+        (mode == SinglePlayMode::Gun) || (style.name == "OFFICE" || style.name == "CITY");
     for (std::int32_t col = 1; col < kFieldCols - 1; ++col) {
         {
             Block top_wall;
@@ -513,13 +515,34 @@ StageGenerationOutput generate_trial_stage(
         }
     }
 
-    // Boss stages (every 10 stages, 0x00417928 with Trial order {0,1,2,3,4,5,4}).
+    // Boss stages (every 10 stages, 0x00417928).
     if (stage > 0 && stage % 10 == 0) {
         info.is_boss_stage = true;
-        constexpr std::array<std::int32_t, 7> kTrialBossOrder{0, 1, 2, 3, 4, 5, 4};
-        const std::size_t boss_idx = std::min<std::size_t>(
-            static_cast<std::size_t>((stage / 10) - 1), kTrialBossOrder.size() - 1U);
-        const std::int32_t boss_id = kTrialBossOrder[boss_idx];
+        std::int32_t boss_id = 0;
+        const std::size_t slot = static_cast<std::size_t>((stage / 10) - 1);
+        switch (mode) {
+            case SinglePlayMode::Speed: {
+                constexpr std::array<std::int32_t, 2> kSpeedBossOrder{0, 6};
+                boss_id = kSpeedBossOrder[std::min(slot, kSpeedBossOrder.size() - 1U)];
+                break;
+            }
+            case SinglePlayMode::Panic: {
+                constexpr std::array<std::int32_t, 2> kPanicBossOrder{1, 7};
+                boss_id = kPanicBossOrder[std::min(slot, kPanicBossOrder.size() - 1U)];
+                break;
+            }
+            case SinglePlayMode::Gun: {
+                constexpr std::array<std::int32_t, 3> kGunBossOrder{8, 8, 9};
+                boss_id = kGunBossOrder[std::min(slot, kGunBossOrder.size() - 1U)];
+                break;
+            }
+            case SinglePlayMode::Trial:
+            default: {
+                constexpr std::array<std::int32_t, 7> kTrialBossOrder{0, 1, 2, 3, 4, 5, 4};
+                boss_id = kTrialBossOrder[std::min(slot, kTrialBossOrder.size() - 1U)];
+                break;
+            }
+        }
         info.boss_id = boss_id;
 
         info.stage_logs.push_back(TextKey::LogBossDivider);
@@ -529,15 +552,21 @@ StageGenerationOutput generate_trial_stage(
         switch (boss_id) {
             case 0:
                 enemies_out.push_back(make_enemy(EnemyKind::BigEye1, 66.0, 66.0, rng));
-                info.stage_logs.push_back(TextKey::LogHintNoBomb);
+                if (mode == SinglePlayMode::Trial) {
+                    info.stage_logs.push_back(TextKey::LogHintNoBomb);
+                }
                 break;
             case 1:
                 enemies_out.push_back(make_enemy(EnemyKind::Ryman1, 54.0, 66.0, rng));
-                info.stage_logs.push_back(TextKey::LogHintNoMachineGun);
+                if (mode == SinglePlayMode::Trial) {
+                    info.stage_logs.push_back(TextKey::LogHintNoMachineGun);
+                }
                 break;
             case 2:
                 enemies_out.push_back(make_enemy(EnemyKind::UFO1, 72.0, 66.0, rng));
-                info.stage_logs.push_back(TextKey::LogHintReflectMinus);
+                if (mode == SinglePlayMode::Trial) {
+                    info.stage_logs.push_back(TextKey::LogHintReflectMinus);
+                }
                 break;
             case 3:
                 enemies_out.push_back(make_enemy(EnemyKind::BigEye2, 66.0, 66.0, rng));
@@ -546,8 +575,27 @@ StageGenerationOutput generate_trial_stage(
                 enemies_out.push_back(make_enemy(EnemyKind::Ryman2, 54.0, 66.0, rng));
                 break;
             case 5:
-            default:
                 enemies_out.push_back(make_enemy(EnemyKind::UFO2, 72.0, 66.0, rng));
+                break;
+            case 6:
+                enemies_out.push_back(make_enemy(EnemyKind::BigEye3, 66.0, 66.0, rng));
+                break;
+            case 7:
+                enemies_out.push_back(make_enemy(EnemyKind::Ryman3, 54.0, 66.0, rng));
+                break;
+            case 8:
+                enemies_out.push_back(make_enemy(EnemyKind::BigEye4, 66.0, 66.0, rng));
+                break;
+            case 9:
+            default:
+                for (std::int32_t c = 1; c <= 12; ++c) {
+                    for (std::int32_t r = 1; r <= 9; ++r) {
+                        Block mb = make_block_marble(3, static_cast<double>((c - 1) * 400 + 300));
+                        mb.is_gun_boss_marble = true;
+                        try_add_block_to_tile(
+                            grid[static_cast<std::size_t>(c)][static_cast<std::size_t>(r)], mb);
+                    }
+                }
                 break;
         }
         return info;
@@ -557,7 +605,12 @@ StageGenerationOutput generate_trial_stage(
     if (stage > 0 && stage % 10 == 5) {
         info.is_bonus_stage = true;
         const bool ball_bomb_equipped = key_items.is_equipped(18U);
-        const std::int32_t bonus_case = rng.next_int(ball_bomb_equipped ? 6 : 4);
+        std::int32_t bonus_case = 0;
+        if (mode == SinglePlayMode::Gun) {
+            bonus_case = (rng.next_int(2) == 0) ? 6 : rng.next_int(6);
+        } else {
+            bonus_case = rng.next_int(ball_bomb_equipped ? 6 : 4);
+        }
         info.bonus_case = bonus_case;
 
         switch (bonus_case) {
@@ -625,8 +678,7 @@ StageGenerationOutput generate_trial_stage(
                 place_random_single_block(BlockKind::Marble, 1, grid, rng);
                 break;
             }
-            case 5:
-            default: {
+            case 5: {
                 const StageStyle& dice_style =
                     (active_styles.size() > 1U) ? active_styles[1U] : style;
                 for (std::int32_t r = 1; r <= 9; ++r) {
@@ -651,6 +703,17 @@ StageGenerationOutput generate_trial_stage(
                     grid[11U][static_cast<std::size_t>(m_row)], make_block_marble(0, 4300.0));
                 break;
             }
+            case 6:
+            default:
+                for (std::int32_t c = 2; c <= 7; ++c) {
+                    for (std::int32_t r = 2; r <= 8; ++r) {
+                        const std::int32_t hp_idx = rng.next_int(2);
+                        try_add_block_to_tile(
+                            grid[static_cast<std::size_t>(c)][static_cast<std::size_t>(r)],
+                            make_block_marble(hp_idx, static_cast<double>((c - 1) * 400 + 300)));
+                    }
+                }
+                break;
         }
         return info;
     }
@@ -698,9 +761,9 @@ StageGenerationOutput generate_trial_stage(
         place_random_single_block(BlockKind::PlusItem, 1, grid, rng);
     }
 
-    if (stage >= 3 && rng.next_int(3) == 0) {
+    if (mode == SinglePlayMode::Panic || (stage >= 3 && rng.next_int(3) == 0)) {
         std::int32_t minus_count = 1;
-        if (stage > 19 && rng.next_int(26) == 0) {
+        if (mode == SinglePlayMode::Trial && stage > 19 && rng.next_int(26) == 0) {
             minus_count = 10;
         } else if (rng.next_int(10) == 0) {
             minus_count = rng.next_int(3) + 1;
@@ -712,7 +775,8 @@ StageGenerationOutput generate_trial_stage(
         place_random_single_block(BlockKind::Goki, 1, grid, rng, &info.stage_had_goki);
     }
 
-    place_random_single_block(BlockKind::Marble, 1, grid, rng);
+    const std::int32_t marble_count = (mode == SinglePlayMode::Gun) ? 2 : 1;
+    place_random_single_block(BlockKind::Marble, marble_count, grid, rng);
     return info;
 }
 

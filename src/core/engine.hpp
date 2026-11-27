@@ -81,6 +81,10 @@ public:
     [[nodiscard]] std::size_t key_item_cursor() const noexcept {
         return session_.key_item_cursor();
     }
+    [[nodiscard]] std::size_t key_conf_step() const noexcept { return session_.key_conf_step(); }
+    [[nodiscard]] VsRule vs_rule() const noexcept { return session_.vs_rule(); }
+    [[nodiscard]] std::int32_t vs_p1_wins() const noexcept { return session_.vs_p1_wins(); }
+    [[nodiscard]] std::int32_t vs_p2_wins() const noexcept { return session_.vs_p2_wins(); }
     [[nodiscard]] bool is_menu_open() const noexcept { return session_.is_menu_open(); }
     [[nodiscard]] bool debug_mode() const noexcept { return session_.debug_mode(); }
     [[nodiscard]] bool infinite_items_mode() const noexcept {
@@ -107,6 +111,10 @@ public:
     }
     [[nodiscard]] TrialSession& mutable_trial_session() noexcept {
         return session_.mutable_trial_session();
+    }
+    [[nodiscard]] const VsSession& vs_session() const noexcept { return session_.vs_session(); }
+    [[nodiscard]] VsSession& mutable_vs_session() noexcept {
+        return session_.mutable_vs_session();
     }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return session_.bg_scroller(); }
     [[nodiscard]] const MessageLog& message_log() const noexcept {

@@ -132,6 +132,8 @@ struct AppContext {
         case SDL_SCANCODE_8: return k8;
         case SDL_SCANCODE_9: return k9;
         case SDL_SCANCODE_0: return k0;
+        case SDL_SCANCODE_MINUS: return kMinus;
+        case SDL_SCANCODE_EQUALS: return kEquals;
         case SDL_SCANCODE_BACKSPACE: return kBackspace;
         case SDL_SCANCODE_TAB: return kTab;
         case SDL_SCANCODE_Q: return kQ;
@@ -144,6 +146,8 @@ struct AppContext {
         case SDL_SCANCODE_I: return kI;
         case SDL_SCANCODE_O: return kO;
         case SDL_SCANCODE_P: return kP;
+        case SDL_SCANCODE_LEFTBRACKET: return kLBracket;
+        case SDL_SCANCODE_RIGHTBRACKET: return kRBracket;
         case SDL_SCANCODE_RETURN: return kReturn;
         case SDL_SCANCODE_LCTRL: return kLControl;
         case SDL_SCANCODE_A: return kA;
@@ -155,7 +159,11 @@ struct AppContext {
         case SDL_SCANCODE_J: return kJ;
         case SDL_SCANCODE_K: return kK;
         case SDL_SCANCODE_L: return kL;
+        case SDL_SCANCODE_SEMICOLON: return kSemicolon;
+        case SDL_SCANCODE_APOSTROPHE: return kApostrophe;
+        case SDL_SCANCODE_GRAVE: return kGrave;
         case SDL_SCANCODE_LSHIFT: return kLShift;
+        case SDL_SCANCODE_BACKSLASH: return kBackslash;
         case SDL_SCANCODE_Z: return kZ;
         case SDL_SCANCODE_X: return kX;
         case SDL_SCANCODE_C: return kC;
@@ -163,7 +171,11 @@ struct AppContext {
         case SDL_SCANCODE_B: return kB;
         case SDL_SCANCODE_N: return kN;
         case SDL_SCANCODE_M: return kM;
+        case SDL_SCANCODE_COMMA: return kComma;
+        case SDL_SCANCODE_PERIOD: return kPeriod;
+        case SDL_SCANCODE_SLASH: return kSlash;
         case SDL_SCANCODE_RSHIFT: return kRShift;
+        case SDL_SCANCODE_KP_MULTIPLY: return kMultiply;
         case SDL_SCANCODE_LALT: return kLAlt;
         case SDL_SCANCODE_SPACE: return kSpace;
         case SDL_SCANCODE_CAPSLOCK: return kCapital;
@@ -180,22 +192,32 @@ struct AppContext {
         case SDL_SCANCODE_KP_7: return kNumpad7;
         case SDL_SCANCODE_KP_8: return kNumpad8;
         case SDL_SCANCODE_KP_9: return kNumpad9;
+        case SDL_SCANCODE_KP_MINUS: return kSubtract;
         case SDL_SCANCODE_KP_4: return kNumpad4;
         case SDL_SCANCODE_KP_5: return kNumpad5;
         case SDL_SCANCODE_KP_6: return kNumpad6;
+        case SDL_SCANCODE_KP_PLUS: return kAdd;
         case SDL_SCANCODE_KP_1: return kNumpad1;
         case SDL_SCANCODE_KP_2: return kNumpad2;
         case SDL_SCANCODE_KP_3: return kNumpad3;
         case SDL_SCANCODE_KP_0: return kNumpad0;
+        case SDL_SCANCODE_KP_PERIOD: return kDecimal;
         case SDL_SCANCODE_F11: return kF11;
         case SDL_SCANCODE_F12: return kF12;
         case SDL_SCANCODE_KP_ENTER: return kNumpadEnter;
         case SDL_SCANCODE_RCTRL: return kRControl;
+        case SDL_SCANCODE_KP_DIVIDE: return kDivide;
         case SDL_SCANCODE_RALT: return kRAlt;
+        case SDL_SCANCODE_HOME: return kHome;
         case SDL_SCANCODE_UP: return kUp;
+        case SDL_SCANCODE_PAGEUP: return kPageUp;
         case SDL_SCANCODE_LEFT: return kLeft;
         case SDL_SCANCODE_RIGHT: return kRight;
+        case SDL_SCANCODE_END: return kEnd;
         case SDL_SCANCODE_DOWN: return kDown;
+        case SDL_SCANCODE_PAGEDOWN: return kPageDown;
+        case SDL_SCANCODE_INSERT: return kInsert;
+        case SDL_SCANCODE_DELETE: return kDelete;
         case SDL_SCANCODE_LGUI: return kLWin;
         default: return std::nullopt;
     }
@@ -282,6 +304,23 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
               << (data_root.has_value() ? data_root->string() : "<not found; diagnostic mode>")
               << '\n';
 
+    if (want_audio && audio_ready) {
+        ctx->music_player = smashset::platform::create_platform_music_player();
+        ctx->sound_player = smashset::platform::create_sdl_sound_player();
+        if (data_root.has_value()) {
+            // Overlap cold Win32 MCI/GS-synth initialization with engine asset & WAV loading.
+            const smashset::AssetLocator early_locator(*data_root);
+            if (const auto title_midi = early_locator.resolve(
+                    smashset::music_track_relative_path(smashset::MusicTrack::Title));
+                title_midi.has_value()) {
+                ctx->music_player->preload(*title_midi);
+            }
+        }
+    } else {
+        ctx->music_player = smashset::platform::create_null_music_player();
+        ctx->sound_player = smashset::platform::create_null_sound_player();
+    }
+
     const auto seed = opts.smoke_frames.has_value()
                           ? 0x534D5348U
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
@@ -314,20 +353,24 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         std::cout << "[smashset] Infinite items cheat: enabled\n";
     }
 
-    if (want_audio && audio_ready) {
-        ctx->music_player = smashset::platform::create_platform_music_player();
-        ctx->sound_player = smashset::platform::create_sdl_sound_player();
-    } else {
-        ctx->music_player = smashset::platform::create_null_music_player();
-        ctx->sound_player = smashset::platform::create_null_sound_player();
-    }
-
     const std::size_t wav_count = preload_sound_effects(ctx->engine, *ctx->sound_player);
     std::cout << "[smashset] Music backend: " << ctx->music_player->name()
               << ", SFX backend: " << ctx->sound_player->name() << " (" << wav_count
               << " WAVs loaded)\n";
 
     dispatch_audio_commands(*ctx);
+
+    if (want_audio && audio_ready) {
+        // Queue remaining MIDI tracks so subsequent scene/stage BGM changes avoid open stalls.
+        for (std::size_t m = 1; m < smashset::kMusicTrackCount; ++m) {
+            const auto track = static_cast<smashset::MusicTrack>(m);
+            if (const auto path = ctx->engine.resolve_asset(
+                    smashset::music_track_relative_path(track));
+                path.has_value()) {
+                ctx->music_player->preload(*path);
+            }
+        }
+    }
 
     if (!SDL_CreateWindowAndRenderer("SmashSet Forever",
                                      smashset::kDefaultScreenWidth,

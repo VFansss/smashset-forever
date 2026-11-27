@@ -77,7 +77,7 @@ void TrialSession::on_enemy_defeated(EnemyEntity& enemy,
             break;
         case EnemyKind::BigEye3:
         case EnemyKind::BigEye4:
-            add_score(30000);
+            add_score(enemy.killed_by_bomb ? 10000 : 30000);
             drop_boss_reward(reward_id, ex, ey, key_items, audio_out);
             break;
         case EnemyKind::Ryman1:
@@ -354,6 +354,8 @@ void TrialSession::on_enemy_bombed(EnemyEntity& enemy,
                 for (int s = 0; s < 10; ++s) {
                     enemies_.push_back(make_enemy(EnemyKind::SmallEye, ex, ey, rng_));
                 }
+            } else {
+                enemy.killed_by_bomb = true;
             }
             break;
         }
@@ -364,6 +366,9 @@ void TrialSession::on_enemy_bombed(EnemyEntity& enemy,
             spawn_text_effect(upper_effects_, sx, sy, "-2", 2, 0.07, rng_);
             spawn_boss_hit();
             audio_out.push_back(AudioCommand::play_sfx(SfxId::Damage1));
+            if (enemy.hp <= 0) {
+                enemy.killed_by_bomb = true;
+            }
             break;
 
         case EnemyKind::Ryman3:
@@ -373,6 +378,9 @@ void TrialSession::on_enemy_bombed(EnemyEntity& enemy,
             spawn_text_effect(upper_effects_, sx, sy, "-1", 2, 0.07, rng_);
             spawn_boss_hit();
             audio_out.push_back(AudioCommand::play_sfx(SfxId::Damage1));
+            if (enemy.hp <= 0) {
+                enemy.killed_by_bomb = true;
+            }
             break;
 
         case EnemyKind::Ryman4:
@@ -424,22 +432,29 @@ void TrialSession::tick_enemies(const KeyItemSet& key_items,
                 e.y += e.vy;
                 regulate_enemy_speed(e);
 
-                if (e.kind == EnemyKind::BigEye1) {
-                    std::int32_t small_eyes = static_cast<std::int32_t>(pending_spawns.size());
-                    for (const EnemyEntity& other : enemies_) {
-                        if (other.alive && other.kind == EnemyKind::SmallEye) {
-                            ++small_eyes;
+                if (paddle_.serve_timer <= 0) {
+                    if (e.kind == EnemyKind::BigEye1) {
+                        std::int32_t small_eyes = static_cast<std::int32_t>(pending_spawns.size());
+                        for (const EnemyEntity& other : enemies_) {
+                            if (other.alive && other.kind == EnemyKind::SmallEye) {
+                                ++small_eyes;
+                            }
                         }
-                    }
-                    if ((e.timer % 700) == 0 && small_eyes < 2) {
-                        pending_spawns.push_back(make_enemy(EnemyKind::SmallEye, e.x, e.y, rng_));
-                    }
-                } else {
-                    const std::int32_t spawn_int =
-                        (e.kind == EnemyKind::BigEye2) ? 300 : (e.kind == EnemyKind::BigEye3 ? 150 : 20);
-                    if ((e.timer % spawn_int) == 0 &&
-                        (total_movable_count() + static_cast<std::int32_t>(pending_spawns.size())) < 70) {
-                        pending_spawns.push_back(make_enemy(EnemyKind::SmallEye, e.x, e.y, rng_));
+                        if ((e.timer % 700) == 0 && small_eyes < 2) {
+                            pending_spawns.push_back(
+                                make_enemy(EnemyKind::SmallEye, e.x, e.y, rng_));
+                        }
+                    } else {
+                        const std::int32_t spawn_int =
+                            (e.kind == EnemyKind::BigEye2)
+                                ? 300
+                                : (e.kind == EnemyKind::BigEye3 ? 150 : 20);
+                        if ((e.timer % spawn_int) == 0 &&
+                            (total_movable_count() +
+                             static_cast<std::int32_t>(pending_spawns.size())) < 70) {
+                            pending_spawns.push_back(
+                                make_enemy(EnemyKind::SmallEye, e.x, e.y, rng_));
+                        }
                     }
                 }
                 break;

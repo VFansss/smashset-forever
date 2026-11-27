@@ -72,6 +72,7 @@ void load_optional_font(const AssetLocator& locator, std::string_view rel_path, 
         load_optional_font(locator, rel, assets.menu_fonts[i]);
     }
     load_optional_font(locator, "Data/BMP/FontMini.bmp", assets.mini_font);
+    load_optional_font(locator, "Data/BMP/FontM1.bmp", assets.font_m1);
 
     // KeyItemScene assets.
     assets.floor_default = load_optional_bmp(locator, "Data/BMP/Block/Floor_Default.bmp");
@@ -239,6 +240,10 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
         (void)save_ranking_data_to_file(resolve_save_write_path(*locator_, "Ranking.sav"),
                                         ranking_);
     }
+    if (requests.save_key_config) {
+        (void)save_key_config_to_file(resolve_save_write_path(*locator_, "KeyConf.sav"),
+                                        key_config_);
+    }
 }
 
 void Engine::tick(const InputState& input) {
@@ -282,8 +287,9 @@ void Engine::tick(const InputState& input) {
                   localization_,
                   pending_audio_,
                   save_requests);
-    if (session_.current_scene() == SceneId::Trial && locator_.has_value() &&
-        !gameplay_assets_.loaded) {
+    if ((session_.current_scene() == SceneId::Trial ||
+         session_.current_scene() == SceneId::VsGame) &&
+        locator_.has_value() && !gameplay_assets_.loaded) {
         gameplay_assets_ = load_gameplay_assets(*locator_);
     }
     flush_save_requests(save_requests);

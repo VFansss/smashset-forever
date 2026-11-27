@@ -27,6 +27,7 @@ struct MenuAssets {
     std::array<std::optional<BmpImage>, kBackgroundTileCount> bg_tiles;
     std::array<BitmapFont, kMenuFontCount> menu_fonts;  // Font1..Font4.
     BitmapFont mini_font;                               // FontMini.
+    BitmapFont font_m1;                                 // FontM1 (CVsHud in VS scenes).
 
     std::optional<BmpImage> floor_default;
     std::optional<BmpImage> floor_normal00;

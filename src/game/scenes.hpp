@@ -23,6 +23,7 @@
 #include "game/message_log.hpp"
 #include "game/trial/gameplay_assets.hpp"
 #include "game/trial/trial_session.hpp"
+#include "game/vs/vs_session.hpp"
 #include "translations/localization.hpp"
 
 namespace smashset {
@@ -33,6 +34,10 @@ enum class SceneId : std::uint8_t {
     Option = 2,
     KeyItem = 3,
     Trial = 4,
+    KeyConf = 5,
+    VsMenu = 6,
+    VsRule = 7,
+    VsGame = 8,
 };
 
 enum class MenuAction : std::uint8_t {
@@ -52,6 +57,14 @@ enum class MenuAction : std::uint8_t {
     ReturnToPlayModeSelect,
     EnableDebugMode,
     EnableInfiniteItems,
+    OpenKeyConf,
+    StartSpeed,
+    StartPanic,
+    StartGun,
+    OpenVsMenu,
+    OpenVsRule,
+    StartVsGame,
+    ReturnToVsMenu,
 };
 
 /// Deferred persistence signals emitted by pure scenes (never written in debug mode).
@@ -60,6 +73,7 @@ struct SessionSaveRequests {
     bool save_key_items = false;
     bool save_forever_config = false;
     bool save_ranking = false;
+    bool save_key_config = false;
 };
 
 /// Owns active scene state, transitions, scrolling background, log, and audio event emission.
@@ -72,7 +86,7 @@ public:
               std::vector<AudioCommand>& audio_out);
 
     void tick(const KeyStateTracker& keys,
-              const KeyConfig& key_config,
+              KeyConfig& key_config,
               const MenuAssets& assets,
               const GameplayAssets& gameplay_assets,
               const std::vector<StageStyle>& stage_styles,
@@ -110,6 +124,10 @@ public:
     [[nodiscard]] std::size_t current_cursor() const noexcept { return menu_.cursor(); }
     [[nodiscard]] std::size_t option_cursor() const noexcept { return option_cursor_; }
     [[nodiscard]] std::size_t key_item_cursor() const noexcept { return key_item_cursor_; }
+    [[nodiscard]] std::size_t key_conf_step() const noexcept { return key_conf_step_; }
+    [[nodiscard]] VsRule vs_rule() const noexcept { return vs_rule_; }
+    [[nodiscard]] std::int32_t vs_p1_wins() const noexcept { return vs_p1_wins_; }
+    [[nodiscard]] std::int32_t vs_p2_wins() const noexcept { return vs_p2_wins_; }
     [[nodiscard]] bool is_menu_open() const noexcept { return menu_.is_open(); }
     [[nodiscard]] bool debug_mode() const noexcept { return debug_mode_; }
     [[nodiscard]] bool infinite_items_mode() const noexcept { return infinite_items_mode_; }
@@ -117,11 +135,19 @@ public:
     [[nodiscard]] bool quit_requested() const noexcept { return quit_requested_; }
     [[nodiscard]] const BgScroller& bg_scroller() const noexcept { return bg_; }
     [[nodiscard]] const MessageLog& message_log() const noexcept {
-        return (scene_ == SceneId::Trial) ? trial_.message_log() : log_;
+        if (scene_ == SceneId::Trial) {
+            return trial_.message_log();
+        }
+        if (scene_ == SceneId::VsGame) {
+            return vs_.message_log();
+        }
+        return log_;
     }
     [[nodiscard]] std::optional<MusicTrack> active_music() const noexcept { return active_music_; }
     [[nodiscard]] const TrialSession& trial_session() const noexcept { return trial_; }
     [[nodiscard]] TrialSession& mutable_trial_session() noexcept { return trial_; }
+    [[nodiscard]] const VsSession& vs_session() const noexcept { return vs_; }
+    [[nodiscard]] VsSession& mutable_vs_session() noexcept { return vs_; }
 
 private:
     void enter_title(const MenuAssets& assets,
@@ -146,6 +172,28 @@ private:
                         const Localization& localization,
                         std::vector<AudioCommand>& audio_out);
 
+    void enter_key_conf(const MenuAssets& assets,
+                        const GameData& game_data,
+                        const Localization& localization,
+                        std::vector<AudioCommand>& audio_out);
+
+    void enter_vs_menu(const MenuAssets& assets,
+                       const GameData& game_data,
+                       const Localization& localization,
+                       std::vector<AudioCommand>& audio_out);
+
+    void enter_vs_rule(const MenuAssets& assets,
+                       const GameData& game_data,
+                       const Localization& localization,
+                       std::vector<AudioCommand>& audio_out);
+
+    void enter_vs_game(const MenuAssets& assets,
+                       const GameplayAssets& gameplay_assets,
+                       const std::vector<StageStyle>& stage_styles,
+                       const StagePatterns& stage_patterns,
+                       const GameData& game_data,
+                       std::vector<AudioCommand>& audio_out);
+
     void ensure_music(MusicTrack track,
                       const GameData& game_data,
                       std::vector<AudioCommand>& audio_out);
@@ -158,6 +206,10 @@ private:
     void push_key_item_description(std::size_t item_index,
                                    const KeyItemSet& key_items,
                                    const Localization& localization);
+    void push_key_conf_intro(const Localization& localization);
+    void push_key_conf_menu_description(std::size_t cursor, const Localization& localization);
+    void push_vs_menu_description(std::size_t cursor, const Localization& localization);
+    void push_vs_rule_description(std::size_t cursor, const Localization& localization);
 
     void handle_title_confirm(std::size_t index,
                               const MenuAssets& assets,
@@ -195,6 +247,31 @@ private:
                        std::vector<AudioCommand>& audio_out,
                        SessionSaveRequests& save_requests);
 
+    void tick_key_conf(const KeyStateTracker& keys,
+                       KeyConfig& key_config,
+                       const MenuAssets& assets,
+                       const GameData& game_data,
+                       const Localization& localization,
+                       std::vector<AudioCommand>& audio_out,
+                       SessionSaveRequests& save_requests);
+
+    void tick_vs_menu(const KeyStateTracker& keys,
+                      const KeyConfig& key_config,
+                      const MenuAssets& assets,
+                      const GameplayAssets& gameplay_assets,
+                      const std::vector<StageStyle>& stage_styles,
+                      const StagePatterns& stage_patterns,
+                      const GameData& game_data,
+                      const Localization& localization,
+                      std::vector<AudioCommand>& audio_out);
+
+    void tick_vs_rule(const KeyStateTracker& keys,
+                      const KeyConfig& key_config,
+                      const MenuAssets& assets,
+                      const GameData& game_data,
+                      const Localization& localization,
+                      std::vector<AudioCommand>& audio_out);
+
     void render_option(Framebuffer& fb,
                        const MenuAssets& assets,
                        const GameData& game_data,
@@ -205,6 +282,12 @@ private:
                          const MenuAssets& assets,
                          const GameData& game_data,
                          const KeyItemSet& key_items,
+                         const Localization& localization,
+                         ITextRenderer* text_renderer) const noexcept;
+
+    void render_key_conf(Framebuffer& fb,
+                         const MenuAssets& assets,
+                         const GameData& game_data,
                          const Localization& localization,
                          ITextRenderer* text_renderer) const noexcept;
 
@@ -219,6 +302,7 @@ private:
     MessageLog log_;
     MenuController menu_;
     TrialSession trial_;
+    VsSession vs_;
     DebugCheatDetector debug_detector_;
     DebugCheatDetector infinite_items_detector_{
         std::span<const std::uint8_t>(kInfiniteItemsCheatSequence)};
@@ -228,6 +312,12 @@ private:
     std::size_t key_item_cursor_ = 0;
     std::int32_t key_item_repeat_timer_ = 0;
     std::uint32_t key_item_cursor_anim_ = 0;
+    std::size_t key_conf_step_ = 0;
+    std::array<std::uint8_t, 6> key_conf_captured_{};
+    bool key_conf_release_armed_ = false;
+    VsRule vs_rule_ = VsRule::Normal;
+    std::int32_t vs_p1_wins_ = 0;
+    std::int32_t vs_p2_wins_ = 0;
     std::uint32_t debug_blink_frame_ = 0;
     std::uint32_t rng_state_ = 0x534D5348U;
 };

@@ -79,4 +79,9 @@ Result<KeyConfig> load_key_config_from_file(const std::filesystem::path& path) {
     return parse_key_config(bytes.value());
 }
 
+Result<bool> save_key_config_to_file(const std::filesystem::path& path, const KeyConfig& config) {
+    const auto bytes = serialize_key_config(config);
+    return detail::write_binary_file(path, bytes, "KeyConf");
+}
+
 }  // namespace smashset

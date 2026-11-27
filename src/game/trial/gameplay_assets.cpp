@@ -98,6 +98,12 @@ GameplayAssets load_gameplay_assets(const AssetLocator& locator) {
     out.lock_p1 = load_optional_bmp(locator, "Data/BMP/LockP1.bmp");
     out.pinch = load_optional_bmp(locator, "Data/BMP/Pinch.bmp");
 
+    out.bar_p2_b = load_optional_bmp(locator, "Data/BMP/Bar_P2B.bmp");
+    out.bar_p2_m = load_optional_bmp(locator, "Data/BMP/Bar_P2M.bmp");
+    out.bar_p2_f = load_optional_bmp(locator, "Data/BMP/Bar_P2F.bmp");
+    out.sight_p2 = load_optional_bmp(locator, "Data/BMP/SightP2.bmp");
+    out.lock_p2 = load_optional_bmp(locator, "Data/BMP/LockP2.bmp");
+
     out.gauge_base = load_optional_bmp(locator, "Data/BMP/GaugeBase.bmp");
     out.gauge_clipper = load_optional_bmp(locator, "Data/BMP/GaugeClipper.bmp");
     out.gauge_barrier = load_optional_bmp(locator, "Data/BMP/GaugeBarrier.bmp");
@@ -116,11 +122,13 @@ GameplayAssets load_gameplay_assets(const AssetLocator& locator) {
     out.burn = load_optional_bmp(locator, "Data/BMP/Block/Burn.bmp");
     out.floor_life_p1_on = load_optional_bmp(locator, "Data/BMP/Block/Floor_LifeP1_ON.bmp");
     out.floor_life_p1_off = load_optional_bmp(locator, "Data/BMP/Block/Floor_LifeP1_OFF.bmp");
+    out.floor_life_p2_on = load_optional_bmp(locator, "Data/BMP/Block/Floor_LifeP2_ON.bmp");
     out.floor_life_p2_off = load_optional_bmp(locator, "Data/BMP/Block/Floor_LifeP2_OFF.bmp");
 
     out.slider_p1 = load_optional_bmp(locator, "Data/BMP/Block/Slider_P1.bmp");
     out.slider_p1_barrier = load_optional_bmp(locator, "Data/BMP/Block/Slider_P1_Barrier.bmp");
     out.slider_p2 = load_optional_bmp(locator, "Data/BMP/Block/Slider_P2.bmp");
+    out.slider_p2_barrier = load_optional_bmp(locator, "Data/BMP/Block/Slider_P2_Barrier.bmp");
 
     out.wall_default = load_optional_bmp(locator, "Data/BMP/Block/Wall_Default.bmp");
     for (std::size_t i = 0; i < out.wall.size(); ++i) {

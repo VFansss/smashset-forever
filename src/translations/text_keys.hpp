@@ -260,6 +260,36 @@ enum class TextKey : std::uint16_t {
     LogKeyBallMiss,
     LogKeyItemMiss,
 
+    // KeyConfScene & CKeyConfMenu
+    KeyConfIntro1,
+    KeyConfIntro2,
+    KeyConfIntro3,
+    KeyConfLabelP1Up,
+    KeyConfLabelP1Down,
+    KeyConfLabelP1Action,
+    KeyConfLabelP2Up,
+    KeyConfLabelP2Down,
+    KeyConfLabelP2Action,
+    KeyConfStatusOk,
+    KeyConfStatusPending,
+    DescKeyConfOk,
+    DescKeyConfAgain,
+    DescKeyConfExit,
+
+    // 2P VS scenes & logs
+    DescVsStart,
+    DescVsRule,
+    DescVsExit,
+    DescVsRuleNormal,
+    DescVsRuleSpeed,
+    DescVsRulePanic,
+    DescVsRuleGun,
+    DescVsRuleSurvival1,
+    DescVsRuleSurvival2,
+    LogVsP1Win,
+    LogVsP2Win,
+    LogVsDraw,
+
     kCount,
 };
 

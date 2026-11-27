@@ -52,6 +52,7 @@ bool try_add_block_to_tile(FieldTile& tile, Block block) noexcept;
     const KeyItemSet& key_items,
     TrialRng& rng,
     std::array<std::array<FieldTile, kFieldRows>, kFieldCols>& grid,
-    std::vector<EnemyEntity>& enemies_out);
+    std::vector<EnemyEntity>& enemies_out,
+    SinglePlayMode mode = SinglePlayMode::Trial);
 
 }  // namespace smashset

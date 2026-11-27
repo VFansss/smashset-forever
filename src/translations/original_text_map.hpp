@@ -259,6 +259,36 @@ inline constexpr auto kOriginalJaStringRefs = std::to_array<OriginalStringRef>({
     {TextKey::LogKeyBallBomb, 0x0048DC48U},
     {TextKey::LogKeyBallMiss, 0x0048DEF0U},
     {TextKey::LogKeyItemMiss, 0x0048DFECU},
+
+    // KeyConfScene & CKeyConfMenu (0x00401398, 0x004017d6, 0x00446df1)
+    {TextKey::KeyConfIntro1, 0x0048B45CU},
+    {TextKey::KeyConfIntro2, 0x0048B480U},
+    {TextKey::KeyConfIntro3, 0x0048B4A4U},
+    {TextKey::KeyConfLabelP1Up, 0x0048B4C4U},
+    {TextKey::KeyConfLabelP1Down, 0x0048B4D4U},
+    {TextKey::KeyConfLabelP1Action, 0x0048B4E4U},
+    {TextKey::KeyConfLabelP2Up, 0x0048B4F4U},
+    {TextKey::KeyConfLabelP2Down, 0x0048B504U},
+    {TextKey::KeyConfLabelP2Action, 0x0048B514U},
+    {TextKey::KeyConfStatusOk, 0x0048B524U},
+    {TextKey::KeyConfStatusPending, 0x0048B52CU},
+    {TextKey::DescKeyConfOk, 0x004903E4U},
+    {TextKey::DescKeyConfAgain, 0x004903F8U},
+    {TextKey::DescKeyConfExit, 0x0049041CU},
+
+    // 2P VS scenes & logs (0x004462a5, 0x00446737, 0x00406b13)
+    {TextKey::DescVsStart, 0x00490268U},
+    {TextKey::DescVsRule, 0x00490280U},
+    {TextKey::DescVsExit, 0x004902A0U},
+    {TextKey::DescVsRuleNormal, 0x004902E8U},
+    {TextKey::DescVsRuleSpeed, 0x00490304U},
+    {TextKey::DescVsRulePanic, 0x00490324U},
+    {TextKey::DescVsRuleGun, 0x00490348U},
+    {TextKey::DescVsRuleSurvival1, 0x00490364U},
+    {TextKey::DescVsRuleSurvival2, 0x0049038CU},
+    {TextKey::LogVsP1Win, 0x0048B8F4U},
+    {TextKey::LogVsP2Win, 0x0048B904U},
+    {TextKey::LogVsDraw, 0x0048B914U},
 });
 
 }  // namespace smashset

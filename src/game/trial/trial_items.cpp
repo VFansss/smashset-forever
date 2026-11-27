@@ -253,10 +253,52 @@ void TrialSession::drop_boss_reward(std::int32_t reward_id,
             }
             break;
 
+        case 6:  // BigEye3 (SPEED St.20+)
+            if (key_items.owned_counts[27] == 0) {
+                spawn_key(27U);
+            } else {
+                spawn_case9();
+            }
+            break;
+
+        case 7:  // Ryman3 (PANIC St.20+)
+            if (key_items.owned_counts[28] == 0) {
+                spawn_key(28U);
+            } else {
+                spawn_case9();
+            }
+            break;
+
         case 9:
         default:
             spawn_case9();
             break;
+    }
+}
+
+void TrialSession::on_marble_broken(const Block& marble,
+                                    std::int32_t col,
+                                    std::int32_t row,
+                                    const KeyItemSet& key_items,
+                                    std::vector<AudioCommand>& audio_out) {
+    if (!marble.is_gun_boss_marble) {
+        return;
+    }
+
+    if (rng_.next_int(3) == 0) {
+        const std::int32_t item_id = (rng_.next_int(3) == 0) ? 5 : 7;  // Damage1:2, MachineGun:1
+        const std::int32_t pattern = 2 + rng_.next_int(2);
+        spawn_item_with_pattern(
+            col * 12.0 + 6.0, row * 12.0 + 6.0, item_id, pattern, 1, -1, &audio_out);
+    }
+
+    if (remaining_marble_count() == 0) {
+        if (mode_ == SinglePlayMode::Gun && current_stage_ == 30 &&
+            key_items.owned_counts[29] == 0) {
+            spawn_item_with_pattern(18.0, 66.0, 15 + 29, 0, 1, -1, &audio_out);
+        } else if (key_items.hidden_machinegun_found[2] == 0U) {
+            spawn_item_with_pattern(18.0, 66.0, 15 + 5, 0, 1, 2, &audio_out);
+        }
     }
 }
 
@@ -293,7 +335,27 @@ void TrialSession::spawn_block_normal_drop(double x,
         {13, 9},  // Stop
         {14, 9},  // Lock
     }};
-    spawn_random_item(x, y, pick_weighted(kNormalDropWeights, rng_), 1, &audio_out);
+    constexpr std::array<WeightedEntry, 15> kGunDropWeights{{
+        {0, 3},    // Barrier
+        {1, 7},    // Recover1
+        {2, 1},    // Recover3
+        {3, 4},    // Quick
+        {4, 3},    // Long
+        {5, 100},  // MachineGun override (0x0042d815)
+        {6, 2},    // Death
+        {7, 9},    // Damage1
+        {8, 2},    // Damage3
+        {9, 7},    // Slow
+        {10, 9},   // Short
+        {11, 7},   // Blind
+        {12, 9},   // Switch
+        {13, 9},   // Stop
+        {14, 9},   // Lock
+    }};
+    const std::int32_t item_id = (mode_ == SinglePlayMode::Gun)
+                                     ? pick_weighted(kGunDropWeights, rng_)
+                                     : pick_weighted(kNormalDropWeights, rng_);
+    spawn_random_item(x, y, item_id, 1, &audio_out);
 }
 
 void TrialSession::apply_falling_item_effect(std::int32_t item_id,

@@ -40,7 +40,8 @@ public:
     void configure(std::int32_t center_x,
                    std::int32_t center_y,
                    WindowRect restored_window,
-                   std::vector<MenuItem> items);
+                   std::vector<MenuItem> items,
+                   std::size_t initial_cursor = 0);
 
     void close_from(WindowRect restored_window,
                     std::int32_t center_x = 320,

@@ -38,6 +38,13 @@ struct GameplayAssets {
     std::optional<BmpImage> lock_p1;
     std::optional<BmpImage> pinch;
 
+    // P2 Versus assets
+    std::optional<BmpImage> bar_p2_b;
+    std::optional<BmpImage> bar_p2_m;
+    std::optional<BmpImage> bar_p2_f;
+    std::optional<BmpImage> sight_p2;
+    std::optional<BmpImage> lock_p2;
+
     std::optional<BmpImage> gauge_base;
     std::optional<BmpImage> gauge_clipper;
     std::optional<BmpImage> gauge_barrier;
@@ -52,11 +59,13 @@ struct GameplayAssets {
     std::optional<BmpImage> burn;
     std::optional<BmpImage> floor_life_p1_on;
     std::optional<BmpImage> floor_life_p1_off;
+    std::optional<BmpImage> floor_life_p2_on;
     std::optional<BmpImage> floor_life_p2_off;
 
     std::optional<BmpImage> slider_p1;
     std::optional<BmpImage> slider_p1_barrier;
     std::optional<BmpImage> slider_p2;
+    std::optional<BmpImage> slider_p2_barrier;
 
     std::optional<BmpImage> wall_default;
     std::array<std::optional<BmpImage>, kWallVariantCount> wall;

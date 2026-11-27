@@ -230,6 +230,9 @@ void TrialSession::tick_paddle_and_sight(const KeyStateTracker& keys,
             }
             paddle_.sight.visible = false;
             audio_out.push_back(AudioCommand::play_sfx(SfxId::Sight));
+            if (mode_ == SinglePlayMode::Gun) {
+                apply_falling_item_effect(5, localization, audio_out);
+            }
         }
     } else {
         if (want_toggle) {
@@ -393,6 +396,7 @@ void TrialSession::explode_at(std::int32_t col,
                         audio_out.push_back(AudioCommand::play_sfx(SfxId::Hit2));
                         if (b.hp_index < 0) {
                             b.alive = false;
+                            on_marble_broken(b, c, r, key_items, audio_out);
                         }
                         break;
                     case BlockKind::WallRyman:
@@ -742,6 +746,7 @@ void TrialSession::on_tile_hit_by_ball(FieldTile& tile,
                     log_localized(TextKey::LogMarbleHit, localization, TextColor::White);
                     if (b.hp_index < 0) {
                         b.alive = false;
+                        on_marble_broken(b, tile.col, tile.row, key_items, audio_out);
                     }
                 }
                 break;
@@ -836,6 +841,7 @@ void TrialSession::on_tile_hit_by_bullet(FieldTile& tile,
             log_localized(TextKey::LogMarbleHit, localization, TextColor::White);
             if (b.hp_index < 0) {
                 b.alive = false;
+                on_marble_broken(b, tile.col, tile.row, key_items, audio_out);
             }
             break;
 
@@ -863,7 +869,10 @@ void TrialSession::on_tile_hit_by_bullet(FieldTile& tile,
 void TrialSession::tick_balls_and_bullets(const KeyItemSet& key_items,
                                           const Localization& localization,
                                           std::vector<AudioCommand>& audio_out) {
-    const double base_growth = key_items.is_equipped(25U) ? 0.000018 : 0.00003;
+    const bool slow_ball = key_items.is_equipped(25U);
+    const double base_growth = (mode_ == SinglePlayMode::Speed)
+                                   ? (slow_ball ? 0.00018 : 0.0003)
+                                   : (slow_ball ? 0.000018 : 0.00003);
 
     for (Ball& ball : balls_) {
         if (!ball.alive) {

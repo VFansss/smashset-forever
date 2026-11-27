@@ -29,6 +29,50 @@ inline constexpr std::int32_t kTrialEndlessTargetStages = 123456789;
 inline constexpr std::int32_t kNormalStageTimeLimitFrames = 4500;
 inline constexpr std::int32_t kBossStageTimeLimitFrames = 10800;
 
+enum class SinglePlayMode : std::uint8_t {
+    Trial = 0,
+    Speed = 1,
+    Panic = 2,
+    Gun = 3,
+};
+
+[[nodiscard]] constexpr double initial_ball_speed_for_mode(SinglePlayMode mode) noexcept {
+    switch (mode) {
+        case SinglePlayMode::Speed: return 5.5;
+        case SinglePlayMode::Panic: return 2.5;
+        case SinglePlayMode::Gun: return 1.0;
+        case SinglePlayMode::Trial:
+        default: return 1.5;
+    }
+}
+
+[[nodiscard]] constexpr std::int32_t default_target_stages_for_mode(SinglePlayMode mode) noexcept {
+    switch (mode) {
+        case SinglePlayMode::Speed:
+        case SinglePlayMode::Panic: return 20;
+        case SinglePlayMode::Gun:
+        case SinglePlayMode::Trial:
+        default: return kTrialTargetStagesDefault;
+    }
+}
+
+[[nodiscard]] constexpr std::int32_t normal_stage_time_limit_for_mode(
+    SinglePlayMode mode) noexcept {
+    switch (mode) {
+        case SinglePlayMode::Speed:
+        case SinglePlayMode::Panic: return 1440;
+        case SinglePlayMode::Gun: return 720;
+        case SinglePlayMode::Trial:
+        default: return kNormalStageTimeLimitFrames;
+    }
+}
+
+[[nodiscard]] constexpr std::int32_t boss_stage_time_limit_for_mode(
+    SinglePlayMode mode,
+    std::int32_t stage) noexcept {
+    return (mode == SinglePlayMode::Gun && stage == 30) ? 2700 : kBossStageTimeLimitFrames;
+}
+
 [[nodiscard]] constexpr std::int32_t world_to_screen_x(double x, double y) noexcept {
     return static_cast<std::int32_t>(2.0 * x - y + 134.0);
 }
@@ -145,6 +189,7 @@ struct Block {
     double ryman_drop_y = 0.0;
     double ryman_drop_vy = 0.0;
     double ryman_drop_ay = 0.0;
+    bool is_gun_boss_marble = false;
 
     [[nodiscard]] double top_z() const noexcept {
         return static_cast<double>(height_units * 12) + z;
@@ -361,6 +406,7 @@ struct EnemyEntity {
     std::int32_t last_boss_count = 3;
     std::int32_t anim_frame = 0;
     std::int32_t anim_tick = 0;
+    bool killed_by_bomb = false;
 };
 
 enum class TrialPhase : std::uint8_t {

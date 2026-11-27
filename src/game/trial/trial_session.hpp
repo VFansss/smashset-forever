@@ -48,7 +48,8 @@ public:
               bool debug_mode,
               std::uint32_t rng_seed,
               std::optional<MusicTrack>& active_music,
-              std::vector<AudioCommand>& audio_out);
+              std::vector<AudioCommand>& audio_out,
+              SinglePlayMode mode = SinglePlayMode::Trial);
 
     void tick(const KeyStateTracker& keys,
               const KeyConfig& key_config,
@@ -80,6 +81,7 @@ public:
                      const Localization& localization,
                      TextColor color = TextColor::Yellow);
 
+    [[nodiscard]] SinglePlayMode mode() const noexcept { return mode_; }
     [[nodiscard]] TrialPhase phase() const noexcept { return phase_; }
     [[nodiscard]] std::int32_t current_stage() const noexcept { return current_stage_; }
     [[nodiscard]] std::int32_t target_stages() const noexcept { return target_stages_; }
@@ -126,7 +128,8 @@ public:
                                 const std::vector<StageStyle>& styles,
                                 const StagePatterns& patterns,
                                 const KeyItemSet& key_items,
-                                const Localization& localization);
+                                const Localization& localization,
+                                SinglePlayMode mode = SinglePlayMode::Trial);
     void spawn_falling_item_for_test(std::int32_t item_id,
                                      double x,
                                      double y,
@@ -136,7 +139,8 @@ public:
     void explode_at_for_test(std::int32_t col,
                              std::int32_t row,
                              const Localization& localization,
-                             std::vector<AudioCommand>& audio_out);
+                             std::vector<AudioCommand>& audio_out,
+                             const KeyItemSet& key_items = KeyItemSet{});
 
 private:
     void load_stage(std::int32_t stage,
@@ -238,6 +242,11 @@ private:
                                  const Localization& localization,
                                  std::vector<AudioCommand>& audio_out);
     void spawn_hotbar_particles(std::size_t key_idx) noexcept;
+    void on_marble_broken(const Block& marble,
+                          std::int32_t col,
+                          std::int32_t row,
+                          const KeyItemSet& key_items,
+                          std::vector<AudioCommand>& audio_out);
 
     // Implemented in trial_bosses.cpp
     void tick_enemies(const KeyItemSet& key_items,
@@ -271,6 +280,7 @@ private:
     [[nodiscard]] std::int32_t item_drop_denom_for_stage() const noexcept;
     [[nodiscard]] std::int32_t max_active_items_for_stage() const noexcept;
 
+    SinglePlayMode mode_ = SinglePlayMode::Trial;
     TrialPhase phase_ = TrialPhase::Playing;
     std::int32_t current_stage_ = 1;
     std::int32_t target_stages_ = kTrialTargetStagesDefault;

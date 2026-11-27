@@ -12,17 +12,32 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <system_error>
 #include <thread>
+#include <unordered_map>
+#include <vector>
 
 namespace smashset::platform {
 
 namespace {
 
-constexpr wchar_t kMciAlias[] = L"smashset_bgm";
+[[nodiscard]] std::optional<std::filesystem::path> canonicalize_existing(
+    const std::filesystem::path& path) {
+    std::error_code ec;
+    std::filesystem::path abs_path = std::filesystem::weakly_canonical(path, ec);
+    if (ec || abs_path.empty()) {
+        ec.clear();
+        abs_path = std::filesystem::absolute(path, ec);
+    }
+    if (ec || abs_path.empty() || !std::filesystem::exists(abs_path, ec)) {
+        return std::nullopt;
+    }
+    return abs_path;
+}
 
 class Win32MidiMusicPlayer final : public IMusicPlayer {
 public:
@@ -33,6 +48,7 @@ public:
             std::lock_guard lock(mutex_);
             shutdown_ = true;
             pending_.reset();
+            preload_queue_.clear();
         }
         cv_.notify_one();
         if (worker_.joinable()) {
@@ -40,19 +56,27 @@ public:
         }
     }
 
-    bool play(const std::filesystem::path& path, bool loop) override {
-        std::error_code ec;
-        std::filesystem::path abs_path = std::filesystem::weakly_canonical(path, ec);
-        if (ec || abs_path.empty()) {
-            abs_path = std::filesystem::absolute(path, ec);
+    void preload(const std::filesystem::path& path) override {
+        auto abs_path = canonicalize_existing(path);
+        if (!abs_path.has_value()) {
+            return;
         }
-        if (ec || abs_path.empty() || !std::filesystem::exists(abs_path, ec)) {
+        {
+            std::lock_guard lock(mutex_);
+            preload_queue_.push_back(std::move(*abs_path));
+        }
+        cv_.notify_one();
+    }
+
+    bool play(const std::filesystem::path& path, bool loop) override {
+        auto abs_path = canonicalize_existing(path);
+        if (!abs_path.has_value()) {
             return false;
         }
 
         {
             std::lock_guard lock(mutex_);
-            pending_ = Command{CommandType::Play, std::move(abs_path), loop};
+            pending_ = Command{CommandType::Play, std::move(*abs_path), loop};
         }
         playing_.store(true, std::memory_order_relaxed);
         cv_.notify_one();
@@ -111,77 +135,144 @@ private:
     void worker_main() {
         while (true) {
             std::optional<Command> cmd;
+            std::optional<std::filesystem::path> preload_path;
             bool poll_loop = false;
             {
                 std::unique_lock lock(mutex_);
-                if (!pending_.has_value() && !shutdown_) {
-                    if (opened_ && worker_playing_ && !worker_paused_ && loop_) {
+                if (!pending_.has_value() && preload_queue_.empty() && !shutdown_) {
+                    if (!active_alias_.empty() && worker_playing_ && !worker_paused_ && loop_) {
                         cv_.wait_for(lock, std::chrono::milliseconds(250), [&] {
-                            return shutdown_ || pending_.has_value();
+                            return shutdown_ || pending_.has_value() || !preload_queue_.empty();
                         });
                     } else {
-                        cv_.wait(lock, [&] { return shutdown_ || pending_.has_value(); });
+                        cv_.wait(lock, [&] {
+                            return shutdown_ || pending_.has_value() || !preload_queue_.empty();
+                        });
                     }
                 }
 
                 if (shutdown_) {
-                    close_mci();
+                    close_all_mci();
                     return;
                 }
 
                 if (pending_.has_value()) {
                     cmd = std::move(pending_);
                     pending_.reset();
+                } else if (!preload_queue_.empty()) {
+                    preload_path = std::move(preload_queue_.front());
+                    preload_queue_.pop_front();
                 } else {
-                    poll_loop = (opened_ && worker_playing_ && !worker_paused_ && loop_);
+                    poll_loop = (!active_alias_.empty() && worker_playing_ && !worker_paused_ &&
+                                 loop_);
                 }
             }
 
             if (cmd.has_value()) {
                 execute_command(*cmd);
+            } else if (preload_path.has_value()) {
+                (void)ensure_opened(*preload_path);
             } else if (poll_loop) {
                 poll_loop_status();
             }
         }
     }
 
-    void close_mci() noexcept {
-        if (opened_) {
-            const std::wstring stop_cmd = std::wstring(L"stop ") + kMciAlias;
-            const std::wstring close_cmd = std::wstring(L"close ") + kMciAlias;
+    void stop_active() noexcept {
+        if (!active_alias_.empty()) {
+            const std::wstring stop_cmd = L"stop " + active_alias_;
             mciSendStringW(stop_cmd.c_str(), nullptr, 0, nullptr);
-            mciSendStringW(close_cmd.c_str(), nullptr, 0, nullptr);
-            opened_ = false;
+            active_alias_.clear();
         }
         worker_playing_ = false;
         worker_paused_ = false;
         loop_ = false;
     }
 
+    void close_inactive_aliases() noexcept {
+        std::vector<std::wstring> to_erase;
+        for (const auto& [key, alias] : cached_aliases_) {
+            if (alias == active_alias_) {
+                continue;
+            }
+            const std::wstring stop_cmd = L"stop " + alias;
+            const std::wstring close_cmd = L"close " + alias;
+            mciSendStringW(stop_cmd.c_str(), nullptr, 0, nullptr);
+            mciSendStringW(close_cmd.c_str(), nullptr, 0, nullptr);
+            to_erase.push_back(key);
+        }
+        for (const auto& key : to_erase) {
+            cached_aliases_.erase(key);
+        }
+    }
+
+    void close_all_mci() noexcept {
+        stop_active();
+        for (const auto& [key, alias] : cached_aliases_) {
+            (void)key;
+            const std::wstring stop_cmd = L"stop " + alias;
+            const std::wstring close_cmd = L"close " + alias;
+            mciSendStringW(stop_cmd.c_str(), nullptr, 0, nullptr);
+            mciSendStringW(close_cmd.c_str(), nullptr, 0, nullptr);
+        }
+        cached_aliases_.clear();
+    }
+
+    [[nodiscard]] std::wstring ensure_opened(const std::filesystem::path& path) {
+        const std::wstring key = path.wstring();
+        if (const auto it = cached_aliases_.find(key); it != cached_aliases_.end()) {
+            return it->second;
+        }
+
+        const std::wstring alias = L"smashset_bgm_" + std::to_wstring(next_alias_id_++);
+        const std::wstring open_cmd = L"open \"" + key + L"\" type sequencer alias " + alias;
+        if (mciSendStringW(open_cmd.c_str(), nullptr, 0, nullptr) != 0) {
+            // Fallback in case the system sequencer driver caps concurrent open aliases.
+            if (!cached_aliases_.empty()) {
+                close_inactive_aliases();
+                if (mciSendStringW(open_cmd.c_str(), nullptr, 0, nullptr) == 0) {
+                    cached_aliases_.emplace(key, alias);
+                    return alias;
+                }
+            }
+            return {};
+        }
+        cached_aliases_.emplace(key, alias);
+        return alias;
+    }
+
     void execute_command(const Command& cmd) {
         switch (cmd.type) {
             case CommandType::Stop:
-                close_mci();
+                stop_active();
                 playing_.store(false, std::memory_order_relaxed);
                 break;
 
             case CommandType::Play: {
-                close_mci();
-                const std::wstring open_cmd =
-                    L"open \"" + cmd.path.wstring() + L"\" type sequencer alias " + kMciAlias;
-                if (mciSendStringW(open_cmd.c_str(), nullptr, 0, nullptr) != 0) {
+                stop_active();
+                const std::wstring alias = ensure_opened(cmd.path);
+                if (alias.empty()) {
                     playing_.store(false, std::memory_order_relaxed);
                     break;
                 }
-                opened_ = true;
-                loop_ = cmd.loop;
-
-                const std::wstring play_cmd = std::wstring(L"play ") + kMciAlias;
+                const std::wstring play_cmd = L"play " + alias + L" from 0";
                 if (mciSendStringW(play_cmd.c_str(), nullptr, 0, nullptr) != 0) {
-                    close_mci();
-                    playing_.store(false, std::memory_order_relaxed);
-                    break;
+                    // Retry once with a fresh open in case the cached device was invalidated.
+                    const std::wstring close_cmd = L"close " + alias;
+                    mciSendStringW(close_cmd.c_str(), nullptr, 0, nullptr);
+                    cached_aliases_.erase(cmd.path.wstring());
+                    const std::wstring fresh_alias = ensure_opened(cmd.path);
+                    const std::wstring retry_cmd = L"play " + fresh_alias + L" from 0";
+                    if (fresh_alias.empty() ||
+                        mciSendStringW(retry_cmd.c_str(), nullptr, 0, nullptr) != 0) {
+                        playing_.store(false, std::memory_order_relaxed);
+                        break;
+                    }
+                    active_alias_ = fresh_alias;
+                } else {
+                    active_alias_ = alias;
                 }
+                loop_ = cmd.loop;
                 worker_playing_ = true;
                 worker_paused_ = false;
                 playing_.store(true, std::memory_order_relaxed);
@@ -189,8 +280,8 @@ private:
             }
 
             case CommandType::Pause:
-                if (opened_ && worker_playing_ && !worker_paused_) {
-                    const std::wstring pause_cmd = std::wstring(L"pause ") + kMciAlias;
+                if (!active_alias_.empty() && worker_playing_ && !worker_paused_) {
+                    const std::wstring pause_cmd = L"pause " + active_alias_;
                     if (mciSendStringW(pause_cmd.c_str(), nullptr, 0, nullptr) == 0) {
                         worker_paused_ = true;
                     }
@@ -198,8 +289,8 @@ private:
                 break;
 
             case CommandType::Resume:
-                if (opened_ && worker_playing_ && worker_paused_) {
-                    const std::wstring resume_cmd = std::wstring(L"resume ") + kMciAlias;
+                if (!active_alias_.empty() && worker_playing_ && worker_paused_) {
+                    const std::wstring resume_cmd = L"resume " + active_alias_;
                     if (mciSendStringW(resume_cmd.c_str(), nullptr, 0, nullptr) == 0) {
                         worker_paused_ = false;
                     }
@@ -209,13 +300,16 @@ private:
     }
 
     void poll_loop_status() {
+        if (active_alias_.empty()) {
+            return;
+        }
         wchar_t mode_buf[64] = {};
-        const std::wstring status_cmd = std::wstring(L"status ") + kMciAlias + L" mode";
+        const std::wstring status_cmd = L"status " + active_alias_ + L" mode";
         if (mciSendStringW(status_cmd.c_str(), mode_buf, 64, nullptr) != 0) {
             return;
         }
         if (std::wstring_view(mode_buf) == L"stopped") {
-            const std::wstring replay_cmd = std::wstring(L"play ") + kMciAlias + L" from 0";
+            const std::wstring replay_cmd = L"play " + active_alias_ + L" from 0";
             if (mciSendStringW(replay_cmd.c_str(), nullptr, 0, nullptr) != 0) {
                 worker_playing_ = false;
                 playing_.store(false, std::memory_order_relaxed);
@@ -224,7 +318,9 @@ private:
     }
 
     // Worker-thread-only MCI state:
-    bool opened_ = false;
+    std::unordered_map<std::wstring, std::wstring> cached_aliases_;
+    std::wstring active_alias_;
+    std::size_t next_alias_id_ = 0;
     bool worker_playing_ = false;
     bool worker_paused_ = false;
     bool loop_ = false;
@@ -233,6 +329,7 @@ private:
     std::mutex mutex_;
     std::condition_variable cv_;
     std::optional<Command> pending_;
+    std::deque<std::filesystem::path> preload_queue_;
     bool shutdown_ = false;
     std::atomic<bool> playing_{false};
     std::thread worker_;

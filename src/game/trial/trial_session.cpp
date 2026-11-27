@@ -6,6 +6,31 @@
 
 namespace smashset {
 
+namespace {
+
+[[nodiscard]] const ModeRanking& mode_ranking_for(const RankingData& r,
+                                                  SinglePlayMode mode) noexcept {
+    switch (mode) {
+        case SinglePlayMode::Speed: return r.speed;
+        case SinglePlayMode::Panic: return r.panic;
+        case SinglePlayMode::Gun: return r.gun;
+        case SinglePlayMode::Trial:
+        default: return r.trial;
+    }
+}
+
+[[nodiscard]] ModeRanking& mode_ranking_for(RankingData& r, SinglePlayMode mode) noexcept {
+    switch (mode) {
+        case SinglePlayMode::Speed: return r.speed;
+        case SinglePlayMode::Panic: return r.panic;
+        case SinglePlayMode::Gun: return r.gun;
+        case SinglePlayMode::Trial:
+        default: return r.trial;
+    }
+}
+
+}  // namespace
+
 void TrialSession::log_localized(TextKey key,
                                  const Localization& localization,
                                  TextColor color) {
@@ -25,19 +50,29 @@ void TrialSession::refill_charges_for_infinite_items(const KeyItemSet& key_items
 }
 
 std::int32_t TrialSession::item_drop_denom_for_stage() const noexcept {
-    if (current_stage_ <= 2) {
-        return 80;
+    switch (mode_) {
+        case SinglePlayMode::Speed: return 60;
+        case SinglePlayMode::Panic: return 5;
+        case SinglePlayMode::Gun: return 25;
+        case SinglePlayMode::Trial:
+        default:
+            if (current_stage_ <= 2) {
+                return 80;
+            }
+            if (current_stage_ <= 9) {
+                return 65;
+            }
+            if (current_stage_ <= 19) {
+                return 50;
+            }
+            return 40;
     }
-    if (current_stage_ <= 9) {
-        return 65;
-    }
-    if (current_stage_ <= 19) {
-        return 50;
-    }
-    return 40;
 }
 
 std::int32_t TrialSession::max_active_items_for_stage() const noexcept {
+    if (mode_ != SinglePlayMode::Trial) {
+        return 1000;
+    }
     if (current_stage_ <= 2) {
         return 1;
     }
@@ -180,13 +215,14 @@ void TrialSession::load_stage(std::int32_t stage,
         --key_item_drop_lockout_;
     }
 
-    stage_timer_ =
-        (stage % 10 == 0) ? kBossStageTimeLimitFrames : kNormalStageTimeLimitFrames;
+    stage_timer_ = (stage > 0 && stage % 10 == 0)
+                       ? boss_stage_time_limit_for_mode(mode_, stage)
+                       : normal_stage_time_limit_for_mode(mode_);
     time_over_item_miss_dropped_ = false;
     goki_all_clear_triggered_ = false;
 
     stage_info_ =
-        generate_trial_stage(stage, styles, patterns, key_items, rng_, grid_, enemies_);
+        generate_trial_stage(stage, styles, patterns, key_items, rng_, grid_, enemies_, mode_);
     stage_had_goki_ = stage_info_.stage_had_goki;
 
     const std::int32_t initial_marbles = remaining_marble_count();
@@ -214,7 +250,7 @@ void TrialSession::load_stage(std::int32_t stage,
         primary.y = paddle_.y;
         primary.prev_x = primary.x;
         primary.prev_y = primary.y;
-        primary.base_speed = 1.5;
+        primary.base_speed = initial_ball_speed_for_mode(mode_);
         primary.radius = ball_radius;
         primary.owner = 3;
         primary.is_big = big_ball;
@@ -259,8 +295,21 @@ void TrialSession::update_trial_bgm(const GameData& game_data,
 
     MusicTrack target = MusicTrack::Bgm1;
     if (current_stage_ % 10 == 0) {
-        target = (current_stage_ == 30 || current_stage_ >= 60) ? MusicTrack::Boss2
-                                                                 : MusicTrack::Boss1;
+        bool use_boss2 = false;
+        switch (mode_) {
+            case SinglePlayMode::Speed:
+            case SinglePlayMode::Panic:
+                use_boss2 = (current_stage_ >= 20);
+                break;
+            case SinglePlayMode::Gun:
+                use_boss2 = (current_stage_ >= 30);
+                break;
+            case SinglePlayMode::Trial:
+            default:
+                use_boss2 = (current_stage_ == 30 || current_stage_ >= 60);
+                break;
+        }
+        target = use_boss2 ? MusicTrack::Boss2 : MusicTrack::Boss1;
     } else if (current_stage_ % 10 == 5) {
         target = MusicTrack::Bgm2;
     }
@@ -285,11 +334,15 @@ void TrialSession::init(const MenuAssets& menu_assets,
                         bool debug_mode,
                         std::uint32_t rng_seed,
                         std::optional<MusicTrack>& active_music,
-                        std::vector<AudioCommand>& audio_out) {
+                        std::vector<AudioCommand>& audio_out,
+                        SinglePlayMode mode) {
     (void)debug_mode;
+    mode_ = mode;
     rng_ = TrialRng(rng_seed == 0U ? 0x534D5348U : rng_seed);
     phase_ = TrialPhase::Playing;
-    target_stages_ = ranking.trial.cleared ? kTrialEndlessTargetStages : kTrialTargetStagesDefault;
+    target_stages_ = mode_ranking_for(ranking, mode_).cleared
+                         ? kTrialEndlessTargetStages
+                         : default_target_stages_for_mode(mode_);
     score_ = 0;
     scene_ticks_ = 0;
     phase_ticks_ = 0;
@@ -317,11 +370,14 @@ void TrialSession::init(const MenuAssets& menu_assets,
     const auto dir = static_cast<std::uint8_t>(rng_.next_int(4));
     bg_.reset(menu_assets.resolve_bg_tile(bg_idx), dir);
 
-    const std::int32_t start_stage = key_items.is_equipped(20U) ? 16 : 1;  // ShortCut KeyItem
+    const std::int32_t start_stage =
+        (mode_ == SinglePlayMode::Trial && key_items.is_equipped(20U)) ? 16 : 1;  // ShortCut
     load_stage(start_stage, gameplay_assets, styles, patterns, key_items, localization);
     hud_ = TrialHud{};
     hud_.stage = current_stage_;
     hud_.prev_stage = current_stage_;
+    hud_.speed = static_cast<std::int32_t>(initial_ball_speed_for_mode(mode_) * 1000.0);
+    hud_.prev_speed = hud_.speed;
 
     if (game_data.bgm_enabled) {
         if (active_music != MusicTrack::Bgm1) {
@@ -480,6 +536,11 @@ void TrialSession::tick(const KeyStateTracker& keys,
                 check_hidden_milestones(key_items, key_pickups, localization, audio_out);
 
                 if (marbles == 0 && bosses == 0 && key_pickups == 0) {
+                    if (active_music.has_value()) {
+                        audio_out.push_back(AudioCommand::stop_music());
+                        active_music.reset();
+                    }
+                    scene_ticks_ = 0;
                     if (current_stage_ == target_stages_) {
                         phase_ = TrialPhase::GameClear;
                     } else {
@@ -515,7 +576,7 @@ void TrialSession::tick(const KeyStateTracker& keys,
         }
     }
 
-    double max_spd = 1.5;
+    double max_spd = initial_ball_speed_for_mode(mode_);
     for (const Ball& b : balls_) {
         max_spd = std::max(max_spd, b.base_speed);
     }
@@ -525,7 +586,8 @@ void TrialSession::tick(const KeyStateTracker& keys,
         if (!stage_end_processed_) {
             stage_end_processed_ = true;
             if (phase_ == TrialPhase::GameOver) {
-                record_mode_ranking(ranking.trial, current_stage_, score_, hud_.speed, false);
+                record_mode_ranking(
+                    mode_ranking_for(ranking, mode_), current_stage_, score_, hud_.speed, false);
                 result_out.save_ranking = true;
                 result_out.save_key_items = true;
                 log_localized(TextKey::LogGameOver, localization, TextColor::Red);
@@ -542,7 +604,8 @@ void TrialSession::tick(const KeyStateTracker& keys,
                                         MenuItem{"EXIT", 0, false},
                                     });
             } else if (phase_ == TrialPhase::GameClear) {
-                record_mode_ranking(ranking.trial, current_stage_, score_, hud_.speed, true);
+                record_mode_ranking(
+                    mode_ranking_for(ranking, mode_), current_stage_, score_, hud_.speed, true);
                 result_out.save_ranking = true;
                 result_out.save_key_items = true;
                 log_localized(TextKey::LogGameClear, localization, TextColor::Yellow);
@@ -599,7 +662,8 @@ void TrialSession::tick(const KeyStateTracker& keys,
                  debug_mode,
                  rng_.next_u32(),
                  active_music,
-                 audio_out);
+                 audio_out,
+                 mode_);
             result_out.restarted = true;
         };
 
@@ -638,9 +702,14 @@ void TrialSession::jump_to_stage_for_test(std::int32_t stage,
                                           const std::vector<StageStyle>& styles,
                                           const StagePatterns& patterns,
                                           const KeyItemSet& key_items,
-                                          const Localization& localization) {
+                                          const Localization& localization,
+                                          SinglePlayMode mode) {
+    mode_ = mode;
+    balls_.clear();
     load_stage(stage, gameplay_assets, styles, patterns, key_items, localization);
-    hud_.update(current_stage_, score_, balls_.empty() ? 1.5 : balls_[0].base_speed);
+    hud_.update(current_stage_,
+                score_,
+                balls_.empty() ? initial_ball_speed_for_mode(mode_) : balls_[0].base_speed);
 }
 
 void TrialSession::spawn_falling_item_for_test(std::int32_t item_id,
@@ -655,8 +724,9 @@ void TrialSession::spawn_falling_item_for_test(std::int32_t item_id,
 void TrialSession::explode_at_for_test(std::int32_t col,
                                        std::int32_t row,
                                        const Localization& localization,
-                                       std::vector<AudioCommand>& audio_out) {
-    explode_at(col, row, KeyItemSet{}, localization, audio_out);
+                                       std::vector<AudioCommand>& audio_out,
+                                       const KeyItemSet& key_items) {
+    explode_at(col, row, key_items, localization, audio_out);
 }
 
 }  // namespace smashset

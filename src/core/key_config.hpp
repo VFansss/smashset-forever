@@ -36,5 +36,7 @@ struct KeyConfig {
 [[nodiscard]] std::array<std::uint8_t, kKeyConfigByteSize> serialize_key_config(
     const KeyConfig& config) noexcept;
 [[nodiscard]] Result<KeyConfig> load_key_config_from_file(const std::filesystem::path& path);
+[[nodiscard]] Result<bool> save_key_config_to_file(const std::filesystem::path& path,
+                                                   const KeyConfig& config);
 
 }  // namespace smashset

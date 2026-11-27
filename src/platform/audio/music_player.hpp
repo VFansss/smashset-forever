@@ -10,6 +10,7 @@ class IMusicPlayer {
 public:
     virtual ~IMusicPlayer() = default;
 
+    virtual void preload(const std::filesystem::path& path) { (void)path; }
     virtual bool play(const std::filesystem::path& path, bool loop) = 0;
     virtual void stop() = 0;
     virtual void pause() = 0;
