@@ -251,7 +251,7 @@ private:
                      const MenuAssets& assets,
                      GameData& game_data,
                      ForeverConfig& forever_config,
-                     const Localization& localization,
+                     Localization& localization,
                      std::vector<AudioCommand>& audio_out,
                      SessionSaveRequests& save_requests);
 

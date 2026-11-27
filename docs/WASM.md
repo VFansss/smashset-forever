@@ -89,10 +89,11 @@ Private bundles stay strictly inside gitignored `build/private/`, carry the `PRI
 
 - **Single-threaded WASM (`SDL_PTHREADS=OFF`)**: Runs on any static HTTP server (including `GitHub Pages` and `py build.py serve`) without requiring `COOP`/`COEP` response headers.
 - **Virtual Filesystem & Audio**:
-  - `ZipAssetSource` (`src/core/zip_archive.cpp`) extracts BMP graphics, `Data/BMP/Palette`, SFX `.wav` streams, and stage patterns directly from `/assets/SmashSet.zip` in RAM.
+  - `ZipAssetSource` (`src/core/zip_archive.cpp`) extracts BMP graphics, `Data/BMP/Palette`, SFX `.wav` streams, MIDI BGM, `Lang/*.txt` translations, `SmashSet.exe` Japanese strings, and stage patterns directly from `/assets/SmashSet.zip` in RAM.
   - `SdlSoundPlayer::load_from_memory` plays all 51 `.wav` SFX via WebAudio.
+  - `SdlMidiMusicPlayer` (`src/platform/audio/sdl_midi_music_player.cpp` + `MidiSynthesizer` in `src/core/midi_synth.cpp`) synthesizes all 6 GM `.mid` tracks cleanly in RAM without `.sf2` soundfonts or worker threads.
+- **Unicode / Japanese / Italian Rendering**:
+  - `SoftwareTextRenderer` (`src/core/software_text_renderer.cpp`) renders outlined (`RGB(50,50,50)`) English, Italian, Japanese (249/249 original strings via portable CP932 decoder), and external `Lang/` UI text via compressed GNU Unifont JP `16.0.04`.
 - **Persistent Saves (`IDBFS`)**:
   - SDL3 is configured with `SDL_EMSCRIPTEN_PERSISTENT_PATH=/storage`, automatically mounting IndexedDB (`autoPersist: true`) before `SDL_AppInit()`.
   - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import Saves** to restore only recognized save files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`, `forever.dat`) into IndexedDB.
-- **Remaining Phase A-0 items**:
-  - **MIDI BGM** and **Japanese (`F2`) runtime text rendering** currently fall back cleanly to `NullMusicPlayer` and English `BitmapFont` glyphs until Phase A-0 adds the portable MIDI synthesizer, portable Shift-JIS decoder, and software Unicode/JP rasterizer.

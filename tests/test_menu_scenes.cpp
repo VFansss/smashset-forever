@@ -425,8 +425,23 @@ TEST_CASE("OptionScene toggles Sight, BGM live, and Draw Type cleanly, and ESC r
     CHECK(eng.fullscreen_enabled());
     eng.render();
 
+    // Down moves to Language (4), cycles EN -> JA -> IT -> EN, and Left steps backwards.
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 4U);
+    CHECK(eng.language() == smashset::Language::English);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.language() == smashset::Language::Japanese);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.language() == smashset::Language::Italian);
+    tap_key(eng, smashset::dik::kLeft);
+    CHECK(eng.language() == smashset::Language::Japanese);
+    tap_key(eng, smashset::dik::kLeft);
+    CHECK(eng.language() == smashset::Language::English);
+
     tap_key(eng, smashset::dik::kDown);
     CHECK(eng.option_cursor() == 0U);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.option_cursor() == 4U);
     tap_key(eng, smashset::dik::kUp);
     CHECK(eng.option_cursor() == 3U);
 
@@ -670,6 +685,11 @@ TEST_CASE("F2 toggles English and Japanese live, emits Pi SFX, and uses ITextRen
                                         mock_renderer.calls.end(),
                                         [&](const auto& c) { return c.text == ja_play; });
     CHECK(has_ja_log);
+
+    audio.clear();
+    tap_key(eng, smashset::dik::kF2, &audio);
+    CHECK(eng.language() == smashset::Language::Italian);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Pi)));
 
     audio.clear();
     tap_key(eng, smashset::dik::kF2, &audio);

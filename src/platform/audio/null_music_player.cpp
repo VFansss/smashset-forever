@@ -33,7 +33,7 @@ std::unique_ptr<IMusicPlayer> create_null_music_player() {
 
 #ifndef _WIN32
 std::unique_ptr<IMusicPlayer> create_platform_music_player() {
-    return create_null_music_player();
+    return create_sdl_midi_music_player();
 }
 #endif
 

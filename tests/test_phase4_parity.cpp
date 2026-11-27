@@ -272,7 +272,9 @@ TEST_CASE("OptionScene Full Screen row persists to forever.dat cleanly without a
     tap_key(eng, smashset::dik::kReturn);
     REQUIRE(eng.current_scene() == smashset::SceneId::Option);
 
-    tap_key(eng, smashset::dik::kUp);  // Wraps 0 -> 3 Full Screen
+    tap_key(eng, smashset::dik::kUp);  // Wraps 0 -> 4 Language
+    CHECK(eng.option_cursor() == 4U);
+    tap_key(eng, smashset::dik::kUp);  // 4 -> 3 Full Screen
     CHECK(eng.option_cursor() == 3U);
     CHECK(!eng.fullscreen_enabled());
 
@@ -284,15 +286,29 @@ TEST_CASE("OptionScene Full Screen row persists to forever.dat cleanly without a
     CHECK(cfg_on.value().fullscreen == true);
     CHECK(!std::filesystem::exists(gd_path));
 
+    // Also switch Language to Italian from Option row 4 and confirm persistence in forever.dat.
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 4U);
+    tap_key(eng, smashset::dik::kRight);
+    tap_key(eng, smashset::dik::kRight);
+    CHECK(eng.language() == smashset::Language::Italian);
+    const auto cfg_it = smashset::load_forever_config_from_file(forever_path);
+    REQUIRE(cfg_it.ok());
+    CHECK(cfg_it.value().language == smashset::Language::Italian);
+
     tr.calls.clear();
     eng.render();
     const bool drew_label = std::any_of(
-        tr.calls.begin(), tr.calls.end(), [](const auto& c) { return c.text == "Full Screen"; });
+        tr.calls.begin(), tr.calls.end(), [](const auto& c) { return c.text == "Schermo Intero"; });
     const bool drew_on = std::any_of(tr.calls.begin(), tr.calls.end(), [](const auto& c) {
         return c.text.find("ON") != std::string::npos;
     });
+    const bool drew_lang = std::any_of(tr.calls.begin(), tr.calls.end(), [](const auto& c) {
+        return c.text == "[ Italiano ]";
+    });
     CHECK(drew_label);
     CHECK(drew_on);
+    CHECK(drew_lang);
 
     tap_key(eng, smashset::dik::kEscape);  // Writes 13-byte GameData.sav
     REQUIRE(std::filesystem::exists(gd_path));
@@ -302,6 +318,7 @@ TEST_CASE("OptionScene Full Screen row persists to forever.dat cleanly without a
     smashset::Engine reloaded;
     reloaded.init(tmp.path);
     CHECK(reloaded.fullscreen_enabled());
+    CHECK(reloaded.language() == smashset::Language::Italian);
 }
 
 TEST_CASE("2-player Gamepad input navigates menus, drives P1 Trial & 2P VS, and is ignored during KeyConf capture") {
@@ -532,8 +549,11 @@ TEST_CASE("Mouse-click easter egg triggers once per click across scenes and extr
     (void)eng.take_audio_commands();
     CHECK(eng.message_log().lines().back().text.find("JA_MOUSE_") != std::string::npos);
 
-    // Switch back to EN and enter TRIAL: left clicks go into TrialSession's MessageLog (incl. rare).
+    // Switch JA -> IT -> EN via F2 and enter TRIAL: left clicks go into TrialSession's MessageLog (incl. rare).
     tap_key(eng, smashset::dik::kF2);
+    CHECK(eng.language() == smashset::Language::Italian);
+    tap_key(eng, smashset::dik::kF2);
+    CHECK(eng.language() == smashset::Language::English);
     advance_idle(eng, 12);
     tap_key(eng, smashset::dik::kReturn);  // PlayModeSelect
     advance_idle(eng, 12);

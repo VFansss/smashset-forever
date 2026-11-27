@@ -10,7 +10,7 @@ namespace {
 
 constexpr Color32 kColorKeyBlack{0, 0, 0, 255};
 constexpr std::size_t kTitleBgIndex = 2;
-constexpr std::size_t kOptionItemCount = 4;
+constexpr std::size_t kOptionItemCount = 5;
 constexpr std::int32_t kFloorGridCols = 21;
 constexpr std::int32_t kFloorGridRows = 11;
 
@@ -493,6 +493,10 @@ void MenuSession::push_option_description(std::size_t cursor, const Localization
         line0 = TextKey::DescOptionFullscreen0;
         line1 = TextKey::DescOptionFullscreen1;
         line2 = TextKey::DescOptionFullscreen2;
+    } else if (cursor == 4U) {
+        line0 = TextKey::DescOptionLanguage0;
+        line1 = TextKey::DescOptionLanguage1;
+        line2 = TextKey::DescOptionLanguage2;
     }
 
     log_.push_blank_lines(1);
@@ -710,7 +714,7 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
                               const MenuAssets& assets,
                               GameData& game_data,
                               ForeverConfig& forever_config,
-                              const Localization& localization,
+                              Localization& localization,
                               std::vector<AudioCommand>& audio_out,
                               SessionSaveRequests& save_requests) {
     (void)menu_.tick(keys, key_config, audio_out);
@@ -731,10 +735,14 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Select));
     }
 
+    const bool left_just =
+        keys.just_pressed(key_config.p1.left) || keys.just_pressed(key_config.p2.left);
+    const bool right_just =
+        keys.just_pressed(key_config.p1.right) || keys.just_pressed(key_config.p2.right);
     const bool confirm = keys.just_pressed(key_config.p1.action[0]) ||
                          keys.just_pressed(key_config.p2.action[0]) ||
                          keys.just_pressed(dik::kReturn);
-    if (confirm) {
+    if (confirm || (option_cursor_ == 4U && (left_just || right_just))) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat1));
         if (option_cursor_ == 0U) {
             game_data.toggle_sight_type();
@@ -742,9 +750,14 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
             game_data.toggle_bgm();
         } else if (option_cursor_ == 2U) {
             game_data.toggle_simple_mode();
-        } else {
+        } else if (option_cursor_ == 3U) {
             forever_config.fullscreen = !forever_config.fullscreen;
             save_requests.save_forever_config = true;
+        } else {
+            localization.cycle_language(left_just && !right_just && !confirm ? -1 : 1);
+            forever_config.set_language_from_code(localization.language_code());
+            save_requests.save_forever_config = true;
+            push_option_description(option_cursor_, localization);
         }
     }
 
@@ -1295,6 +1308,13 @@ void MenuSession::render_option(Framebuffer& fb,
                  kOriginY + 75,
                  localization.get(TextKey::OptionLabelFullscreen),
                  option_cursor_ == 3U ? TextColor::Red : TextColor::White);
+    draw_ui_text(fb,
+                 assets.mini_font,
+                 text_renderer,
+                 kOriginX,
+                 kOriginY + 95,
+                 localization.get(TextKey::OptionLabelLanguage),
+                 option_cursor_ == 4U ? TextColor::Red : TextColor::White);
 
     draw_ui_text(fb,
                  assets.mini_font,
@@ -1327,33 +1347,40 @@ void MenuSession::render_option(Framebuffer& fb,
                  localization.get(forever_config.fullscreen ? TextKey::OptionFullscreenOn
                                                             : TextKey::OptionFullscreenOff),
                  TextColor::White);
+    draw_ui_text(fb,
+                 assets.mini_font,
+                 text_renderer,
+                 kOriginX + 100,
+                 kOriginY + 95,
+                 "[ " + std::string(localization.language_display_name()) + " ]",
+                 TextColor::White);
 
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 110,
+                 130,
                  localization.get(TextKey::OptionHintMove),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 130,
+                 150,
                  localization.get(TextKey::OptionHintSelect),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 150,
+                 170,
                  localization.get(TextKey::OptionHintBack),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
                  450,
-                 170,
+                 190,
                  localization.get(TextKey::HintLangToggle),
                  TextColor::Cyan);
 

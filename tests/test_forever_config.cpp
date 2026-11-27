@@ -56,6 +56,21 @@ TEST_CASE("ForeverConfig handles comments, whitespace, case-insensitivity, and u
     REQUIRE(parsed_off.ok());
     CHECK(parsed_off.value().fullscreen == false);
 
+    // Built-in Italian and custom external language codes round-trip cleanly.
+    const auto parsed_it = smashset::parse_forever_config("language=it\n");
+    REQUIRE(parsed_it.ok());
+    CHECK(parsed_it.value().language == smashset::Language::Italian);
+    CHECK(parsed_it.value().effective_language_code() == "it");
+
+    const auto parsed_custom = smashset::parse_forever_config("language=fr_FR\n");
+    REQUIRE(parsed_custom.ok());
+    CHECK(parsed_custom.value().language == smashset::Language::Custom);
+    CHECK(parsed_custom.value().effective_language_code() == "fr_fr");
+    const auto reparsed_custom =
+        smashset::parse_forever_config(smashset::serialize_forever_config(parsed_custom.value()));
+    REQUIRE(reparsed_custom.ok());
+    CHECK(reparsed_custom.value() == parsed_custom.value());
+
     CHECK(!smashset::parse_forever_config("missing_equals_line").ok());
     CHECK(!smashset::parse_forever_config("version=0").ok());
 }

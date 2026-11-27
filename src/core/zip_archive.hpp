@@ -36,6 +36,7 @@ public:
 
     [[nodiscard]] const ZipEntryInfo* find_entry(std::string_view relative_path) const noexcept;
     [[nodiscard]] bool exists(std::string_view relative_path) const noexcept;
+    [[nodiscard]] std::vector<std::string> list_entries(std::string_view prefix) const;
     [[nodiscard]] Result<std::vector<std::uint8_t>> extract_entry(
         std::string_view relative_path) const;
 
@@ -55,5 +56,10 @@ private:
     std::vector<ZipEntryInfo> entries_;
     std::string root_prefix_;
 };
+
+/// Inflates raw RFC 1951 Deflate bytes given the expected uncompressed size.
+[[nodiscard]] Result<std::vector<std::uint8_t>> inflate_raw_deflate(
+    std::span<const std::uint8_t> compressed,
+    std::size_t expected_uncompressed_size);
 
 }  // namespace smashset

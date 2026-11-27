@@ -8,9 +8,7 @@
 
 namespace smashset {
 
-// TODO: Expand localization pipeline: support external translation files, additional community
-// languages (e.g., Italian), platform-specific hints (Browser/Android), and a persisted selector
-// inside OptionScene backed by Save/forever.dat.
+// SmashSet Forever built-in English UI string table.
 
 struct TranslationEntry {
     TextKey key;
@@ -24,7 +22,7 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::HintMove, "Move: UP / DOWN"},
         {TextKey::HintSelect, "Select: ENTER"},
         {TextKey::HintBack, "Back: ESC"},
-        {TextKey::HintLangToggle, "Language: F2 (EN/JA)"},
+        {TextKey::HintLangToggle, "Language: F2"},
 
         {TextKey::DescTitlePlay, "[PLAY] Block Breaker (1P)"},
         {TextKey::DescTitleVs, "[VS] 2P Versus Battle"},
@@ -91,6 +89,10 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::DescOptionFullscreen0, "Toggle fullscreen display mode:"},
         {TextKey::DescOptionFullscreen1, "ON  : Fullscreen (hides cursor)"},
         {TextKey::DescOptionFullscreen2, "OFF : Windowed (640x480)"},
+        {TextKey::OptionLabelLanguage, "Language"},
+        {TextKey::DescOptionLanguage0, "Select UI display language:"},
+        {TextKey::DescOptionLanguage1, "Switch between English, Japanese,"},
+        {TextKey::DescOptionLanguage2, "Italian, or custom Lang/ files"},
 
         {TextKey::KeyItemHintSelect, "Select: UP / DOWN"},
         {TextKey::KeyItemHintAssign, "Set Slot: 1 - 8"},

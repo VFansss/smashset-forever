@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string_view>
 
 namespace smashset::platform {
@@ -11,6 +13,11 @@ public:
     virtual ~IMusicPlayer() = default;
 
     virtual void preload(const std::filesystem::path& path) { (void)path; }
+    virtual bool play_from_memory(std::span<const std::uint8_t> midi_bytes, bool loop) {
+        (void)midi_bytes;
+        (void)loop;
+        return false;
+    }
     virtual bool play(const std::filesystem::path& path, bool loop) = 0;
     virtual void stop() = 0;
     virtual void pause() = 0;
@@ -22,6 +29,7 @@ public:
 };
 
 [[nodiscard]] std::unique_ptr<IMusicPlayer> create_null_music_player();
+[[nodiscard]] std::unique_ptr<IMusicPlayer> create_sdl_midi_music_player();
 [[nodiscard]] std::unique_ptr<IMusicPlayer> create_platform_music_player();
 
 }  // namespace smashset::platform

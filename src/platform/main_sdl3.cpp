@@ -26,7 +26,10 @@
 #include "core/build_info.hpp"
 #include "core/engine.hpp"
 #include "core/input.hpp"
+#include "core/pe_icon.hpp"
 #include "core/private_bundle.hpp"
+#include "core/shift_jis.hpp"
+#include "core/software_text_renderer.hpp"
 #include "core/text_renderer.hpp"
 #include "core/types.hpp"
 #include "core/zip_archive.hpp"
@@ -46,11 +49,13 @@ constexpr std::uint64_t kMaxFrameDeltaNs = 250'000'000ULL;
 struct CliOptions {
     std::optional<std::filesystem::path> data_dir;
     std::optional<std::uint64_t> smoke_frames;
-    std::optional<smashset::Language> lang;
+    std::optional<std::string> lang_code;
     bool play_midi = false;
     bool no_audio = false;
     bool debug_mode = false;
     bool infinite_items = false;
+    bool software_text = false;
+    bool synth_midi = false;
     bool show_version = false;
     bool show_help = false;
 };
@@ -87,38 +92,6 @@ struct AppContext {
 AppContext* g_emscripten_ctx = nullptr;
 #endif
 
-[[nodiscard]] bool ascii_iequals(std::string_view a, std::string_view b) noexcept {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        auto ca = static_cast<unsigned char>(a[i]);
-        auto cb = static_cast<unsigned char>(b[i]);
-        if (ca >= 'A' && ca <= 'Z') {
-            ca = static_cast<unsigned char>(ca + ('a' - 'A'));
-        }
-        if (cb >= 'A' && cb <= 'Z') {
-            cb = static_cast<unsigned char>(cb + ('a' - 'A'));
-        }
-        if (ca != cb) {
-            return false;
-        }
-    }
-    return true;
-}
-
-[[nodiscard]] std::optional<smashset::Language> parse_language_code(
-    std::string_view code) noexcept {
-    if (ascii_iequals(code, "ja") || ascii_iequals(code, "jp") ||
-        ascii_iequals(code, "japanese")) {
-        return smashset::Language::Japanese;
-    }
-    if (ascii_iequals(code, "en") || ascii_iequals(code, "english")) {
-        return smashset::Language::English;
-    }
-    return std::nullopt;
-}
-
 [[nodiscard]] CliOptions parse_cli(int argc, char* argv[]) {
     CliOptions opts;
     for (int i = 1; i < argc; ++i) {
@@ -134,7 +107,7 @@ AppContext* g_emscripten_ctx = nullptr;
                 opts.smoke_frames = parsed;
             }
         } else if (arg == "--lang" && i + 1 < argc) {
-            opts.lang = parse_language_code(argv[++i]);
+            opts.lang_code = std::string(argv[++i]);
         } else if (arg == "--play-midi") {
             opts.play_midi = true;
         } else if (arg == "--no-audio") {
@@ -143,6 +116,10 @@ AppContext* g_emscripten_ctx = nullptr;
             opts.debug_mode = true;
         } else if (arg == "--infinite-items") {
             opts.infinite_items = true;
+        } else if (arg == "--software-text") {
+            opts.software_text = true;
+        } else if (arg == "--synth-midi") {
+            opts.synth_midi = true;
         } else if (arg == "--version" || arg == "-V") {
             opts.show_version = true;
         } else if (arg == "--help" || arg == "-h") {
@@ -164,9 +141,11 @@ void print_help_info() {
     print_version_info();
     std::cout << "Usage: smashset [options]\n"
               << "  --data-dir <dir|zip>   Path to SmashSet folder or SmashSet.zip archive\n"
-              << "  --lang <en|ja>         Initial language (en default, or ja)\n"
+              << "  --lang <code>          Initial language (en, ja, it, or Lang/<code>.txt)\n"
               << "  --debug                Enable one-way Debug Unlock Mode\n"
               << "  --infinite-items       Enable infinite hotbar & shield charges\n"
+              << "  --software-text        Force portable GNU Unifont JP software text renderer\n"
+              << "  --synth-midi           Force portable in-memory General MIDI synthesizer\n"
               << "  --smoke-frames <N>     Run N deterministic ticks cleanly and exit\n"
               << "  --play-midi            Keep MIDI playback active during --smoke-frames\n"
               << "  --no-audio             Disable music and SFX playback\n"
@@ -404,9 +383,17 @@ void dispatch_audio_commands(AppContext& ctx) {
         switch (cmd.type) {
             case smashset::AudioCommandType::PlayMusic: {
                 if (ctx.music_player->name() != "NullMusicPlayer") {
-                    const auto path = resolve_or_materialize_music(ctx, cmd.music_track);
-                    if (path.has_value()) {
-                        ctx.music_player->play(*path, cmd.loop);
+                    const std::string_view rel = smashset::music_track_relative_path(cmd.music_track);
+                    bool started = false;
+                    if (const auto bytes = ctx.engine.read_asset_bytes(rel);
+                        bytes.ok() && !bytes.value().empty()) {
+                        started = ctx.music_player->play_from_memory(bytes.value(), cmd.loop);
+                    }
+                    if (!started) {
+                        const auto path = resolve_or_materialize_music(ctx, cmd.music_track);
+                        if (path.has_value()) {
+                            ctx.music_player->play(*path, cmd.loop);
+                        }
                     }
                 }
                 break;
@@ -566,11 +553,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         env_dir = std::filesystem::path(env_val);
     }
 
-    std::optional<smashset::Language> requested_lang = opts.lang;
+    std::optional<std::string> requested_lang = opts.lang_code;
     if (!requested_lang.has_value()) {
         if (const char* env_lang = SDL_getenv("SMASHSET_LANG");
             env_lang != nullptr && env_lang[0] != '\0') {
-            requested_lang = parse_language_code(env_lang);
+            requested_lang = std::string(env_lang);
         }
     }
 
@@ -589,9 +576,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
               << '\n';
 
     if (want_audio && audio_ready) {
-        ctx->music_player = smashset::platform::create_platform_music_player();
+        ctx->music_player = opts.synth_midi ? smashset::platform::create_sdl_midi_music_player()
+                                            : smashset::platform::create_platform_music_player();
         ctx->sound_player = smashset::platform::create_sdl_sound_player();
-        if (discovered.source != nullptr && ctx->music_player->name() != "NullMusicPlayer") {
+        if (discovered.source != nullptr && ctx->music_player->name() == "Win32MidiMusicPlayer") {
             // Overlap cold Win32 MCI/GS-synth initialization with engine asset & WAV loading.
             if (const auto title_midi = materialize_music_from_source(
                     *ctx, *discovered.source, smashset::MusicTrack::Title);
@@ -610,11 +598,29 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->engine.init_with_source(std::move(discovered.source),
                                  discovered.writable_save_root,
                                  seed,
-                                 smashset::platform::decode_shift_jis_to_utf8);
-    ctx->text_renderer = smashset::platform::create_platform_text_renderer();
+                                 smashset::decode_shift_jis_to_utf8);
+#ifndef __EMSCRIPTEN__
+    if (const auto exe_bytes = ctx->engine.read_asset_bytes("SmashSet.exe");
+        exe_bytes.ok() && !exe_bytes.value().empty()) {
+        if (auto icon = smashset::extract_pe_icon_from_bytes(exe_bytes.value());
+            icon.ok() && icon.value().valid()) {
+            if (SDL_Surface* icon_surface = SDL_CreateSurfaceFrom(
+                    icon.value().width,
+                    icon.value().height,
+                    SDL_PIXELFORMAT_RGBA32,
+                    icon.value().pixels.data(),
+                    icon.value().width * static_cast<int>(sizeof(smashset::Color32)))) {
+                (void)SDL_SetWindowIcon(ctx->window, icon_surface);
+                SDL_DestroySurface(icon_surface);
+            }
+        }
+    }
+#endif
+    ctx->text_renderer = opts.software_text ? std::make_unique<smashset::SoftwareTextRenderer>()
+                                            : smashset::platform::create_platform_text_renderer();
     ctx->engine.set_text_renderer(ctx->text_renderer.get());
     if (requested_lang.has_value()) {
-        ctx->engine.set_language(*requested_lang);
+        (void)ctx->engine.set_language_by_code(*requested_lang);
     }
     if (opts.debug_mode) {
         ctx->engine.enable_debug_mode(true);
@@ -626,11 +632,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 
     std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
-    std::cout << "[smashset] Language: "
-              << (ctx->engine.language() == smashset::Language::Japanese ? "JA" : "EN")
-              << " (Original JA strings: " << ctx->engine.localization().original_japanese_count()
-              << "/" << smashset::kOriginalJaStringRefs.size()
-              << ", Text renderer: "
+    std::cout << "[smashset] Language: " << ctx->engine.localization().language_code() << " ("
+              << ctx->engine.localization().language_display_name() << ", Original JA strings: "
+              << ctx->engine.localization().original_japanese_count() << "/"
+              << smashset::kOriginalJaStringRefs.size() << ", Text renderer: "
               << (ctx->text_renderer ? ctx->text_renderer->name() : "BitmapFont") << ")\n";
     if (ctx->engine.debug_mode()) {
         std::cout
@@ -647,7 +652,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 
     dispatch_audio_commands(*ctx);
 
-    if (want_audio && audio_ready && ctx->music_player->name() != "NullMusicPlayer") {
+    if (want_audio && audio_ready && ctx->music_player->name() == "Win32MidiMusicPlayer") {
         // Queue remaining MIDI tracks so subsequent scene/stage BGM changes avoid open stalls.
         for (std::size_t m = 1; m < smashset::kMusicTrackCount; ++m) {
             const auto track = static_cast<smashset::MusicTrack>(m);

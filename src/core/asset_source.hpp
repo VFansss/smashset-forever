@@ -21,6 +21,7 @@ public:
 
     [[nodiscard]] virtual std::string describe() const = 0;
     [[nodiscard]] virtual bool exists(std::string_view relative_path) const = 0;
+    [[nodiscard]] virtual std::vector<std::string> list_files(std::string_view prefix) const = 0;
     [[nodiscard]] virtual Result<std::vector<std::uint8_t>> read_bytes(
         std::string_view relative_path) const = 0;
 
@@ -37,6 +38,7 @@ public:
     [[nodiscard]] const AssetLocator& locator() const noexcept { return locator_; }
     [[nodiscard]] std::string describe() const override;
     [[nodiscard]] bool exists(std::string_view relative_path) const override;
+    [[nodiscard]] std::vector<std::string> list_files(std::string_view prefix) const override;
     [[nodiscard]] Result<std::vector<std::uint8_t>> read_bytes(
         std::string_view relative_path) const override;
     [[nodiscard]] std::optional<std::filesystem::path> resolve_filesystem_path(
@@ -54,6 +56,7 @@ public:
     [[nodiscard]] const ZipArchive& archive() const noexcept { return archive_; }
     [[nodiscard]] std::string describe() const override;
     [[nodiscard]] bool exists(std::string_view relative_path) const override;
+    [[nodiscard]] std::vector<std::string> list_files(std::string_view prefix) const override;
     [[nodiscard]] Result<std::vector<std::uint8_t>> read_bytes(
         std::string_view relative_path) const override;
     [[nodiscard]] std::optional<std::filesystem::path> resolve_filesystem_path(

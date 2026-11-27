@@ -103,9 +103,14 @@ add_library(smashset_core STATIC
     src/core/input.cpp
     src/core/key_config.cpp
     src/core/key_item_set.cpp
+    src/core/midi_synth.cpp
     src/core/palette_config.cpp
+    src/core/pe_icon.cpp
     src/core/ranking.cpp
+    src/core/shift_jis.cpp
+    src/core/software_text_renderer.cpp
     src/core/stage_patterns.cpp
+    src/core/unifont_jp_data.cpp
     src/core/zip_archive.cpp
     "${SMASHSET_PRIVATE_BUNDLE_SOURCE}"
     src/game/bg_scroller.cpp
@@ -157,6 +162,7 @@ if(SMASHSET_BUILD_APP)
     add_library(smashset_platform STATIC
         src/platform/audio/null_music_player.cpp
         src/platform/audio/null_sound_player.cpp
+        src/platform/audio/sdl_midi_music_player.cpp
         src/platform/audio/sdl_sound_player.cpp
         src/platform/input/sdl_gamepad_manager.cpp
         src/platform/text/null_text_renderer.cpp
@@ -225,10 +231,14 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_localization.cpp
         tests/test_main.cpp
         tests/test_menu_scenes.cpp
+        tests/test_midi_synth.cpp
         tests/test_palette_config.cpp
+        tests/test_pe_icon.cpp
         tests/test_phase4_parity.cpp
         tests/test_ranking.cpp
+        tests/test_shift_jis.cpp
         tests/test_singleplay_modes.cpp
+        tests/test_software_text_renderer.cpp
         tests/test_stage_patterns.cpp
         tests/test_trial_bosses.cpp
         tests/test_trial_items.cpp

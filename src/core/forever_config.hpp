@@ -16,7 +16,11 @@ inline constexpr std::int32_t kDefaultForeverConfigVersion = 1;
 struct ForeverConfig {
     std::int32_t format_version = kDefaultForeverConfigVersion;
     Language language = Language::English;
+    std::string custom_language_code;
     bool fullscreen = false;
+
+    [[nodiscard]] std::string_view effective_language_code() const noexcept;
+    void set_language_from_code(std::string_view code);
 
     bool operator==(const ForeverConfig&) const = default;
 };

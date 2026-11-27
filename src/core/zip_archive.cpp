@@ -686,6 +686,34 @@ bool ZipArchive::exists(std::string_view relative_path) const noexcept {
     return find_entry(relative_path) != nullptr;
 }
 
+std::vector<std::string> ZipArchive::list_entries(std::string_view prefix) const {
+    auto normalized = normalize_zip_rel_path(prefix, false);
+    std::string needle = normalized.has_value() ? *normalized : std::string{};
+    if (!needle.empty() && needle.back() != '/') {
+        needle.push_back('/');
+    }
+
+    std::vector<std::string> out;
+    const auto collect = [&](const std::string& effective_prefix, std::size_t strip_len) {
+        for (const auto& entry : entries_) {
+            if (effective_prefix.empty() ||
+                entry.normalized_path.rfind(effective_prefix, 0U) == 0U) {
+                if (strip_len <= entry.normalized_path.size()) {
+                    out.push_back(entry.normalized_path.substr(strip_len));
+                }
+            }
+        }
+    };
+
+    if (!root_prefix_.empty()) {
+        collect(root_prefix_ + needle, root_prefix_.size());
+    }
+    if (out.empty()) {
+        collect(needle, 0U);
+    }
+    return out;
+}
+
 Result<std::vector<std::uint8_t>> ZipArchive::extract_entry(
     std::string_view relative_path) const {
     const ZipEntryInfo* entry = find_entry(relative_path);
@@ -741,6 +769,16 @@ Result<std::vector<std::uint8_t>> ZipArchive::extract_entry(
             "ZIP CRC-32 mismatch for entry: " + entry->normalized_path);
     }
     return Result<std::vector<std::uint8_t>>::success(std::move(out));
+}
+
+Result<std::vector<std::uint8_t>> inflate_raw_deflate(
+    std::span<const std::uint8_t> compressed,
+    std::size_t expected_uncompressed_size) {
+    if (expected_uncompressed_size > std::numeric_limits<std::uint32_t>::max()) {
+        return Result<std::vector<std::uint8_t>>::failure(
+            "Deflate uncompressed size exceeds 32-bit bound.");
+    }
+    return inflate_deflate(compressed, static_cast<std::uint32_t>(expected_uncompressed_size));
 }
 
 }  // namespace smashset

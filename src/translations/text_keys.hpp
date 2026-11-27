@@ -1,12 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace smashset {
 
 enum class Language : std::uint8_t {
     English = 0,
     Japanese = 1,
+    Italian = 2,
+    Custom = 3,
 };
 
 /// Logical UI text keys decoupled from literal strings and PE addresses.
@@ -82,6 +86,10 @@ enum class TextKey : std::uint16_t {
     DescOptionFullscreen0,
     DescOptionFullscreen1,
     DescOptionFullscreen2,
+    OptionLabelLanguage,
+    DescOptionLanguage0,
+    DescOptionLanguage1,
+    DescOptionLanguage2,
 
     KeyItemHintSelect,
     KeyItemHintAssign,
@@ -302,5 +310,8 @@ enum class TextKey : std::uint16_t {
 
     kCount,
 };
+
+[[nodiscard]] std::string_view text_key_name(TextKey key) noexcept;
+[[nodiscard]] std::optional<TextKey> parse_text_key(std::string_view name) noexcept;
 
 }  // namespace smashset

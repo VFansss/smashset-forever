@@ -1,5 +1,6 @@
 #include "core/asset_source.hpp"
 
+#include <algorithm>
 #include <array>
 #include <fstream>
 #include <system_error>
@@ -48,6 +49,36 @@ bool DirectoryAssetSource::exists(std::string_view relative_path) const {
     return std::filesystem::is_regular_file(*resolved, ec);
 }
 
+std::vector<std::string> DirectoryAssetSource::list_files(std::string_view prefix) const {
+    const auto dir_path = prefix.empty() ? std::optional<std::filesystem::path>(locator_.data_root())
+                                         : locator_.resolve(prefix);
+    std::vector<std::string> out;
+    if (!dir_path.has_value()) {
+        return out;
+    }
+    std::error_code ec;
+    if (!std::filesystem::is_directory(*dir_path, ec)) {
+        return out;
+    }
+    std::string clean_prefix(prefix);
+    while (!clean_prefix.empty() &&
+           (clean_prefix.back() == '/' || clean_prefix.back() == '\\')) {
+        clean_prefix.pop_back();
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(*dir_path, ec)) {
+        if (ec) {
+            break;
+        }
+        if (!entry.is_regular_file(ec)) {
+            continue;
+        }
+        const std::string name = entry.path().filename().string();
+        out.push_back(clean_prefix.empty() ? name : (clean_prefix + "/" + name));
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 Result<std::vector<std::uint8_t>> DirectoryAssetSource::read_bytes(
     std::string_view relative_path) const {
     const auto resolved = locator_.resolve(relative_path);
@@ -72,6 +103,10 @@ std::string ZipAssetSource::describe() const {
 
 bool ZipAssetSource::exists(std::string_view relative_path) const {
     return archive_.exists(relative_path);
+}
+
+std::vector<std::string> ZipAssetSource::list_files(std::string_view prefix) const {
+    return archive_.list_entries(prefix);
 }
 
 Result<std::vector<std::uint8_t>> ZipAssetSource::read_bytes(

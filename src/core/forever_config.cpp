@@ -46,10 +46,72 @@ namespace {
     return true;
 }
 
+[[nodiscard]] std::string normalize_custom_code(std::string_view raw) {
+    if (raw.size() < 2U || raw.size() > 16U) {
+        return {};
+    }
+    std::string out;
+    out.reserve(raw.size());
+    for (const char ch : raw) {
+        const auto uch = ascii_lower(static_cast<unsigned char>(ch));
+        const bool ok =
+            (uch >= 'a' && uch <= 'z') || (uch >= '0' && uch <= '9') || uch == '_' || uch == '-';
+        if (!ok) {
+            return {};
+        }
+        out.push_back(static_cast<char>(uch));
+    }
+    return out;
+}
+
 }  // namespace
 
 ForeverConfig default_forever_config() noexcept {
     return ForeverConfig{};
+}
+
+std::string_view ForeverConfig::effective_language_code() const noexcept {
+    switch (language) {
+        case Language::Japanese:
+            return "ja";
+        case Language::Italian:
+            return "it";
+        case Language::Custom:
+            if (!custom_language_code.empty()) {
+                return custom_language_code;
+            }
+            return "en";
+        case Language::English:
+        default:
+            return "en";
+    }
+}
+
+void ForeverConfig::set_language_from_code(std::string_view code) {
+    const std::string_view trimmed = trim_ascii(code);
+    if (ascii_iequals(trimmed, "ja") || ascii_iequals(trimmed, "jp") ||
+        ascii_iequals(trimmed, "japanese")) {
+        language = Language::Japanese;
+        custom_language_code.clear();
+        return;
+    }
+    if (ascii_iequals(trimmed, "it") || ascii_iequals(trimmed, "italian") ||
+        ascii_iequals(trimmed, "italiano")) {
+        language = Language::Italian;
+        custom_language_code.clear();
+        return;
+    }
+    if (ascii_iequals(trimmed, "en") || ascii_iequals(trimmed, "english")) {
+        language = Language::English;
+        custom_language_code.clear();
+        return;
+    }
+
+    const std::string normalized = normalize_custom_code(trimmed);
+    if (!normalized.empty()) {
+        language = Language::Custom;
+        custom_language_code = normalized;
+    }
 }
 
 Result<ForeverConfig> parse_forever_config(std::string_view raw_text) {
@@ -80,12 +142,7 @@ Result<ForeverConfig> parse_forever_config(std::string_view raw_text) {
                 }
                 out.format_version = parsed;
             } else if (ascii_iequals(key, "language")) {
-                if (ascii_iequals(val, "ja") || ascii_iequals(val, "jp") ||
-                    ascii_iequals(val, "japanese")) {
-                    out.language = Language::Japanese;
-                } else if (ascii_iequals(val, "en") || ascii_iequals(val, "english")) {
-                    out.language = Language::English;
-                }
+                out.set_language_from_code(val);
             } else if (ascii_iequals(key, "fullscreen")) {
                 if (ascii_iequals(val, "true") || ascii_iequals(val, "1") ||
                     ascii_iequals(val, "on") || ascii_iequals(val, "yes")) {
@@ -113,7 +170,7 @@ std::string serialize_forever_config(const ForeverConfig& cfg) {
     out += std::to_string(cfg.format_version);
     out += '\n';
     out += "language=";
-    out += (cfg.language == Language::Japanese ? "ja" : "en");
+    out.append(cfg.effective_language_code());
     out += '\n';
     out += "fullscreen=";
     out += (cfg.fullscreen ? "true" : "false");

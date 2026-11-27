@@ -6,11 +6,15 @@
 #include <string>
 #include <vector>
 
+#include "core/asset_source.hpp"
+#include "core/zip_archive.hpp"
 #include "test_harness.hpp"
 #include "translations/localization.hpp"
 #include "translations/original_text_map.hpp"
 #include "translations/text_keys.hpp"
 #include "translations/translations_en.hpp"
+#include "translations/translations_it.hpp"
+#include "translations/translations_ja_extra.hpp"
 
 namespace {
 
@@ -67,17 +71,70 @@ void write_pe_cstr(std::vector<std::uint8_t>& pe,
     pe[off + text.size()] = 0U;
 }
 
+[[nodiscard]] std::vector<std::uint8_t> build_store_zip(
+    const std::vector<std::pair<std::string, std::string>>& entries) {
+    std::vector<std::uint8_t> out;
+    std::vector<std::uint8_t> central;
+
+    for (const auto& [name, content] : entries) {
+        const std::vector<std::uint8_t> data(content.begin(), content.end());
+        const std::uint32_t crc = smashset::ZipArchive::crc32(data);
+        const auto local_off = static_cast<std::uint32_t>(out.size());
+        const auto nlen = static_cast<std::uint16_t>(name.size());
+        const auto dlen = static_cast<std::uint32_t>(data.size());
+
+        out.insert(out.end(), {0x50, 0x4B, 0x03, 0x04});
+        out.resize(out.size() + 26U, 0U);
+        write_u16(out, local_off + 4U, 20U);
+        write_u32(out, local_off + 14U, crc);
+        write_u32(out, local_off + 18U, dlen);
+        write_u32(out, local_off + 22U, dlen);
+        write_u16(out, local_off + 26U, nlen);
+        out.insert(out.end(), name.begin(), name.end());
+        out.insert(out.end(), data.begin(), data.end());
+
+        const std::size_t ch_off = central.size();
+        central.insert(central.end(), {0x50, 0x4B, 0x01, 0x02});
+        central.resize(central.size() + 42U, 0U);
+        write_u16(central, ch_off + 4U, 20U);
+        write_u16(central, ch_off + 6U, 20U);
+        write_u32(central, ch_off + 16U, crc);
+        write_u32(central, ch_off + 20U, dlen);
+        write_u32(central, ch_off + 24U, dlen);
+        write_u16(central, ch_off + 28U, nlen);
+        write_u32(central, ch_off + 42U, local_off);
+        central.insert(central.end(), name.begin(), name.end());
+    }
+
+    const auto cd_off = static_cast<std::uint32_t>(out.size());
+    const auto cd_sz = static_cast<std::uint32_t>(central.size());
+    out.insert(out.end(), central.begin(), central.end());
+    const std::size_t eocd = out.size();
+    out.insert(out.end(), {0x50, 0x4B, 0x05, 0x06});
+    out.resize(out.size() + 18U, 0U);
+    write_u16(out, eocd + 8U, static_cast<std::uint16_t>(entries.size()));
+    write_u16(out, eocd + 10U, static_cast<std::uint16_t>(entries.size()));
+    write_u32(out, eocd + 12U, cd_sz);
+    write_u32(out, eocd + 16U, cd_off);
+    return out;
+}
+
 }  // namespace
 
-TEST_CASE("Localization defaults to English and keeps TextKey alignment exact") {
+TEST_CASE("Localization defaults to English and keeps EN/IT/TextKey alignment exact") {
     smashset::Localization loc;
     CHECK(loc.language() == smashset::Language::English);
+    CHECK(loc.language_code() == "en");
     CHECK(loc.original_japanese_count() == 0U);
 
     for (std::uint16_t i = 0; i < static_cast<std::uint16_t>(smashset::TextKey::kCount); ++i) {
         const auto key = static_cast<smashset::TextKey>(i);
         CHECK(smashset::kEnglishTranslations[i].key == key);
+        CHECK(smashset::kItalianTranslations[i].key == key);
+        CHECK(!smashset::text_key_name(key).empty());
+        CHECK(smashset::parse_text_key(smashset::text_key_name(key)) == key);
         CHECK(!loc.get(smashset::Language::English, key).empty());
+        CHECK(!loc.get(smashset::Language::Italian, key).empty());
         CHECK(!loc.get(key).empty());
     }
 
@@ -87,15 +144,25 @@ TEST_CASE("Localization defaults to English and keeps TextKey alignment exact") 
               static_cast<std::size_t>(smashset::TextKey::kCount));
         CHECK(seen_keys.insert(ref.key).second);
     }
+
+    // Japanese extra engine UI labels stay distinct from original copyright VA strings.
+    for (const auto& extra : smashset::kJapaneseExtraTranslations) {
+        CHECK(seen_keys.count(extra.key) == 0U);
+        CHECK(!loc.get(smashset::Language::Japanese, extra.key).empty());
+    }
 }
 
-TEST_CASE("Localization format_stat safely renders integer placeholders") {
+TEST_CASE("Localization format_stat safely renders integer placeholders in EN and IT") {
     smashset::Localization loc;
     CHECK(loc.format_stat(smashset::TextKey::StatMaxStage, 12) == "  MAX STAGE [      12]");
     CHECK(loc.format_stat(smashset::TextKey::StatMaxScore, 0) == "  MAX SCORE [       0]");
+
+    CHECK(loc.set_language_by_code("it"));
+    CHECK(loc.language() == smashset::Language::Italian);
+    CHECK(loc.format_stat(smashset::TextKey::StatMaxStage, 12) == "  LIVELLO MAX [      12]");
 }
 
-TEST_CASE("Localization extracts VA strings from PE32 bytes and falls back to EN when missing") {
+TEST_CASE("Localization extracts VA strings, cycles EN->JA->IT, and loads external Lang files") {
     std::vector<std::uint8_t> pe = build_synthetic_pe32(0x00400000U, 0x0008B000U, 0x6000U);
     write_pe_cstr(pe, 0x00400000U, 0x0008B000U, 0x0048B88CU, "SYNTH_TITLE");
     write_pe_cstr(pe, 0x00400000U, 0x0008B000U, 0x0048FD40U, "SYNTH_PLAY_DESC");
@@ -111,10 +178,38 @@ TEST_CASE("Localization extracts VA strings from PE32 bytes and falls back to EN
     CHECK(loc.get(smashset::TextKey::TitleSimpleHeader) == "JP:SYNTH_TITLE");
     CHECK(loc.get(smashset::TextKey::DescTitlePlay) == "JP:SYNTH_PLAY_DESC");
     CHECK(loc.format_stat(smashset::TextKey::StatMaxStage, 42) == "JP:  STAGE [      42]");
-
-    // Keys without a VA override in the synthetic binary must still fall back cleanly to English.
-    CHECK(loc.get(smashset::TextKey::HintLangToggle) == "Language: F2 (EN/JA)");
+    // Non-original UI addition uses kJapaneseExtraTranslations cleanly.
+    CHECK(loc.get(smashset::TextKey::OptionLabelLanguage) == "\xE8\xA8\x80\xE8\xAA\x9E");
     CHECK(loc.get(smashset::TextKey::KeyItemHintAssign) == "Set Slot: 1 - 8");
+
+    CHECK(loc.toggle_language() == smashset::Language::Italian);
+    CHECK(loc.get(smashset::TextKey::DescTitleOption) == "[OPTION] Impostazioni Gioco e Lingua");
+    CHECK(loc.toggle_language() == smashset::Language::English);
+    CHECK(loc.get(smashset::TextKey::HintLangToggle) == "Language: F2");
+
+    // Load external Lang/es.txt from ZipAssetSource with BOM and comments.
+    const std::string es_text =
+        "\xEF\xBB\xBF# Community Spanish sample\n"
+        "@name = Espa\xC3\xB1ol\n"
+        "DescTitlePlay=[PLAY] Rompebloques (1P)\n"
+        "StatMaxStage=  NIVEL [%8d]\n";
+    auto zip_res = smashset::ZipArchive::open(build_store_zip({{"Lang/es.txt", es_text}}));
+    REQUIRE(zip_res.ok());
+    const smashset::ZipAssetSource src(std::move(zip_res.value()), "mem.zip");
+    CHECK(loc.load_external_languages_from_source(src) == 1U);
+    CHECK(loc.available_language_count() == 4U);
+
+    REQUIRE(loc.set_language_by_code("es"));
+    CHECK(loc.language() == smashset::Language::Custom);
+    CHECK(loc.language_code() == "es");
+    CHECK(loc.language_display_name() == "Espa\xC3\xB1ol");
+    CHECK(loc.get(smashset::TextKey::DescTitlePlay) == "[PLAY] Rompebloques (1P)");
+    CHECK(loc.format_stat(smashset::TextKey::StatMaxStage, 7) == "  NIVEL [       7]");
+    // Missing key in custom file falls back cleanly to English.
+    CHECK(loc.get(smashset::TextKey::HintBack) == "Back: ESC");
+
+    loc.cycle_language(+1);
+    CHECK(loc.language() == smashset::Language::English);
 }
 
 TEST_CASE("Localization handles invalid or truncated PE buffers gracefully") {

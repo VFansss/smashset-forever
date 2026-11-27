@@ -56,19 +56,17 @@
 - [x] Implement a pure Python 3 standard-library CLI & interactive orchestrator at repo root ([`build.py`](../build.py), zero `pip` dependencies via declarative `argparse`, `@dataclass`, and optional TTY menu):
   - [x] Fast selective local builds or matrix (`--target win|linux|macos|wasm|android|all`, `-c debug|release|both`, `test`, `smoke`, `sync`, `info --link-type`).
   - [x] Version stamping & bump helper (`bump` / `sync`) updating `CMakeLists.txt` (dynamically via `config/project_info.json`) and docs consistently (`web/` and `android/` ready for Phase A-1 / A-3).
-  - [x] Produce 100% **asset-free** public distributable packages by default (`--package` -> `dist/`, compatible with AGPLv3 and freeware redistribution rules).
+  - [x] Produce 100% **asset-free** public distributable packages by default (`--package` -&gt; `dist/`, compatible with AGPLv3 and freeware redistribution rules).
   - [x] Provide an explicit opt-in `--private-bundle <zip|dir>` flag generating personal standalone builds strictly inside gitignored `build/private/` (never writing original bytes into `src/` or Git, marked `PRIVATE BUILD — DO NOT REDISTRIBUTE`).
 - [x] Unify asset loading behind `IAssetSource` / VFS (`read_bytes(rel_path)`): directory on disk, user-supplied `.zip` at first run (via portable in-memory ZIP reader), or opt-in private bundle — preserving single runtime extraction logic for BMP/WAV/MIDI/`Palette`/stage patterns/249 JA strings across PC, WASM, and Android.
 - [x] Establish monorepo top-level layout (`config/`, `tools/`, `src/{core,game,translations,platform}`, `web/`, `android/`, `packaging/`, `tests/`).
 
-### 0 - Platform parity
+### 0 - Platform parity (Complete)
 
-- [ ] Replace Win32 CP932 (`MultiByteToWideChar(932)`) Shift-JIS decoder with a portable Shift-JIS -&gt; UTF-8 lookup table so runtime Japanese extraction from `SmashSet.exe` works cleanly across all platforms (including extracting window icon at runtime on desktop targets).
-  - [ ] Don't: let the "build script" extract/ship copyrighted assets into public release binaries or `src/`
-- [ ] Expand localization pipeline: support external translation files, additional community languages (e.g., Italian) + extra original non-game JA labels kept separate from copyright strings, and a persistent `LANGUAGE` selector inside `OptionScene` stored in `Save/forever.dat` without altering the 13-byte `Save/GameData.sav` layout.
-  - [ ] Use forever.dat new savefile to store preferred language, if changes at least once
-- [ ] Replace Windows-only GDI `"ＭＳ ゴシック"` text renderer (`Win32GdiTextRenderer`) with a portable software Japanese/Unicode rasterizer (e.g., Public Domain 16x16 bitmap font or `stb_truetype` font bundle) for Linux, macOS, Browser (Emscripten/WASM), and Android.
-- [ ] Replace Windows-only MCI worker-thread music player (`Win32MidiMusicPlayer`) with a portable in-memory MIDI/audio synthesizer behind `IMusicPlayer` for Linux, macOS, Browser (Emscripten/WASM), and Android.
+- [x] Replace Win32 CP932 (`MultiByteToWideChar(932)`) Shift-JIS decoder with a portable Shift-JIS -&gt; UTF-8 lookup table (`src/core/shift_jis.cpp` via `tools/generate_cp932_table.py`) so runtime Japanese extraction from `SmashSet.exe` works identically across all platforms (including extracting the PE32 window icon at runtime via `src/core/pe_icon.cpp` on desktop targets).
+- [x] Expand localization pipeline: built-in **Italian (`it`)** translation (`src/translations/translations_it.hpp`), separate non-game **Japanese extra UI labels** (`src/translations/translations_ja_extra.hpp`), external `Lang/*.txt` / `Lang/*.lang` translation loading via `IAssetSource` / disk, `F2` / `Language` row cycling inside `OptionScene`, and `Save/forever.dat` persistence without altering the 13-byte `Save/GameData.sav` layout.
+- [x] Keep native Windows `"ＭＳ ゴシック"` GDI renderer (`Win32GdiTextRenderer`) on Windows by default while implementing a portable software Unicode/Japanese/Italian rasterizer (`SoftwareTextRenderer` backed by compressed GNU Unifont JP `16.0.04` in `src/core/unifont_jp_data.cpp`, with opt-in `--software-text` on Windows) for Linux, macOS, Browser (Emscripten/WASM), and Android.
+- [x] Keep native Win32 MCI sequencer (`Win32MidiMusicPlayer`) on Windows by default while implementing a portable in-memory General MIDI synthesizer (`MidiSynthesizer` + `SdlMidiMusicPlayer` via `SDL_AudioStream`, with opt-in `--synth-midi` on Windows) for Linux, macOS, Browser (Emscripten/WASM), and Android.
 
 ### 1 - WASM/Browser (Complete)
 

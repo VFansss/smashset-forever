@@ -49,21 +49,6 @@ constexpr std::array<std::pair<int, int>, 8> kOutlineOffsets{{
     return out;
 }
 
-[[nodiscard]] std::string wide_to_utf8(std::wstring_view wide) {
-    if (wide.empty()) {
-        return {};
-    }
-    const int needed = WideCharToMultiByte(
-        CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    if (needed <= 0) {
-        return {};
-    }
-    std::string out(static_cast<std::size_t>(needed), '\0');
-    WideCharToMultiByte(
-        CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), needed, nullptr, nullptr);
-    return out;
-}
-
 class Win32GdiTextRenderer final : public ITextRenderer {
 public:
     Win32GdiTextRenderer() {
@@ -270,11 +255,6 @@ private:
 
 std::unique_ptr<ITextRenderer> create_platform_text_renderer() {
     return std::make_unique<Win32GdiTextRenderer>();
-}
-
-std::string decode_shift_jis_to_utf8(std::string_view raw_cp932) {
-    constexpr UINT kCodePageShiftJis = 932U;
-    return wide_to_utf8(multibyte_to_wide(kCodePageShiftJis, raw_cp932));
 }
 
 }  // namespace smashset::platform

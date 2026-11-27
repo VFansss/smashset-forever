@@ -170,6 +170,8 @@ TEST_CASE("Gamepad START confirms menus without quitting, toggles pause in Trial
     REQUIRE(cfg_ja.ok());
     CHECK(cfg_ja.value().language == smashset::Language::Japanese);
     tap_p1_pad(eng, [](auto& p) { p.lang_toggle = true; }, true);
+    CHECK(eng.language() == smashset::Language::Italian);
+    tap_p1_pad(eng, [](auto& p) { p.lang_toggle = true; }, true);
     CHECK(eng.language() == smashset::Language::English);
 
     // START on Title confirms active item (PLAY -> PlayModeSelect) and NEVER quits.

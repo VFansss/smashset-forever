@@ -66,7 +66,16 @@ public:
     }
     void set_language(Language lang) {
         localization_.set_language(lang);
+        forever_config_.set_language_from_code(localization_.language_code());
         session_.refresh_description(ranking_, key_item_set_, localization_);
+    }
+    bool set_language_by_code(std::string_view code) {
+        if (!localization_.set_language_by_code(code)) {
+            return false;
+        }
+        forever_config_.set_language_from_code(localization_.language_code());
+        session_.refresh_description(ranking_, key_item_set_, localization_);
+        return true;
     }
 
     /// One-way debug unlock activation: unlocks all modes/key items in RAM and disables disk saves.

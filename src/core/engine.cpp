@@ -163,13 +163,18 @@ void Engine::init_from_configured_sources(std::uint32_t rng_seed,
             localization_.load_original_japanese_from_bytes(exe_bytes.value(), sjis_decoder);
             stage_patterns_ = load_stage_patterns_from_bytes(exe_bytes.value());
         }
+
+        (void)localization_.load_external_languages_from_source(*asset_source_);
     }
 
     if (save_locator_.has_value()) {
+        if (const auto lang_dir = save_locator_->resolve("Lang"); lang_dir.has_value()) {
+            (void)localization_.load_external_languages_from_directory(*lang_dir);
+        }
         if (const auto path = save_locator_->resolve("Save/forever.dat"); path.has_value()) {
             if (auto res = load_forever_config_from_file(*path); res.ok()) {
                 forever_config_ = res.value();
-                localization_.set_language(forever_config_.language);
+                (void)localization_.set_language_by_code(forever_config_.effective_language_code());
             }
         }
         if (const auto path = save_locator_->resolve("Save/GameData.sav"); path.has_value()) {
@@ -252,7 +257,7 @@ void Engine::init_synthetic(MenuAssets assets,
     key_item_set_ = key_item_set;
     forever_config_ = default_forever_config();
     localization_ = std::move(localization);
-    forever_config_.language = localization_.language();
+    forever_config_.set_language_from_code(localization_.language_code());
     key_tracker_.reset();
     pending_audio_.clear();
     session_.init(assets_, game_data_, localization_, rng_seed, pending_audio_);
@@ -281,7 +286,7 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
                                         key_item_set_);
     }
     if (requests.save_forever_config) {
-        forever_config_.language = localization_.language();
+        forever_config_.set_language_from_code(localization_.language_code());
         (void)save_forever_config_to_file(resolve_save_write_path(*save_locator_, "forever.dat"),
                                           forever_config_);
     }
@@ -307,7 +312,7 @@ void Engine::flush_persistent_saves() {
                                   key_config_);
     (void)save_key_item_set_to_file(resolve_save_write_path(*save_locator_, "KeyItemSet.sav"),
                                     key_item_set_);
-    forever_config_.language = localization_.language();
+    forever_config_.set_language_from_code(localization_.language_code());
     (void)save_forever_config_to_file(resolve_save_write_path(*save_locator_, "forever.dat"),
                                       forever_config_);
 }
