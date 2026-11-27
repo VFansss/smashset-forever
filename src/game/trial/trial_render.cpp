@@ -211,7 +211,8 @@ void TrialSession::render(Framebuffer& fb,
                           const GameplayAssets& gameplay_assets,
                           const GameData& game_data,
                           const KeyItemSet& key_items,
-                          ITextRenderer* text_renderer) const noexcept {
+                          ITextRenderer* text_renderer,
+                          std::optional<std::size_t> highlighted_hotbar_slot) const noexcept {
     fb.clear(Color32{0, 0, 0, 255});
 
     const bool simple_mode = game_data.is_simple_mode();
@@ -253,6 +254,7 @@ void TrialSession::render(Framebuffer& fb,
             }
         }
     }
+    draw_hotbar_slot_highlight(fb, highlighted_hotbar_slot);
 
     // HUD: STAGE, SCORE, SPEED (origin 440, 70; FontM1 normal, FontM2 flashing 20f).
     if (gameplay_assets.font_m1.valid()) {

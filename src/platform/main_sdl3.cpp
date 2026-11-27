@@ -21,6 +21,7 @@
 #include "core/types.hpp"
 #include "platform/audio/music_player.hpp"
 #include "platform/audio/sound_player.hpp"
+#include "platform/input/sdl_gamepad_manager.hpp"
 #include "platform/text/text_renderer_factory.hpp"
 #include "translations/original_text_map.hpp"
 #include "translations/text_keys.hpp"
@@ -45,7 +46,7 @@ struct AppContext {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     SDL_Texture* texture = nullptr;
-    std::array<SDL_Gamepad*, 2> gamepads{nullptr, nullptr};
+    smashset::platform::SdlGamepadManager gamepad_manager;
 
     smashset::Engine engine;
     smashset::InputState input;
@@ -269,75 +270,6 @@ std::size_t preload_sound_effects(const smashset::Engine& engine,
     return loaded;
 }
 
-void attach_gamepad(AppContext& ctx, SDL_JoystickID id) noexcept {
-    for (SDL_Gamepad* existing : ctx.gamepads) {
-        if (existing != nullptr && SDL_GetGamepadID(existing) == id) {
-            return;
-        }
-    }
-    for (SDL_Gamepad*& slot : ctx.gamepads) {
-        if (slot == nullptr) {
-            slot = SDL_OpenGamepad(id);
-            return;
-        }
-    }
-}
-
-void detach_gamepad(AppContext& ctx, SDL_JoystickID id) noexcept {
-    for (SDL_Gamepad*& slot : ctx.gamepads) {
-        if (slot != nullptr && SDL_GetGamepadID(slot) == id) {
-            SDL_CloseGamepad(slot);
-            slot = nullptr;
-            return;
-        }
-    }
-}
-
-void open_initial_gamepads(AppContext& ctx) noexcept {
-    int count = 0;
-    SDL_JoystickID* ids = SDL_GetGamepads(&count);
-    if (ids == nullptr) {
-        return;
-    }
-    for (int i = 0; i < count; ++i) {
-        attach_gamepad(ctx, ids[i]);
-    }
-    SDL_free(ids);
-}
-
-void close_all_gamepads(AppContext& ctx) noexcept {
-    for (SDL_Gamepad*& slot : ctx.gamepads) {
-        if (slot != nullptr) {
-            SDL_CloseGamepad(slot);
-            slot = nullptr;
-        }
-    }
-}
-
-void poll_gamepads(AppContext& ctx) noexcept {
-    constexpr int kAxisDeadzone = 16000;
-    for (std::size_t i = 0; i < ctx.gamepads.size(); ++i) {
-        smashset::PlayerPadInput& pad = ctx.input.pads[i];
-        pad = smashset::PlayerPadInput{};
-        SDL_Gamepad* gp = ctx.gamepads[i];
-        if (gp == nullptr) {
-            continue;
-        }
-        const Sint16 lx = SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX);
-        const Sint16 ly = SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTY);
-        pad.up = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP) || (ly < -kAxisDeadzone);
-        pad.down = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || (ly > kAxisDeadzone);
-        pad.left = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || (lx < -kAxisDeadzone);
-        pad.right = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || (lx > kAxisDeadzone);
-        pad.action = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_SOUTH) ||
-                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_WEST) ||
-                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_NORTH);
-        pad.cancel = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_EAST) ||
-                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_START) ||
-                     SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_BACK);
-    }
-}
-
 void render_loading_splash(SDL_Renderer* renderer) noexcept {
     if (renderer == nullptr) {
         return;
@@ -410,11 +342,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 
     render_loading_splash(ctx->renderer);
 
-    if (SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
-        open_initial_gamepads(*ctx);
-    } else {
-        SDL_Log("SDL gamepad unavailable (%s); continuing with keyboard.", SDL_GetError());
-    }
+    (void)ctx->gamepad_manager.init();
 
     const bool want_audio =
         !opts.no_audio && (!opts.smoke_frames.has_value() || opts.play_midi);
@@ -564,10 +492,15 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             }
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
-            attach_gamepad(*ctx, event->gdevice.which);
-            break;
         case SDL_EVENT_GAMEPAD_REMOVED:
-            detach_gamepad(*ctx, event->gdevice.which);
+            ctx->gamepad_manager.handle_event(*event);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            ctx->input.keys.fill(false);
+            ctx->mouse_left_held = false;
+            ctx->mouse_right_held = false;
+            ctx->mouse_left_pending = false;
+            ctx->mouse_right_pending = false;
             break;
         default:
             break;
@@ -587,7 +520,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     ctx->last_ticks_ns = now_ns;
     ctx->accumulator_ns += frame_delta_ns;
 
-    poll_gamepads(*ctx);
+    ctx->gamepad_manager.poll(ctx->input.pads);
 
     const auto step_once = [&]() {
         ctx->input.mouse_left = ctx->mouse_left_held || ctx->mouse_left_pending;
@@ -667,7 +600,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
     if (ctx->applied_fullscreen) {
         SDL_ShowCursor();
     }
-    close_all_gamepads(*ctx);
+    ctx->gamepad_manager.shutdown();
 
     if (ctx->sound_player) {
         ctx->sound_player->stop_all();

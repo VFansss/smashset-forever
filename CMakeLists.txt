@@ -82,6 +82,7 @@ if(SMASHSET_BUILD_APP)
         src/platform/audio/null_music_player.cpp
         src/platform/audio/null_sound_player.cpp
         src/platform/audio/sdl_sound_player.cpp
+        src/platform/input/sdl_gamepad_manager.cpp
         src/platform/text/null_text_renderer.cpp
     )
     if(WIN32)
@@ -119,6 +120,7 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_forever_config.cpp
         tests/test_framebuffer.cpp
         tests/test_game_data.cpp
+        tests/test_gamepad_support.cpp
         tests/test_input.cpp
         tests/test_key_config.cpp
         tests/test_key_item_set.cpp

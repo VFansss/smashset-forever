@@ -84,6 +84,10 @@ public:
     [[nodiscard]] bool debug_spinner_enabled() const noexcept {
         return session_.debug_spinner_enabled();
     }
+    [[nodiscard]] std::size_t pad_hotbar_slot() const noexcept { return pad_hotbar_slot_; }
+    [[nodiscard]] bool pad_hotbar_cursor_visible() const noexcept {
+        return pad_hotbar_cursor_visible_;
+    }
 
     [[nodiscard]] SceneId current_scene() const noexcept { return session_.current_scene(); }
     [[nodiscard]] std::size_t current_cursor() const noexcept { return session_.current_cursor(); }
@@ -137,6 +141,8 @@ public:
         std::string_view relative_path) const;
 
 private:
+    void apply_gamepad_inputs(const InputState& input,
+                              std::array<bool, kKeyboardKeyCount>& raw_keys);
     void flush_save_requests(const SessionSaveRequests& requests);
     void render_diagnostic_fallback() noexcept;
 
@@ -156,6 +162,9 @@ private:
     KeyStateTracker key_tracker_;
     MenuSession session_;
     std::vector<AudioCommand> pending_audio_;
+    std::array<PlayerPadInput, 2> prev_pads_{};
+    std::size_t pad_hotbar_slot_ = 0;
+    bool pad_hotbar_cursor_visible_ = false;
     std::uint64_t tick_count_ = 0;
     bool assets_loaded_ = false;
     bool prev_mouse_left_ = false;

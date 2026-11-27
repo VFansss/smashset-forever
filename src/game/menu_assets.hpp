@@ -6,6 +6,7 @@
 
 #include "core/bitmap_font.hpp"
 #include "core/bmp_loader.hpp"
+#include "core/framebuffer.hpp"
 #include "core/key_item_set.hpp"
 
 namespace smashset {
@@ -58,5 +59,29 @@ struct MenuAssets {
                menu_fonts[1].valid() && mini_font.valid() && resolve_bg_tile(0) != nullptr;
     }
 };
+
+/// Draws a high-contrast selection frame around the active Key Item hotbar slot for gamepad users.
+inline void draw_hotbar_slot_highlight(Framebuffer& fb,
+                                       std::optional<std::size_t> highlighted_slot) noexcept {
+    if (!highlighted_slot.has_value() || *highlighted_slot >= kKeyItemSlotCount) {
+        return;
+    }
+    const std::size_t slot = *highlighted_slot;
+    const std::int32_t gap = (slot >= 4U) ? 15 : 0;
+    const std::int32_t slot_x = 330 + gap + static_cast<std::int32_t>(slot) * 36;
+    constexpr std::int32_t kSlotY = 16;
+    constexpr Color32 kBorderShadow{0, 0, 0, 255};
+    constexpr Color32 kBorderHighlight{255, 255, 80, 255};
+
+    fb.fill_rect(Rect{slot_x - 3, kSlotY - 3, 42, 1}, kBorderShadow);
+    fb.fill_rect(Rect{slot_x - 3, kSlotY + 38, 42, 1}, kBorderShadow);
+    fb.fill_rect(Rect{slot_x - 3, kSlotY - 3, 1, 42}, kBorderShadow);
+    fb.fill_rect(Rect{slot_x + 38, kSlotY - 3, 1, 42}, kBorderShadow);
+
+    fb.fill_rect(Rect{slot_x - 2, kSlotY - 2, 40, 2}, kBorderHighlight);
+    fb.fill_rect(Rect{slot_x - 2, kSlotY + 36, 40, 2}, kBorderHighlight);
+    fb.fill_rect(Rect{slot_x - 2, kSlotY - 2, 2, 40}, kBorderHighlight);
+    fb.fill_rect(Rect{slot_x + 36, kSlotY - 2, 2, 40}, kBorderHighlight);
+}
 
 }  // namespace smashset

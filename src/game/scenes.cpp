@@ -1365,7 +1365,8 @@ void MenuSession::render_key_item(Framebuffer& fb,
                                   const GameData& game_data,
                                   const KeyItemSet& key_items,
                                   const Localization& localization,
-                                  ITextRenderer* text_renderer) const noexcept {
+                                  ITextRenderer* text_renderer,
+                                  std::optional<std::size_t> highlighted_hotbar_slot) const noexcept {
     // Scene ID 6 omits Panel2 (0x0043ebc8).
     bg_.render(fb, assets, false, game_data.is_simple_mode());
     log_.render(fb, assets.mini_font, text_renderer);
@@ -1386,6 +1387,7 @@ void MenuSession::render_key_item(Framebuffer& fb,
                 fb, assets.mini_font, slot_x, kSlotY, key_items.owned_counts[u_idx]);
         }
     }
+    draw_hotbar_slot_highlight(fb, highlighted_hotbar_slot);
 
     // Isometric felt floor grid (21 cols x 11 rows) matching CField::Draw (0x0041377c, 0x004346c2).
     for (std::int32_t col = 0; col < kFloorGridCols; ++col) {
@@ -1513,7 +1515,8 @@ void MenuSession::render(Framebuffer& fb,
                          const ForeverConfig& forever_config,
                          const KeyItemSet& key_items,
                          const Localization& localization,
-                         ITextRenderer* text_renderer) const noexcept {
+                         ITextRenderer* text_renderer,
+                         std::optional<std::size_t> highlighted_hotbar_slot) const noexcept {
     fb.clear(Color32{0, 0, 0, 255});
 
     switch (scene_) {
@@ -1521,13 +1524,25 @@ void MenuSession::render(Framebuffer& fb,
             render_option(fb, assets, game_data, forever_config, localization, text_renderer);
             break;
         case SceneId::KeyItem:
-            render_key_item(fb, assets, game_data, key_items, localization, text_renderer);
+            render_key_item(fb,
+                            assets,
+                            game_data,
+                            key_items,
+                            localization,
+                            text_renderer,
+                            highlighted_hotbar_slot);
             break;
         case SceneId::KeyConf:
             render_key_conf(fb, assets, game_data, localization, text_renderer);
             break;
         case SceneId::Trial:
-            trial_.render(fb, assets, gameplay_assets, game_data, key_items, text_renderer);
+            trial_.render(fb,
+                          assets,
+                          gameplay_assets,
+                          game_data,
+                          key_items,
+                          text_renderer,
+                          highlighted_hotbar_slot);
             break;
         case SceneId::VsGame:
             vs_.render(

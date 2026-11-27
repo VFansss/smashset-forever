@@ -121,6 +121,9 @@ void Engine::init(std::optional<std::filesystem::path> data_root,
                   Localization::ShiftJisDecoder sjis_decoder) {
     tick_count_ = 0;
     assets_loaded_ = false;
+    prev_pads_ = {};
+    pad_hotbar_slot_ = 0;
+    pad_hotbar_cursor_visible_ = false;
     prev_mouse_left_ = false;
     prev_mouse_right_ = false;
     shutdown_flushed_ = false;
@@ -192,6 +195,9 @@ void Engine::init_synthetic(MenuAssets assets,
                             KeyItemSet key_item_set,
                             std::optional<std::filesystem::path> writable_save_root) {
     tick_count_ = 0;
+    prev_pads_ = {};
+    pad_hotbar_slot_ = 0;
+    pad_hotbar_cursor_visible_ = false;
     prev_mouse_left_ = false;
     prev_mouse_right_ = false;
     shutdown_flushed_ = false;
@@ -263,6 +269,103 @@ void Engine::shutdown() {
     (void)save_key_config_to_file(resolve_save_write_path(*locator_, "KeyConf.sav"), key_config_);
 }
 
+void Engine::apply_gamepad_inputs(const InputState& input,
+                                  std::array<bool, kKeyboardKeyCount>& raw_keys) {
+    const PlayerPadInput& p1 = input.pads[0];
+    const PlayerPadInput& p2 = input.pads[1];
+    const PlayerPadInput& prev1 = prev_pads_[0];
+    const PlayerPadInput& prev2 = prev_pads_[1];
+
+    const auto rising = [](bool cur, bool prev) noexcept { return cur && !prev; };
+
+    if (p1.connected || p2.connected || rising(p1.hotbar_prev, prev1.hotbar_prev) ||
+        rising(p1.hotbar_next, prev1.hotbar_next) || rising(p1.hotbar_use, prev1.hotbar_use)) {
+        pad_hotbar_cursor_visible_ = true;
+    }
+
+    if (p1.cancel || p2.cancel) {
+        raw_keys[dik::kEscape] = true;
+    }
+
+    if (session_.is_capturing_key_conf()) {
+        prev_pads_ = input.pads;
+        return;
+    }
+
+    const auto apply_axes_and_action = [&](const PlayerPadInput& pad, const PlayerKeyBindings& dst) {
+        if (pad.up) {
+            raw_keys[dst.up] = true;
+        }
+        if (pad.down) {
+            raw_keys[dst.down] = true;
+        }
+        if (pad.left) {
+            raw_keys[dst.left] = true;
+        }
+        if (pad.right) {
+            raw_keys[dst.right] = true;
+        }
+        if (pad.action) {
+            raw_keys[dst.action[0]] = true;
+        }
+    };
+    apply_axes_and_action(p1, key_config_.p1);
+    apply_axes_and_action(p2, key_config_.p2);
+
+    if (rising(p1.lang_toggle, prev1.lang_toggle) || rising(p2.lang_toggle, prev2.lang_toggle)) {
+        raw_keys[dik::kF2] = true;
+    }
+
+    const SceneId scene = session_.current_scene();
+    if (rising(p1.pause, prev1.pause) || rising(p2.pause, prev2.pause)) {
+        const bool in_trial_active =
+            (scene == SceneId::Trial) &&
+            (session_.trial_session().phase() == TrialPhase::Playing ||
+             session_.trial_session().phase() == TrialPhase::PausedAbort);
+        const bool in_vs_active =
+            (scene == SceneId::VsGame) &&
+            (session_.vs_session().phase() == VsPhase::Playing ||
+             session_.vs_session().phase() == VsPhase::PausedAbort);
+        if (in_trial_active || in_vs_active || scene == SceneId::KeyItem) {
+            raw_keys[dik::kEscape] = true;
+        } else {
+            raw_keys[dik::kReturn] = true;
+        }
+    }
+
+    if (scene == SceneId::Trial && session_.trial_session().phase() == TrialPhase::Playing) {
+        const bool prev_slot = rising(p1.hotbar_prev, prev1.hotbar_prev);
+        const bool next_slot = rising(p1.hotbar_next, prev1.hotbar_next);
+        if (prev_slot && !next_slot) {
+            pad_hotbar_slot_ = (pad_hotbar_slot_ + kKeyItemSlotCount - 1U) % kKeyItemSlotCount;
+            pending_audio_.push_back(AudioCommand::play_sfx(SfxId::Pi));
+        } else if (next_slot && !prev_slot) {
+            pad_hotbar_slot_ = (pad_hotbar_slot_ + 1U) % kKeyItemSlotCount;
+            pending_audio_.push_back(AudioCommand::play_sfx(SfxId::Pi));
+        }
+        if (rising(p1.hotbar_use, prev1.hotbar_use)) {
+            raw_keys[static_cast<std::uint8_t>(dik::k1 + pad_hotbar_slot_)] = true;
+        }
+    } else if (scene == SceneId::KeyItem) {
+        const bool prev_slot =
+            rising(p1.hotbar_prev, prev1.hotbar_prev) || rising(p1.left, prev1.left);
+        const bool next_slot =
+            rising(p1.hotbar_next, prev1.hotbar_next) || rising(p1.right, prev1.right);
+        if (prev_slot && !next_slot) {
+            pad_hotbar_slot_ = (pad_hotbar_slot_ + kKeyItemSlotCount - 1U) % kKeyItemSlotCount;
+            pending_audio_.push_back(AudioCommand::play_sfx(SfxId::Select));
+        } else if (next_slot && !prev_slot) {
+            pad_hotbar_slot_ = (pad_hotbar_slot_ + 1U) % kKeyItemSlotCount;
+            pending_audio_.push_back(AudioCommand::play_sfx(SfxId::Select));
+        }
+        if (rising(p1.hotbar_use, prev1.hotbar_use) || rising(p1.action, prev1.action)) {
+            raw_keys[static_cast<std::uint8_t>(dik::k1 + pad_hotbar_slot_)] = true;
+        }
+    }
+
+    prev_pads_ = input.pads;
+}
+
 void Engine::tick(const InputState& input) {
     ++tick_count_;
     if (game_data_.play_time_frames < std::numeric_limits<std::int32_t>::max()) {
@@ -288,31 +391,11 @@ void Engine::tick(const InputState& input) {
     if (input.confirm) {
         raw_keys[dik::kReturn] = true;
     }
-    if (input.cancel || input.pads[0].cancel || input.pads[1].cancel) {
+    if (input.cancel) {
         raw_keys[dik::kEscape] = true;
     }
 
-    if (!session_.is_capturing_key_conf()) {
-        const auto apply_pad = [&](const PlayerPadInput& pad, const PlayerKeyBindings& dst) {
-            if (pad.up) {
-                raw_keys[dst.up] = true;
-            }
-            if (pad.down) {
-                raw_keys[dst.down] = true;
-            }
-            if (pad.left) {
-                raw_keys[dst.left] = true;
-            }
-            if (pad.right) {
-                raw_keys[dst.right] = true;
-            }
-            if (pad.action) {
-                raw_keys[dst.action[0]] = true;
-            }
-        };
-        apply_pad(input.pads[0], key_config_.p1);
-        apply_pad(input.pads[1], key_config_.p2);
-    }
+    apply_gamepad_inputs(input, raw_keys);
 
     const bool mouse_left_clicked = input.mouse_left && !prev_mouse_left_;
     const bool mouse_right_clicked = input.mouse_right && !prev_mouse_right_;
@@ -346,6 +429,8 @@ void Engine::tick(const InputState& input) {
 
 void Engine::render() {
     if (assets_loaded_) {
+        const std::optional<std::size_t> highlighted_slot =
+            pad_hotbar_cursor_visible_ ? std::optional<std::size_t>(pad_hotbar_slot_) : std::nullopt;
         session_.render(framebuffer_,
                         assets_,
                         gameplay_assets_,
@@ -353,7 +438,8 @@ void Engine::render() {
                         forever_config_,
                         key_item_set_,
                         localization_,
-                        text_renderer_);
+                        text_renderer_,
+                        highlighted_slot);
         return;
     }
     render_diagnostic_fallback();

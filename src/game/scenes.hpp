@@ -115,7 +115,8 @@ public:
                 const ForeverConfig& forever_config,
                 const KeyItemSet& key_items,
                 const Localization& localization,
-                ITextRenderer* text_renderer = nullptr) const noexcept;
+                ITextRenderer* text_renderer = nullptr,
+                std::optional<std::size_t> highlighted_hotbar_slot = std::nullopt) const noexcept;
 
     void refresh_description(const RankingData& ranking,
                              const KeyItemSet& key_items,
@@ -303,7 +304,8 @@ private:
                          const GameData& game_data,
                          const KeyItemSet& key_items,
                          const Localization& localization,
-                         ITextRenderer* text_renderer) const noexcept;
+                         ITextRenderer* text_renderer,
+                         std::optional<std::size_t> highlighted_hotbar_slot) const noexcept;
 
     void render_key_conf(Framebuffer& fb,
                          const MenuAssets& assets,

@@ -29,12 +29,18 @@ struct Rect {
 };
 
 struct PlayerPadInput {
+    bool connected = false;
     bool up = false;
     bool down = false;
     bool left = false;
     bool right = false;
-    bool action = false;  // Button 0 (Confirm / Aim Sight)
-    bool cancel = false;  // Button 1 (Cancel / Back / Pause)
+    bool action = false;       // A / Cross / Y (Confirm / Aim Sight / Equip in KeyItem)
+    bool cancel = false;       // B / Circle (Back / Cancel / Pause)
+    bool pause = false;        // START (Confirm in menus, Pause/Resume in gameplay, Save in KeyItem)
+    bool hotbar_prev = false;  // LB / L1 (Previous Key Item hotbar slot 1-8)
+    bool hotbar_next = false;  // RB / R1 (Next Key Item hotbar slot 1-8)
+    bool hotbar_use = false;   // X / Square / RT (Use active slot in Trial, Equip in KeyItem)
+    bool lang_toggle = false;  // BACK / Select (Live EN/JA toggle, equivalent to F2)
 
     bool operator==(const PlayerPadInput&) const = default;
 };

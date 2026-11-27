@@ -71,7 +71,8 @@ public:
                 const GameplayAssets& gameplay_assets,
                 const GameData& game_data,
                 const KeyItemSet& key_items,
-                ITextRenderer* text_renderer = nullptr) const noexcept;
+                ITextRenderer* text_renderer = nullptr,
+                std::optional<std::size_t> highlighted_hotbar_slot = std::nullopt) const noexcept;
 
     // Inspection & cheat accessors for headless simulation tests and host hooks.
     void set_infinite_items(bool enabled) noexcept { infinite_items_ = enabled; }

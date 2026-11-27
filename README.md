@@ -62,7 +62,14 @@ Useful CLI options:
 - `--no-audio`: Disable both MIDI BGM and SDL3 SFX playback.
 
 ### Controls, Gamepads & Debug Overlays
-- **2-Player Gamepad Support**: Plug in up to two controllers via SDL3's cross-platform Gamepad API (works across Windows, Linux, macOS, Browser/WASM, and Android). D-pad or Left Stick moves cursor/paddle, `A`/`X`/`Y` confirms or toggles Aim Sight, and `B`/`Start`/`Back` pauses/cancels.
+- **Keyboard-Free 2-Player Gamepad Support**: Plug in up to two controllers via `SdlGamepadManager` (`src/platform/input/sdl_gamepad_manager.cpp`, powered by SDL3's cross-platform Gamepad API for **Windows, Linux, macOS, Browser/WASM, and Android** with hot-plug and automatic focus-loss input clearing):
+  - **D-Pad / Left Stick**: Move menu cursor, aim sight, or paddle (and cycle slots `1`–`8` inside `KEY-ITEM` left/right).
+  - **A / Y (South / North)**: Confirm menu option, toggle Aim Sight / launch serve, or assign Key Item in `KEY-ITEM`.
+  - **B (East)**: Cancel / go back / pause.
+  - **START**: Confirm in menus, Pause/Resume during Trial/VS gameplay, or Save & Exit in `KEY-ITEM`.
+  - **LB / RB (Left / Right Shoulder)**: Cycle selected Key Item hotbar slot `1`–`8` (renders a yellow highlight frame around the active slot when a gamepad is connected).
+  - **X / RT (West / Right Trigger)**: Use the highlighted hotbar Key Item in Trial mode (or assign/toggle slot in `KEY-ITEM`).
+  - **SELECT / BACK**: Toggle live `EN` / `JA` language (equivalent to `F2`).
 - **Full Screen Mode**: Toggle `OPTION -> Full Screen` in-game (saved in `Save/forever.dat` without touching original `.sav` files); fullscreen automatically hides the mouse cursor.
 - **Global Diagnostic Overlays & Easter Egg** (matching `SmashSet.exe`):
   - `Right Alt + Numpad 1`: Toggle live `FPS : <N>` counter at `(550, 20)`.
