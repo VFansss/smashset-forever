@@ -37,6 +37,7 @@
 
 - [x] Stop active stage BGM upon stage clear so `Clear.wav` plays cleanly without overlap, and restart the next stage's BGM from position 0 after tick 279 (`trial_session.cpp`).
 - [x] Eliminate extra startup delay before main menu BGM begins playing by caching persistent Win32 MCI aliases (`win32_midi_music_player.cpp`) and preloading `Title.mid` early in `SDL_AppInit` ahead of WAV loading and window creation (`main_sdl3.cpp`).
+- [ ] Bomb special item sound doesn't play when used
 
 ## Phase 4 — Remaining Original Parity
 
