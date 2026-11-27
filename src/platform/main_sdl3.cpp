@@ -1,6 +1,9 @@
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -78,6 +81,10 @@ struct AppContext {
     bool mouse_left_pending = false;
     bool mouse_right_pending = false;
 };
+
+#ifdef __EMSCRIPTEN__
+AppContext* g_emscripten_ctx = nullptr;
+#endif
 
 [[nodiscard]] bool ascii_iequals(std::string_view a, std::string_view b) noexcept {
     if (a.size() != b.size()) {
@@ -395,9 +402,11 @@ void dispatch_audio_commands(AppContext& ctx) {
     for (const auto& cmd : ctx.engine.take_audio_commands()) {
         switch (cmd.type) {
             case smashset::AudioCommandType::PlayMusic: {
-                const auto path = resolve_or_materialize_music(ctx, cmd.music_track);
-                if (path.has_value()) {
-                    ctx.music_player->play(*path, cmd.loop);
+                if (ctx.music_player->name() != "NullMusicPlayer") {
+                    const auto path = resolve_or_materialize_music(ctx, cmd.music_track);
+                    if (path.has_value()) {
+                        ctx.music_player->play(*path, cmd.loop);
+                    }
                 }
                 break;
             }
@@ -487,15 +496,23 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         std::cout << "[smashset] PRIVATE BUILD — DO NOT REDISTRIBUTE\n";
     }
 
+#ifdef __EMSCRIPTEN__
+    SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init(VIDEO) failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
+#ifdef __EMSCRIPTEN__
+    constexpr SDL_WindowFlags kWindowFlags = 0;
+#else
+    constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
+#endif
     if (!SDL_CreateWindowAndRenderer("SmashSet Forever",
                                      smashset::kDefaultScreenWidth,
                                      smashset::kDefaultScreenHeight,
-                                     SDL_WINDOW_RESIZABLE,
+                                     kWindowFlags,
                                      &ctx->window,
                                      &ctx->renderer)) {
         SDL_Log("SDL_CreateWindowAndRenderer failed: %s", SDL_GetError());
@@ -565,7 +582,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     if (want_audio && audio_ready) {
         ctx->music_player = smashset::platform::create_platform_music_player();
         ctx->sound_player = smashset::platform::create_sdl_sound_player();
-        if (discovered.source != nullptr) {
+        if (discovered.source != nullptr && ctx->music_player->name() != "NullMusicPlayer") {
             // Overlap cold Win32 MCI/GS-synth initialization with engine asset & WAV loading.
             if (const auto title_midi = materialize_music_from_source(
                     *ctx, *discovered.source, smashset::MusicTrack::Title);
@@ -621,7 +638,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 
     dispatch_audio_commands(*ctx);
 
-    if (want_audio && audio_ready) {
+    if (want_audio && audio_ready && ctx->music_player->name() != "NullMusicPlayer") {
         // Queue remaining MIDI tracks so subsequent scene/stage BGM changes avoid open stalls.
         for (std::size_t m = 1; m < smashset::kMusicTrackCount; ++m) {
             const auto track = static_cast<smashset::MusicTrack>(m);
@@ -638,6 +655,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const std::uint64_t now_ns = SDL_GetTicksNS();
     ctx->last_ticks_ns = now_ns;
     ctx->fps_window_start_ns = now_ns;
+#ifdef __EMSCRIPTEN__
+    g_emscripten_ctx = ctx.get();
+#endif
     *appstate = ctx.release();
     return SDL_APP_CONTINUE;
 }
@@ -781,6 +801,12 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
         return;
     }
 
+#ifdef __EMSCRIPTEN__
+    if (g_emscripten_ctx == ctx.get()) {
+        g_emscripten_ctx = nullptr;
+    }
+#endif
+
     if (!ctx->smoke_frames.has_value()) {
         ctx->engine.shutdown();
     }
@@ -811,3 +837,34 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
         SDL_DestroyWindow(ctx->window);
     }
 }
+
+#ifdef __EMSCRIPTEN__
+extern "C" {
+
+EMSCRIPTEN_KEEPALIVE int smashset_web_is_private_bundle() {
+    return smashset::is_private_bundle_enabled() ? 1 : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE std::uint32_t smashset_web_get_tick_count() {
+    if (g_emscripten_ctx == nullptr) {
+        return 0U;
+    }
+    return static_cast<std::uint32_t>(g_emscripten_ctx->engine.tick_count());
+}
+
+EMSCRIPTEN_KEEPALIVE std::uint64_t smashset_web_get_frame_hash() {
+    if (g_emscripten_ctx == nullptr) {
+        return 0ULL;
+    }
+    return g_emscripten_ctx->engine.framebuffer().fnv1a_hash();
+}
+
+EMSCRIPTEN_KEEPALIVE void smashset_web_flush_saves() {
+    if (g_emscripten_ctx == nullptr || g_emscripten_ctx->smoke_frames.has_value()) {
+        return;
+    }
+    g_emscripten_ctx->engine.flush_persistent_saves();
+}
+
+}  // extern "C"
+#endif

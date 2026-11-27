@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import functools
+import http.server
 import json
+import os
 import pathlib
 import platform
 import re
@@ -137,8 +140,6 @@ TARGET_SPECS: dict[str, TargetSpec] = {
         debug_preset="wasm-debug",
         release_preset="wasm-release",
         binary_name="smashset.js",
-        implemented=False,
-        pending_note="Browser/WASM preset and shell are scheduled in docs/ROADMAP.md Phase A -> 1.",
     ),
     "android": TargetSpec(
         name="android",
@@ -273,6 +274,45 @@ def replace_marker_block(text: str, begin_marker: str, end_marker: str, replacem
     return pattern.sub(lambda _: replacement, text, count=1)
 
 
+def web_project_info_payload(info: ProjectInfo) -> dict:
+    return {
+        "name": info.name,
+        "slug": info.slug,
+        "version": info.version,
+        "license": info.license,
+        "description": info.description,
+        "original_game": info.raw["original_game"],
+        "links": [
+            {
+                "id": link.id,
+                "type": link.type,
+                "name": link.name,
+                "url": link.url,
+                "note": link.note,
+            }
+            for link in info.links
+        ],
+    }
+
+
+def sync_web_project_info(
+    info: ProjectInfo,
+    root: pathlib.Path = REPO_ROOT,
+    check_only: bool = False,
+) -> pathlib.Path | None:
+    web_dir = root / "web"
+    if not web_dir.is_dir():
+        return None
+    target = web_dir / "project_info.json"
+    rendered = json.dumps(web_project_info_payload(info), indent=2) + "\n"
+    original = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if rendered != original:
+        if not check_only:
+            target.write_text(rendered, encoding="utf-8", newline="\n")
+        return target
+    return None
+
+
 def sync_markdown_files(
     info: ProjectInfo,
     root: pathlib.Path = REPO_ROOT,
@@ -297,6 +337,10 @@ def sync_markdown_files(
             changed.append(doc_path)
             if not check_only:
                 doc_path.write_text(updated, encoding="utf-8", newline="\n")
+
+    web_changed = sync_web_project_info(info, root=root, check_only=check_only)
+    if web_changed is not None:
+        changed.append(web_changed)
 
     return changed
 
@@ -324,11 +368,94 @@ def resolve_targets(requested: str) -> list[str]:
     return items
 
 
+def find_emsdk_root() -> pathlib.Path | None:
+    candidates: list[pathlib.Path] = []
+    env_emsdk = os.environ.get("EMSDK")
+    if env_emsdk:
+        candidates.append(pathlib.Path(env_emsdk))
+    for exe_name in ("emcc", "emcc.exe", "emcc.bat"):
+        which_emcc = shutil.which(exe_name)
+        if which_emcc:
+            p = pathlib.Path(which_emcc).resolve()
+            if p.parent.name == "emscripten" and p.parent.parent.name == "upstream":
+                candidates.append(p.parent.parent.parent)
+    if platform.system().lower().startswith("windows"):
+        candidates.append(pathlib.Path(r"C:\Users\alex\tools\emsdk"))
+    candidates.append(pathlib.Path.home() / "tools" / "emsdk")
+    candidates.append(pathlib.Path.home() / "emsdk")
+
+    for cand in candidates:
+        if (cand / "upstream" / "emscripten" / "cmake" / "Modules" / "Platform" / "Emscripten.cmake").is_file():
+            return cand.resolve()
+    return None
+
+
+def find_emcc_executable() -> str | None:
+    for name in ("emcc", "emcc.exe", "emcc.bat"):
+        found = shutil.which(name)
+        if found:
+            return found
+    emsdk = find_emsdk_root()
+    if emsdk is not None:
+        up = emsdk / "upstream" / "emscripten"
+        for name in ("emcc.exe", "emcc.bat", "emcc"):
+            candidate = up / name
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def emsdk_toolchain_file(emsdk_root: pathlib.Path) -> pathlib.Path:
+    return (
+        emsdk_root
+        / "upstream"
+        / "emscripten"
+        / "cmake"
+        / "Modules"
+        / "Platform"
+        / "Emscripten.cmake"
+    )
+
+
+def emsdk_subprocess_env(emsdk_root: pathlib.Path) -> dict[str, str]:
+    env = os.environ.copy()
+    env["EMSDK"] = emsdk_root.as_posix()
+    path_entries: list[str] = [
+        str(emsdk_root),
+        str(emsdk_root / "upstream" / "emscripten"),
+        str(emsdk_root / "upstream" / "bin"),
+    ]
+
+    node_root = emsdk_root / "node"
+    if node_root.is_dir():
+        for exe in sorted(node_root.rglob("node.exe")) + sorted(node_root.rglob("node")):
+            if exe.is_file():
+                env["EMSDK_NODE"] = str(exe)
+                path_entries.insert(0, str(exe.parent))
+                break
+
+    py_root = emsdk_root / "python"
+    if py_root.is_dir():
+        for exe in sorted(py_root.rglob("python.exe")) + sorted(py_root.rglob("python3")):
+            if exe.is_file():
+                env["EMSDK_PYTHON"] = str(exe)
+                path_entries.insert(0, str(exe.parent))
+                break
+
+    existing_path = env.get("PATH", "")
+    env["PATH"] = os.pathsep.join(path_entries + ([existing_path] if existing_path else []))
+    return env
+
+
 def check_target_host_compatibility(target: str) -> str | None:
     host = default_host_target()
     spec = TARGET_SPECS[target]
     if not spec.implemented:
         return spec.pending_note
+    if target == "wasm":
+        if find_emsdk_root() is None:
+            return "Emscripten SDK (emsdk) not found; install per docs/WASM.md or set EMSDK."
+        return None
     if target != host:
         return (
             f"Native target '{target}' must be built on a '{target}' host or cross-toolchain "
@@ -353,9 +480,13 @@ def preset_binary_dir(preset_name: str, root: pathlib.Path = REPO_ROOT) -> pathl
     return (root / "build" / preset_name).resolve()
 
 
-def run_cmd(cmd: list[str], cwd: pathlib.Path = REPO_ROOT) -> None:
+def run_cmd(
+    cmd: list[str],
+    cwd: pathlib.Path = REPO_ROOT,
+    env: dict[str, str] | None = None,
+) -> None:
     print(f"[build.py] $ {' '.join(cmd)}")
-    completed = subprocess.run(cmd, cwd=str(cwd), check=False)
+    completed = subprocess.run(cmd, cwd=str(cwd), env=env, check=False)
     if completed.returncode != 0:
         raise BuildToolError(f"Command failed with exit code {completed.returncode}: {' '.join(cmd)}")
 
@@ -480,42 +611,145 @@ def generate_private_bundle_cpp(zip_path: pathlib.Path, out_cpp: pathlib.Path) -
         fp.write("}  // namespace smashset\n")
 
 
+def stage_wasm_site(
+    info: ProjectInfo,
+    cmake_dir: pathlib.Path,
+    site_dir: pathlib.Path,
+    root: pathlib.Path = REPO_ROOT,
+    single_file: bool = False,
+) -> pathlib.Path:
+    web_dir = root / "web"
+    js_path = cmake_dir / "smashset.js"
+    wasm_path = cmake_dir / "smashset.wasm"
+    if not js_path.is_file():
+        raise BuildToolError(f"Missing compiled WASM loader: {js_path}")
+    if not single_file and not wasm_path.is_file():
+        raise BuildToolError(f"Missing compiled WASM binary: {wasm_path}")
+
+    index_src = web_dir / "index.html"
+    style_src = web_dir / "style.css"
+    app_src = web_dir / "app.js"
+    for required in (index_src, style_src, app_src):
+        if not required.is_file():
+            raise BuildToolError(f"Missing web shell file: {required}")
+
+    if site_dir.exists():
+        shutil.rmtree(site_dir)
+    site_dir.mkdir(parents=True, exist_ok=True)
+
+    meta_json = json.dumps(web_project_info_payload(info), indent=2) + "\n"
+
+    if single_file:
+        html_text = index_src.read_text(encoding="utf-8")
+        css_text = re.sub(
+            r"</style",
+            r"<\/style",
+            style_src.read_text(encoding="utf-8"),
+            flags=re.IGNORECASE,
+        )
+        smashset_js = re.sub(
+            r"</script",
+            r"<\/script",
+            js_path.read_text(encoding="utf-8"),
+            flags=re.IGNORECASE,
+        )
+        app_js = re.sub(
+            r"</script",
+            r"<\/script",
+            app_src.read_text(encoding="utf-8"),
+            flags=re.IGNORECASE,
+        )
+        inline_meta = json.dumps(web_project_info_payload(info))
+        inline_meta = re.sub(r"</script", r"<\/script", inline_meta, flags=re.IGNORECASE)
+
+        html_text = re.sub(
+            r'<link\s+rel="stylesheet"\s+href="\.\/style\.css"\s*/?>',
+            lambda _m: f"<style>\n{css_text}\n</style>",
+            html_text,
+            count=1,
+        )
+        html_text = re.sub(
+            r'<script\s+src="\.\/smashset\.js"\s*>\s*</script>',
+            lambda _m: (
+                f"<script>\nwindow.SMASHSET_PROJECT_INFO = {inline_meta};\n</script>\n"
+                f"<script>\n{smashset_js}\n</script>"
+            ),
+            html_text,
+            count=1,
+        )
+        html_text = re.sub(
+            r'<script\s+src="\.\/app\.js"\s*>\s*</script>',
+            lambda _m: f"<script>\n{app_js}\n</script>",
+            html_text,
+            count=1,
+        )
+
+        out_html = site_dir / "smashset.html"
+        out_html.write_text(html_text, encoding="utf-8", newline="\n")
+        shutil.copy2(out_html, site_dir / "index.html")
+        return site_dir
+
+    shutil.copy2(index_src, site_dir / "index.html")
+    shutil.copy2(style_src, site_dir / "style.css")
+    shutil.copy2(app_src, site_dir / "app.js")
+    (site_dir / "project_info.json").write_text(meta_json, encoding="utf-8", newline="\n")
+    shutil.copy2(js_path, site_dir / "smashset.js")
+    shutil.copy2(wasm_path, site_dir / "smashset.wasm")
+    return site_dir
+
+
 def package_public_release(
     info: ProjectInfo,
     target: str,
     config: str,
     binary_dir: pathlib.Path,
     root: pathlib.Path = REPO_ROOT,
+    single_file: bool = False,
 ) -> pathlib.Path:
     spec = TARGET_SPECS[target]
-    bin_path = binary_dir / spec.binary_name
-    if not bin_path.is_file():
-        raise BuildToolError(f"Expected built binary missing for packaging: {bin_path}")
-
-    dist_dir = root / "dist" / info.version / f"{target}-{config}"
+    suffix = "-singlefile" if (target == "wasm" and single_file) else ""
+    dist_dir = root / "dist" / info.version / f"{target}-{config}{suffix}"
     if dist_dir.exists():
         shutil.rmtree(dist_dir)
     dist_dir.mkdir(parents=True, exist_ok=True)
 
-    staged_files = [
-        (bin_path, spec.binary_name),
-        (root / "README.md", "README.md"),
-        (root / "LICENSE", "LICENSE"),
-        (root / "docs" / "ASSETS.md", "ASSETS.md"),
-    ]
-    for src, dst_name in staged_files:
+    staged_files: list[tuple[pathlib.Path, str, bool]] = []
+    if target == "wasm":
+        site_dir = binary_dir / "site"
+        if not site_dir.is_dir():
+            raise BuildToolError(f"Expected staged WASM site directory missing: {site_dir}")
+        for site_item in sorted(site_dir.iterdir()):
+            if site_item.is_file():
+                staged_files.append((site_item, site_item.name, True))
+    else:
+        bin_path = binary_dir / spec.binary_name
+        if not bin_path.is_file():
+            raise BuildToolError(f"Expected built binary missing for packaging: {bin_path}")
+        staged_files.append((bin_path, spec.binary_name, True))
+
+    staged_files.extend(
+        [
+            (root / "README.md", "README.md", False),
+            (root / "LICENSE", "LICENSE", False),
+            (root / "docs" / "ASSETS.md", "ASSETS.md", False),
+        ]
+    )
+
+    for src, dst_name, is_build_output in staged_files:
         if not src.is_file():
-            continue
-        if src.resolve() == bin_path.resolve() and dst_name == spec.binary_name:
-            shutil.copy2(src, dist_dir / dst_name)
             continue
         lower_name = dst_name.lower()
         ext = pathlib.Path(lower_name).suffix
+        if is_build_output and target != "wasm" and dst_name == spec.binary_name:
+            shutil.copy2(src, dist_dir / dst_name)
+            continue
         if lower_name in FORBIDDEN_PUBLIC_PACKAGE_NAMES or ext in FORBIDDEN_PUBLIC_PACKAGE_EXTS:
             raise BuildToolError(f"Refusing to include non-public file in dist/: {dst_name}")
         shutil.copy2(src, dist_dir / dst_name)
 
-    zip_out = root / "dist" / info.version / f"{info.slug}-{info.version}-{target}-{config}.zip"
+    zip_out = (
+        root / "dist" / info.version / f"{info.slug}-{info.version}-{target}-{config}{suffix}.zip"
+    )
     if zip_out.exists():
         zip_out.unlink()
     with zipfile.ZipFile(zip_out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
@@ -545,10 +779,16 @@ def cmd_info(args: argparse.Namespace) -> int:
     info = load_project_info()
     link_filter = getattr(args, "link_type", None)
     selected_links = info.links_by_type(link_filter)
+    emsdk_root = find_emsdk_root()
     tools_status = {
         name: shutil.which(name) or "<missing>"
         for name in ("cmake", "ninja", "g++", "clang++", "emcc", "gradle")
     }
+    if tools_status["emcc"] == "<missing>":
+        emcc_found = find_emcc_executable()
+        if emcc_found is not None:
+            tools_status["emcc"] = emcc_found
+
     if args.json:
         payload = {
             "name": info.name,
@@ -570,6 +810,7 @@ def cmd_info(args: argparse.Namespace) -> int:
             ],
             "monorepo": info.monorepo_paths,
             "host_target": default_host_target(),
+            "emsdk_root": str(emsdk_root) if emsdk_root is not None else None,
             "tools": tools_status,
         }
         print(json.dumps(payload, indent=2))
@@ -579,6 +820,8 @@ def cmd_info(args: argparse.Namespace) -> int:
     print(f"Target original : {info.original_game.title} v{info.original_game.version} ({info.original_game.years})")
     print(f"Repository      : {info.primary_url('repository')}")
     print(f"Host target     : {default_host_target()}")
+    if emsdk_root is not None:
+        print(f"EMSDK root      : {emsdk_root}")
     print("Link types      : " + ", ".join(info.available_link_types()))
     if link_filter:
         print(f"Links (type={link_filter}):")
@@ -637,7 +880,11 @@ def build_single_target(
     run_smoke: bool,
     do_package: bool,
     private_bundle: str | None,
+    single_file: bool = False,
 ) -> None:
+    if single_file and target != "wasm":
+        raise BuildToolError("--single-file is only supported with '--target wasm'.")
+
     incompat = check_target_host_compatibility(target)
     if incompat is not None:
         raise BuildToolError(incompat)
@@ -648,9 +895,14 @@ def build_single_target(
             f"{PRIVATE_BUILD_BANNER}."
         )
 
+    emsdk_root = find_emsdk_root() if target == "wasm" else None
+    cmd_env = emsdk_subprocess_env(emsdk_root) if emsdk_root is not None else None
+    cmake_build_type = "Debug" if config == "debug" else "Release"
+
     if private_bundle:
         src_path = pathlib.Path(private_bundle).resolve()
-        priv_root = REPO_ROOT / "build" / "private" / f"{target}-{config}"
+        suffix = "-singlefile" if (target == "wasm" and single_file) else ""
+        priv_root = REPO_ROOT / "build" / "private" / f"{target}-{config}{suffix}"
         bundle_zip = priv_root / "assets_bundle.zip"
         bundle_cpp = priv_root / "generated_private_bundle.cpp"
         cmake_dir = priv_root / "cmake"
@@ -669,24 +921,88 @@ def build_single_target(
             str(cmake_dir),
             "-G",
             "Ninja",
-            f"-DCMAKE_BUILD_TYPE={'Debug' if config == 'debug' else 'Release'}",
+            f"-DCMAKE_BUILD_TYPE={cmake_build_type}",
             f"-DSMASHSET_PRIVATE_BUNDLE_CPP={bundle_cpp.as_posix()}",
             "-DSMASHSET_BUILD_TESTS=OFF",
         ]
-        if target == "win":
+        if target == "wasm":
+            assert emsdk_root is not None
+            cmake_args.append(
+                f"-DCMAKE_TOOLCHAIN_FILE={emsdk_toolchain_file(emsdk_root).as_posix()}"
+            )
+            cmake_args.append(
+                f"-DSMASHSET_WASM_SINGLE_FILE={'ON' if single_file else 'OFF'}"
+            )
+        elif target == "win":
             cmake_args.extend(["-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"])
         cached_sdl3 = find_cached_sdl3_dir()
         if cached_sdl3 is not None:
             cmake_args.append(f"-DFETCHCONTENT_SOURCE_DIR_SDL3={cached_sdl3.as_posix()}")
 
-        run_cmd(cmake_args)
-        run_cmd(["cmake", "--build", str(cmake_dir), "--target", "smashset"])
+        run_cmd(cmake_args, env=cmd_env)
+        run_cmd(["cmake", "--build", str(cmake_dir), "--target", "smashset"], env=cmd_env)
+
+        if target == "wasm":
+            site_dir = stage_wasm_site(
+                info=info,
+                cmake_dir=cmake_dir,
+                site_dir=priv_root / "site",
+                single_file=single_file,
+            )
+            print(f"[build.py] {PRIVATE_BUILD_BANNER} -> {site_dir.relative_to(REPO_ROOT)}")
+            return
 
         built_bin = cmake_dir / TARGET_SPECS[target].binary_name
         out_bin = priv_root / f"smashset_private{built_bin.suffix}"
         if built_bin.is_file():
             shutil.copy2(built_bin, out_bin)
             print(f"[build.py] {PRIVATE_BUILD_BANNER} -> {out_bin.relative_to(REPO_ROOT)}")
+        return
+
+    if target == "wasm":
+        assert emsdk_root is not None
+        binary_dir = (
+            (REPO_ROOT / "build" / f"wasm-{config}-singlefile").resolve()
+            if single_file
+            else preset_binary_dir(preset_for(target, config))
+        )
+        cmake_args = [
+            "cmake",
+            "-S",
+            str(REPO_ROOT),
+            "-B",
+            str(binary_dir),
+            "-G",
+            "Ninja",
+            f"-DCMAKE_BUILD_TYPE={cmake_build_type}",
+            f"-DCMAKE_TOOLCHAIN_FILE={emsdk_toolchain_file(emsdk_root).as_posix()}",
+            "-DSMASHSET_BUILD_TESTS=OFF",
+            f"-DSMASHSET_WASM_SINGLE_FILE={'ON' if single_file else 'OFF'}",
+        ]
+        cached_sdl3 = find_cached_sdl3_dir()
+        if cached_sdl3 is not None:
+            cmake_args.append(f"-DFETCHCONTENT_SOURCE_DIR_SDL3={cached_sdl3.as_posix()}")
+
+        run_cmd(cmake_args, env=cmd_env)
+        run_cmd(["cmake", "--build", str(binary_dir), "--target", "smashset"], env=cmd_env)
+        site_dir = stage_wasm_site(
+            info=info,
+            cmake_dir=binary_dir,
+            site_dir=binary_dir / "site",
+            single_file=single_file,
+        )
+        print(f"[build.py] Staged WASM web shell: {site_dir.relative_to(REPO_ROOT)}")
+        if single_file:
+            print(f"[build.py] Offline HTML ready: {(site_dir / 'smashset.html').relative_to(REPO_ROOT)}")
+        else:
+            print(f"[build.py] Serve locally with: py build.py serve -c {config}")
+
+        if run_tests:
+            print("[build.py] Note: CTest unit tests run on native host targets (SMASHSET_BUILD_TESTS=OFF for wasm).")
+        if run_smoke:
+            print("[build.py] Note: Desktop --smoke is skipped for wasm; verify live in a browser or via 'py build.py serve'.")
+        if do_package:
+            package_public_release(info, target, config, binary_dir, single_file=single_file)
         return
 
     preset = preset_for(target, config)
@@ -743,6 +1059,9 @@ def cmd_build(args: argparse.Namespace) -> int:
     sync_markdown_files(info, check_only=False)
     is_all = args.target.strip().lower() == "all"
     targets = resolve_targets(args.target)
+    if args.single_file and not is_all and any(t != "wasm" for t in targets):
+        raise BuildToolError("--single-file is only supported with '--target wasm'.")
+
     configs = resolve_configs(args.config)
     built_count = 0
     for target in targets:
@@ -751,6 +1070,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             if incompat is not None:
                 print(f"[build.py] Skipping {target}: {incompat}")
                 continue
+        use_single_file = bool(args.single_file and target == "wasm")
         for cfg in configs:
             build_single_target(
                 info=info,
@@ -760,6 +1080,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                 run_smoke=args.smoke,
                 do_package=args.package,
                 private_bundle=args.private_bundle,
+                single_file=use_single_file,
             )
             built_count += 1
     if is_all and built_count == 0:
@@ -797,6 +1118,59 @@ def cmd_smoke(args: argparse.Namespace) -> int:
         frames=args.frames,
         play_midi=args.play_midi,
     )
+    return 0
+
+
+class WasmRequestHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".js": "application/javascript; charset=utf-8",
+        ".mjs": "application/javascript; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+    }
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+def resolve_wasm_site_dir(
+    config: str,
+    private: bool = False,
+    single_file: bool = False,
+    root: pathlib.Path = REPO_ROOT,
+) -> pathlib.Path:
+    suffix = "-singlefile" if single_file else ""
+    if private:
+        return (root / "build" / "private" / f"wasm-{config}{suffix}" / "site").resolve()
+    if single_file:
+        return (root / "build" / f"wasm-{config}-singlefile" / "site").resolve()
+    return preset_binary_dir(preset_for("wasm", config), root=root) / "site"
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    site_dir = resolve_wasm_site_dir(
+        config=args.config,
+        private=args.private,
+        single_file=args.single_file,
+    )
+    if not site_dir.is_dir():
+        raise BuildToolError(
+            f"WASM site directory not found: {site_dir}. Run 'py build.py build -t wasm -c {args.config}' first."
+        )
+
+    handler = functools.partial(WasmRequestHandler, directory=str(site_dir))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
+    entry_page = "smashset.html" if args.single_file else "index.html"
+    print(f"[build.py] Serving {site_dir} at http://127.0.0.1:{args.port}/{entry_page}")
+    print("[build.py] Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[build.py] HTTP server stopped.")
+    finally:
+        server.server_close()
     return 0
 
 
@@ -853,10 +1227,11 @@ def run_interactive_menu(
         output_fn("  5) Sync Docs & Links")
         output_fn("  6) Bump Version")
         output_fn("  7) Show Project Info & Links")
+        output_fn("  8) Serve WASM Build Locally")
         output_fn("  0) Exit")
 
         try:
-            choice = input_fn("Choice [0-7]: ").strip().lower()
+            choice = input_fn("Choice [0-8]: ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             output_fn("\n[build.py] Exiting interactive menu.")
             return 0
@@ -868,10 +1243,18 @@ def run_interactive_menu(
             if choice == "1":
                 target = ask("Target (win/linux/macos/wasm/android/all)", host)
                 cfg = ask_choice("Config", "debug", ("debug", "release", "both"))
+                single_file = False
+                if target.strip().lower() == "wasm":
+                    single_file = ask_yes_no(
+                        "Build offline single-file HTML (--single-file, file:// compatible)?",
+                        default=False,
+                    )
                 run_tests = ask_yes_no("Run CTest unit tests?", default=True)
                 run_smoke = ask_yes_no("Run smoke test when local assets exist?", default=False)
                 do_pkg = ask_yes_no("Create asset-free public package in dist/?", default=False)
                 cli = ["build", "-t", target, "-c", cfg]
+                if single_file:
+                    cli.append("--single-file")
                 if run_tests:
                     cli.append("--test")
                 if run_smoke:
@@ -880,11 +1263,20 @@ def run_interactive_menu(
                     cli.append("--package")
                 invoke(cli)
             elif choice == "2":
-                target = ask("Target (win/linux/macos)", host)
+                target = ask("Target (win/linux/macos/wasm)", host)
                 cfg = ask_choice("Config", "release", ("debug", "release", "both"))
+                single_file = False
+                if target.strip().lower() == "wasm":
+                    single_file = ask_yes_no(
+                        "Build offline single-file HTML (--single-file)?",
+                        default=False,
+                    )
                 default_bundle = "_original_gamefiles"
                 bundle_path = ask("Path to SmashSet directory or .zip", default_bundle)
-                invoke(["build", "-t", target, "-c", cfg, "--private-bundle", bundle_path])
+                cli = ["build", "-t", target, "-c", cfg, "--private-bundle", bundle_path]
+                if single_file:
+                    cli.append("--single-file")
+                invoke(cli)
             elif choice == "3":
                 target = ask("Target", host)
                 cfg = ask_choice("Config", "debug", ("debug", "release", "both"))
@@ -928,8 +1320,19 @@ def run_interactive_menu(
                 if as_json:
                     cli.append("--json")
                 invoke(cli)
+            elif choice == "8":
+                cfg = ask_choice("WASM config", "release", ("debug", "release"))
+                port = ask("Local HTTP port", "8080")
+                private = ask_yes_no("Serve private bundle build?", default=False)
+                single_file = ask_yes_no("Serve --single-file build?", default=False)
+                cli = ["serve", "-c", cfg, "--port", port]
+                if private:
+                    cli.append("--private")
+                if single_file:
+                    cli.append("--single-file")
+                invoke(cli)
             else:
-                output_fn(f"[build.py] Unknown option '{choice}'. Enter 0-7.")
+                output_fn(f"[build.py] Unknown option '{choice}'. Enter 0-8.")
         except (EOFError, KeyboardInterrupt):
             output_fn("\n[build.py] Cancelled interactive action.")
             return 0
@@ -998,7 +1401,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
         metavar="DIR_OR_ZIP",
         help="Opt-in personal build bundling your own Data/ & SmashSet.exe inside gitignored build/private/.",
     )
+    p_build.add_argument(
+        "--single-file",
+        action="store_true",
+        help="For wasm only: bundle WASM/JS/CSS into a single offline HTML file (-sSINGLE_FILE=1).",
+    )
     p_build.set_defaults(func=cmd_build)
+
+    p_serve = sub.add_parser("serve", help="Serve a staged WASM web build over local HTTP.")
+    p_serve.add_argument("-c", "--config", choices=["debug", "release"], default="release", help="WASM build config.")
+    p_serve.add_argument("-p", "--port", type=int, default=8080, help="Local TCP port (default: 8080).")
+    p_serve.add_argument("--private", action="store_true", help="Serve the opt-in private bundle WASM site.")
+    p_serve.add_argument("--single-file", action="store_true", help="Serve the --single-file WASM site.")
+    p_serve.set_defaults(func=cmd_serve)
 
     p_test = sub.add_parser("test", help="Build (unless --no-build) and run the CTest unit test suite.")
     p_test.add_argument("-t", "--target", default=default_host_target(), help="Target platform (default: host).")

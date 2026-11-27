@@ -1,0 +1,98 @@
+# WebAssembly / Browser Build Guide (`wasm`)
+
+**SmashSet Forever** compiles natively to **WebAssembly (WASM)** + **WebGL** + **WebAudio** via **Emscripten (`emsdk`)** and SDL3's `SDL_MAIN_USE_CALLBACKS`, with **zero asset bundling** in public builds.
+
+---
+
+## 1. Installing / Reinstalling Emscripten (`emsdk`)
+
+Install `emsdk` **outside** the repository (e.g. `C:\Users\alex\tools\emsdk` on Windows or `~/tools/emsdk` on Linux/macOS):
+
+### Windows (PowerShell)
+
+> [!NOTE]
+> Local PowerShell execution policy often blocks `.ps1` scripts, and the bare `python` command on Windows may point to the Microsoft Store alias. Use `py` for the initial `emsdk.py` bootstrap; afterwards `emsdk` uses its own bundled Python automatically (`build.py` also populates `EMSDK_PYTHON` and `EMSDK_NODE` when invoking `emcc.exe`).
+
+```powershell
+git clone https://github.com/emscripten-core/emsdk.git C:\Users\alex\tools\emsdk
+py C:\Users\alex\tools\emsdk\emsdk.py install latest
+py C:\Users\alex\tools\emsdk\emsdk.py activate latest
+```
+
+Verify detection in this repository:
+
+```powershell
+py build.py info
+```
+
+`build.py` automatically detects `EMSDK`, `emcc` in `PATH`, `C:\Users\alex\tools\emsdk`, or `~/emsdk`. Notice that in Emscripten 7.x (`5.0+` compiler), Windows compiler entrypoints live at `C:\Users\alex\tools\emsdk\upstream\emscripten\emcc.exe`.
+
+### Linux / macOS
+
+```bash
+git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
+cd ~/emsdk
+./emsdk install latest
+./emsdk activate latest
+source ./emsdk_env.sh
+```
+
+To reinstall or update `emsdk` cleanly later, delete `C:\Users\alex\tools\emsdk` (or run `git pull` + `py ...\emsdk.py install latest` + `activate latest`).
+
+---
+
+## 2. Building & Running in Browser
+
+### Asset-free Public WASM Build
+
+```powershell
+# Configure + build Release WASM and stage runnable files into build\wasm-release\site\
+py build.py build -t wasm -c release
+
+# Or build + package an asset-free distributable zip under dist\<version>\:
+py build.py build -t wasm -c release --package
+
+# Serve locally on http://127.0.0.1:8080/ with proper application/wasm MIME headers:
+py build.py serve -c release --port 8080
+```
+
+Once open in your browser:
+1. Drag and drop your own legal `SmashSet.zip` archive onto the onboarding panel (or click to browse, or use one of the synchronized historical archive links).
+2. Optionally keep **Remember `SmashSet.zip` in browser (IndexedDB)** checked so you do not have to re-select it on future visits.
+3. Click **Start Game** (also unlocks browser WebAudio for all 51 WAV SFX).
+
+### Offline Single-File HTML Build (`--single-file`, no webserver)
+
+For quick local double-click testing via `file://` without running an HTTP server, add `--single-file` (embeds `-sSINGLE_FILE=1`, CSS, JS, and metadata inside a single self-contained HTML file):
+
+```powershell
+py build.py build -t wasm -c release --single-file
+# Output: build\wasm-release-singlefile\site\smashset.html
+```
+
+Standard HTTP mode (`py build.py serve`) remains recommended for normal play and hosting because `IndexedDB` persistence (`IDBFS`) and streaming `.wasm` compilation are most reliable under `http://` / `https://` origins.
+
+### Opt-in Private Standalone WASM Build (Local Only)
+
+For personal offline testing without drag-and-drop onboarding:
+
+```powershell
+py build.py build -t wasm -c release --private-bundle C:\path\to\SmashSet.zip
+py build.py serve -c release --private --port 8080
+```
+
+Private bundles stay strictly inside gitignored `build/private/`, carry the `PRIVATE BUILD — DO NOT REDISTRIBUTE` banner, and are refused by `--package`.
+
+---
+
+## 3. Architecture & Current Status
+
+- **Single-threaded WASM (`SDL_PTHREADS=OFF`)**: Runs on any static HTTP server (including `GitHub Pages` and `py build.py serve`) without requiring `COOP`/`COEP` response headers.
+- **Virtual Filesystem & Audio**:
+  - `ZipAssetSource` (`src/core/zip_archive.cpp`) extracts BMP graphics, `Data/BMP/Palette`, SFX `.wav` streams, and stage patterns directly from `/assets/SmashSet.zip` in RAM.
+  - `SdlSoundPlayer::load_from_memory` plays all 51 `.wav` SFX via WebAudio.
+- **Persistent Saves (`IDBFS`)**:
+  - SDL3 is configured with `SDL_EMSCRIPTEN_PERSISTENT_PATH=/storage`, automatically mounting IndexedDB (`autoPersist: true`) before `SDL_AppInit()`.
+  - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import .sav** to restore `.sav` / `forever.dat` files into IndexedDB.
+- **Remaining Phase A-0 items**:
+  - **MIDI BGM** and **Japanese (`F2`) runtime text rendering** currently fall back cleanly to `NullMusicPlayer` and English `BitmapFont` glyphs until Phase A-0 adds the portable MIDI synthesizer, portable Shift-JIS decoder, and software Unicode/JP rasterizer.

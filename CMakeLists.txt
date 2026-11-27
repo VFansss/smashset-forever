@@ -64,6 +64,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(SMASHSET_BUILD_APP "Build SDL3 desktop/web application" ON)
 option(SMASHSET_BUILD_TESTS "Build headless unit tests" ON)
+option(SMASHSET_WASM_SINGLE_FILE "Embed WASM binary inside smashset.js (-sSINGLE_FILE=1) for offline file:// HTML" OFF)
 set(SMASHSET_PRIVATE_BUNDLE_CPP "" CACHE FILEPATH
     "Opt-in path to gitignored generated private asset bundle C++ unit")
 
@@ -140,6 +141,10 @@ if(SMASHSET_BUILD_APP)
     set(SDL_TESTS OFF CACHE BOOL "" FORCE)
     set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    if(EMSCRIPTEN)
+        set(SDL_PTHREADS OFF CACHE BOOL "" FORCE)
+        set(SDL_EMSCRIPTEN_PERSISTENT_PATH "/storage" CACHE STRING "" FORCE)
+    endif()
 
     FetchContent_Declare(
         SDL3
@@ -178,6 +183,26 @@ if(SMASHSET_BUILD_APP)
         SDL3::SDL3
     )
     smashset_apply_warnings(smashset)
+    if(EMSCRIPTEN)
+        set_target_properties(smashset PROPERTIES
+            OUTPUT_NAME "smashset"
+            SUFFIX ".js"
+        )
+        target_link_options(smashset PRIVATE
+            "-sMODULARIZE=1"
+            "-sEXPORT_NAME=createSmashSetModule"
+            "-sINVOKE_RUN=0"
+            "-sALLOW_MEMORY_GROWTH=1"
+            "-sINITIAL_MEMORY=67108864"
+            "-sMAXIMUM_MEMORY=536870912"
+            "-sEXPORTED_FUNCTIONS=_main,_smashset_web_is_private_bundle,_smashset_web_get_tick_count,_smashset_web_get_frame_hash,_smashset_web_flush_saves"
+            "-sEXPORTED_RUNTIME_METHODS=callMain,FS,UTF8ToString"
+            "-lidbfs.js"
+        )
+        if(SMASHSET_WASM_SINGLE_FILE)
+            target_link_options(smashset PRIVATE "-sSINGLE_FILE=1")
+        endif()
+    endif()
 endif()
 
 if(SMASHSET_BUILD_TESTS)

@@ -43,6 +43,26 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "wasm-debug",
+      "displayName": "Emscripten WebAssembly Debug (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SMASHSET_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "wasm-release",
+      "displayName": "Emscripten WebAssembly Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SMASHSET_BUILD_TESTS": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -61,6 +81,14 @@
     {
       "name": "default-release",
       "configurePreset": "default-release"
+    },
+    {
+      "name": "wasm-debug",
+      "configurePreset": "wasm-debug"
+    },
+    {
+      "name": "wasm-release",
+      "configurePreset": "wasm-release"
     }
   ],
   "testPresets": [

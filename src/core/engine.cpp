@@ -295,6 +295,23 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
     }
 }
 
+void Engine::flush_persistent_saves() {
+    if (!save_locator_.has_value() || session_.debug_mode()) {
+        return;
+    }
+    (void)save_game_data_to_file(resolve_save_write_path(*save_locator_, "GameData.sav"),
+                                 game_data_);
+    (void)save_ranking_data_to_file(resolve_save_write_path(*save_locator_, "Ranking.sav"),
+                                    ranking_);
+    (void)save_key_config_to_file(resolve_save_write_path(*save_locator_, "KeyConf.sav"),
+                                  key_config_);
+    (void)save_key_item_set_to_file(resolve_save_write_path(*save_locator_, "KeyItemSet.sav"),
+                                    key_item_set_);
+    forever_config_.language = localization_.language();
+    (void)save_forever_config_to_file(resolve_save_write_path(*save_locator_, "forever.dat"),
+                                      forever_config_);
+}
+
 void Engine::shutdown() {
     if (shutdown_flushed_ || !save_locator_.has_value() || session_.debug_mode()) {
         return;

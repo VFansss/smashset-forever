@@ -24,9 +24,7 @@ The original 2000–2003 *SmashSet* freeware distribution permitted unmodified n
 <!-- BEGIN:AUTO_DOWNLOAD_LINKS -->
 | Mirror / Source | Link | Notes |
 | :--- | :--- | :--- |
-| **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
-| **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
-| **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
+| **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
 <!-- END:AUTO_DOWNLOAD_LINKS -->
 
 ---
@@ -40,11 +38,9 @@ Full typed link directory from [`config/project_info.json`](../config/project_in
 | :--- | :--- | :--- | :--- |
 | `repository` | **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and asset-free releases |
 | `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
-| `download` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
-| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
-| `download` | **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
-| `donation` | **GitHub Sponsors** | <https://github.com/sponsors/VFansss> | Support ongoing open-source engine maintenance on GitHub |
-| `donation` | **Ko-fi Support Page** | <https://ko-fi.com/vfansss> | Alternative tip/donation page (update URL in config/project_info.json if different) |
+| `official` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
+| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
+| `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
 <!-- END:AUTO_PROJECT_LINKS -->
 
 ---

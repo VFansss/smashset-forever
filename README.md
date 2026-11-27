@@ -27,11 +27,9 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 | :--- | :--- | :--- | :--- |
 | `repository` | **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and asset-free releases |
 | `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
-| `download` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
-| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
-| `download` | **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
-| `donation` | **GitHub Sponsors** | <https://github.com/sponsors/VFansss> | Support ongoing open-source engine maintenance on GitHub |
-| `donation` | **Ko-fi Support Page** | <https://ko-fi.com/vfansss> | Alternative tip/donation page (update URL in config/project_info.json if different) |
+| `official` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
+| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
+| `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
 <!-- END:AUTO_PROJECT_LINKS -->
 
 ---
@@ -82,6 +80,13 @@ py build.py info
 py build.py info --link-type download
 py build.py build -t win -c both --test
 py build.py build -t win -c release --test --smoke --package
+
+# Build & serve WebAssembly (Browser) version locally (requires emsdk, see docs/WASM.md):
+py build.py build -t wasm -c release
+py build.py serve -c release --port 8080
+
+# Or build a standalone offline HTML file (openable directly via file:// without a server):
+py build.py build -t wasm -c release --single-file
 ```
 
 `smashset.exe` is statically linked against SDL3 (no extra DLLs required). Public builds never contain original game assets: place it anywhere and pass `--data-dir` pointing to either an unpacked *SmashSet* folder OR a user-supplied `.zip` archive (`SmashSet.zip`), or set `SMASHSET_DATA_DIR`.
@@ -126,6 +131,7 @@ Useful CLI options:
 
 - [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
 - [`docs/ASSETS.md`](docs/ASSETS.md) — User-supplied assets, archive links, `.zip` loading, and private-build policy
+- [`docs/WASM.md`](docs/WASM.md) — Emscripten (`emsdk`) setup, WebAssembly build, and local browser serving
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
 - [`docs/SAVEDATA.md`](docs/SAVEDATA.md) — Original `Save/*.sav` formats, `Save/forever.dat`, and Debug Unlock Mode
 - [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules

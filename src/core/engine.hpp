@@ -81,6 +81,9 @@ public:
     /// Flushes GameData.sav, Ranking.sav, and KeyConf.sav once on clean exit (suppressed in debug mode).
     void shutdown();
 
+    /// Flushes all persistent save files (GameData, Ranking, KeyConf, KeyItemSet, forever.dat).
+    void flush_persistent_saves();
+
     [[nodiscard]] const Framebuffer& framebuffer() const noexcept { return framebuffer_; }
     [[nodiscard]] std::uint64_t tick_count() const noexcept { return tick_count_; }
     [[nodiscard]] bool assets_loaded() const noexcept { return assets_loaded_; }

@@ -39,11 +39,33 @@ class BuildToolTests(unittest.TestCase):
         downloads = info.links_by_type("download")
         donations = info.links_by_type("donation")
         repos = info.links_by_type("repository")
-        self.assertGreaterEqual(len(downloads), 2)
-        self.assertGreaterEqual(len(donations), 2)
+        self.assertGreaterEqual(len(downloads), 1)
+        self.assertGreaterEqual(len(donations), 1)
         self.assertEqual(len(repos), 1)
         self.assertTrue(all(link.type == "download" for link in downloads))
         self.assertTrue(all(link.type == "donation" for link in donations))
+
+        multi = build_tool.ProjectInfo(
+            name=info.name,
+            slug=info.slug,
+            version=info.version,
+            license=info.license,
+            description=info.description,
+            original_game=info.original_game,
+            links=(
+                *info.links,
+                build_tool.ProjectLink(
+                    id="donate-extra",
+                    type="donation",
+                    name="Extra Tip",
+                    url="https://example.org/tip",
+                    note="Second donation option",
+                ),
+            ),
+            monorepo_paths=info.monorepo_paths,
+            raw=info.raw,
+        )
+        self.assertGreaterEqual(len(multi.links_by_type("donation")), 2)
 
     def test_sync_markdown_markers_downloads_and_all_links(self) -> None:
         info = build_tool.load_project_info()
@@ -177,6 +199,134 @@ class BuildToolTests(unittest.TestCase):
             with zipfile.ZipFile(pkg_zip, "r") as zf:
                 names = sorted(zf.namelist())
             self.assertEqual(names, ["ASSETS.md", "LICENSE", "README.md", "smashset.exe"])
+
+    def test_sync_web_project_info_and_wasm_staging_modes(self) -> None:
+        info = build_tool.load_project_info()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "docs").mkdir(parents=True)
+            (root / "web").mkdir(parents=True)
+            (root / "README.md").write_text("# Readme\n", encoding="utf-8")
+            (root / "LICENSE").write_text("AGPL-3.0\n", encoding="utf-8")
+            (root / "docs" / "ASSETS.md").write_text("# Assets\n", encoding="utf-8")
+            (root / "web" / "index.html").write_text(
+                '<!DOCTYPE html><html><head><link rel="stylesheet" href="./style.css" /></head>'
+                '<body><script src="./smashset.js"></script>'
+                '<script src="./app.js"></script></body></html>\n',
+                encoding="utf-8",
+            )
+            (root / "web" / "style.css").write_text("body { margin: 0; }\n", encoding="utf-8")
+            (root / "web" / "app.js").write_text("console.log('app');\n", encoding="utf-8")
+
+            drifted = build_tool.sync_markdown_files(info, root=root, check_only=True)
+            self.assertEqual(drifted, [root / "web" / "project_info.json"])
+            changed = build_tool.sync_markdown_files(info, root=root, check_only=False)
+            self.assertEqual(changed, [root / "web" / "project_info.json"])
+            self.assertEqual(build_tool.sync_markdown_files(info, root=root, check_only=True), [])
+
+            cmake_dir = root / "build" / "wasm-release"
+            cmake_dir.mkdir(parents=True)
+            (cmake_dir / "smashset.js").write_text(
+                "var marker = '</script>';\nfunction createSmashSetModule() {}",
+                encoding="utf-8",
+            )
+            (cmake_dir / "smashset.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
+
+            std_site = build_tool.stage_wasm_site(
+                info=info,
+                cmake_dir=cmake_dir,
+                site_dir=cmake_dir / "site",
+                root=root,
+                single_file=False,
+            )
+            self.assertEqual(
+                sorted(p.name for p in std_site.iterdir()),
+                ["app.js", "index.html", "project_info.json", "smashset.js", "smashset.wasm", "style.css"],
+            )
+
+            sf_cmake = root / "build" / "wasm-release-singlefile"
+            sf_cmake.mkdir(parents=True)
+            (sf_cmake / "smashset.js").write_text(
+                "var marker = '</script>';\nfunction createSmashSetModule() {}",
+                encoding="utf-8",
+            )
+            sf_site = build_tool.stage_wasm_site(
+                info=info,
+                cmake_dir=sf_cmake,
+                site_dir=sf_cmake / "site",
+                root=root,
+                single_file=True,
+            )
+            html = (sf_site / "smashset.html").read_text(encoding="utf-8")
+            self.assertNotIn('<script src="./smashset.js">', html)
+            self.assertNotIn('<link rel="stylesheet"', html)
+            self.assertIn("window.SMASHSET_PROJECT_INFO =", html)
+            self.assertIn("<\\/script>", html)
+            self.assertEqual(sorted(p.name for p in sf_site.iterdir()), ["index.html", "smashset.html"])
+
+            pkg_zip = build_tool.package_public_release(
+                info=info,
+                target="wasm",
+                config="release",
+                binary_dir=sf_cmake,
+                root=root,
+                single_file=True,
+            )
+            with zipfile.ZipFile(pkg_zip, "r") as zf:
+                self.assertEqual(
+                    sorted(zf.namelist()),
+                    ["ASSETS.md", "LICENSE", "README.md", "index.html", "smashset.html"],
+                )
+
+    def test_interactive_menu_wasm_single_file_and_serve(self) -> None:
+        answers = iter(
+            [
+                "1",       # Build
+                "wasm",    # Target
+                "release", # Config
+                "y",       # Single-file
+                "n",       # Tests
+                "n",       # Smoke
+                "n",       # Package
+                "8",       # Serve
+                "release", # Config
+                "8080",    # Port
+                "n",       # Private?
+                "y",       # Single-file?
+                "0",       # Exit
+            ]
+        )
+        dispatched: list[list[str]] = []
+
+        rc = build_tool.run_interactive_menu(
+            input_fn=lambda _prompt: next(answers),
+            output_fn=lambda _msg: None,
+            dispatch_fn=lambda cli: (dispatched.append(cli), 0)[1],
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            dispatched,
+            [
+                ["build", "-t", "wasm", "-c", "release", "--single-file"],
+                ["serve", "-c", "release", "--port", "8080", "--single-file"],
+            ],
+        )
+
+    def test_single_file_flag_rejected_for_non_wasm_target(self) -> None:
+        info = build_tool.load_project_info()
+        with self.assertRaises(build_tool.BuildToolError):
+            build_tool.build_single_target(
+                info=info,
+                target="win",
+                config="release",
+                run_tests=False,
+                run_smoke=False,
+                do_package=False,
+                private_bundle=None,
+                single_file=True,
+            )
+        self.assertEqual(build_tool.main(["build", "-t", "win", "-c", "release", "--single-file"]), 1)
+
 
 
 if __name__ == "__main__":

@@ -221,7 +221,7 @@ TEST_CASE("Build info exposes valid asset-free public baseline metadata") {
         }
     }
     CHECK(download_count >= 1U);
-    CHECK(donation_count >= 2U);
+    CHECK(donation_count >= 1U);
     CHECK(repo_matched);
 }
 

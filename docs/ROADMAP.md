@@ -70,9 +70,9 @@
 - [ ] Replace Windows-only GDI `"ＭＳ ゴシック"` text renderer (`Win32GdiTextRenderer`) with a portable software Japanese/Unicode rasterizer (e.g., Public Domain 16x16 bitmap font or `stb_truetype` font bundle) for Linux, macOS, Browser (Emscripten/WASM), and Android.
 - [ ] Replace Windows-only MCI worker-thread music player (`Win32MidiMusicPlayer`) with a portable in-memory MIDI/audio synthesizer behind `IMusicPlayer` for Linux, macOS, Browser (Emscripten/WASM), and Android.
 
-### 1 - WASM/Browser
+### 1 - WASM/Browser (Complete)
 
-- [ ] Add Emscripten (WebAssembly) CMake preset, `web/` HTML/CSS/JS shell (clickable `SmashSet.zip` links from `config/`, local drag-and-drop onboarding, IndexedDB saves + `.sav` export/import, extensible JS<->WASM UI/features bridge), and browser virtual FS support.
+- [x] Add Emscripten (WebAssembly) CMake presets (`wasm-debug` / `wasm-release`, `SDL_PTHREADS=OFF`, `SDL_EMSCRIPTEN_PERSISTENT_PATH=/storage`), `build.py` toolchain auto-detection + `serve` / `--single-file`, `web/` HTML/CSS/JS shell (synced `project_info.json` archive links, drag-and-drop `SmashSet.zip` with IndexedDB cache, `IDBFS` saves + `.sav` export/import, and `window.SmashSetWeb` telemetry/save bridge) running directly on `ZipAssetSource` + WebGL + WebAudio.
 
 ### 2 - Linux/MacOS
 
