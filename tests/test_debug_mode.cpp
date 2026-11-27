@@ -204,11 +204,21 @@ TEST_CASE("Typing smashdebug activates one-way debug mode, unlocks content, and 
     // All Play modes are unlocked even with empty RankingData: confirm SPEED (index 1)!
     tap_key(eng, smashset::dik::kDown);
     tap_key(eng, smashset::dik::kReturn);
-    CHECK(eng.last_action() == smashset::MenuAction::StartSpeedStub);
+    CHECK(eng.last_action() == smashset::MenuAction::StartSpeed);
+    CHECK(eng.current_scene() == smashset::SceneId::Trial);
+    CHECK(eng.trial_session().mode() == smashset::SinglePlayMode::Speed);
 
-    tap_key(eng, smashset::dik::kDown);  // 2 PANIC
-    tap_key(eng, smashset::dik::kDown);  // 3 GUN
-    tap_key(eng, smashset::dik::kDown);  // 4 KEY-ITEM
+    // Pause out back to PlayModeSelect, then visit KEY-ITEM (index 4).
+    tap_key(eng, smashset::dik::kEscape);
+    advance_idle(eng, 12);
+    tap_key(eng, smashset::dik::kDown);  // 1 RESTART
+    tap_key(eng, smashset::dik::kDown);  // 2 EXIT
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
+    advance_idle(eng, 12);
+
+    tap_key(eng, smashset::dik::kUp);  // 5 EXIT
+    tap_key(eng, smashset::dik::kUp);  // 4 KEY-ITEM
     tap_key(eng, smashset::dik::kReturn);
     CHECK(eng.current_scene() == smashset::SceneId::KeyItem);
     tap_key(eng, smashset::dik::k1);  // Assign Barrier to slot 1 in RAM

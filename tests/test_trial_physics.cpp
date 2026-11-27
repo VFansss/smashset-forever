@@ -516,3 +516,52 @@ TEST_CASE("Pause menu pauses simulation and BGM, resumes on CONTINUE or ESC, and
     CHECK(exit_res.request_exit);
 }
 
+TEST_CASE("Trial stage clear stops previous BGM cleanly before restarting next track at tick 280") {
+    SessionFixture fix;
+    fix.game_data.bgm_enabled = true;
+    fix.init();
+    CHECK(fix.active_music == smashset::MusicTrack::Bgm1);
+
+    // Destroy all marbles and non-marble blocks on Stage 1 so clear fires cleanly.
+    for (std::int32_t c = 1; c < smashset::kFieldCols - 1; ++c) {
+        for (std::int32_t r = 1; r < smashset::kFieldRows - 1; ++r) {
+            fix.session.mutable_tile(c, r).stack.clear();
+        }
+    }
+
+    smashset::InputState idle;
+    std::vector<smashset::AudioCommand> audio;
+    fix.step(idle, &audio);
+
+    CHECK(fix.session.current_stage() == 2);
+    CHECK(fix.session.scene_ticks() == 0);
+    CHECK(!fix.active_music.has_value());
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Clear)));
+
+    // Keep Stage 2 uncleared while verifying silence during ReadyGo/Clear delay (ticks 1..279).
+    if (fix.session.remaining_marble_count() == 0) {
+        fix.session.mutable_tile(5, 5).stack.push_back(smashset::make_block_marble(0, 0.0));
+    }
+
+    audio.clear();
+    for (int t = 1; t <= 279; ++t) {
+        fix.step(idle, &audio);
+    }
+    CHECK(fix.session.scene_ticks() == 279);
+    CHECK(!fix.active_music.has_value());
+    const bool restarted_early = std::any_of(
+        audio.begin(), audio.end(), [](const smashset::AudioCommand& cmd) {
+            return cmd.type == smashset::AudioCommandType::PlayMusic;
+        });
+    CHECK(!restarted_early);
+
+    // On tick 280, Bgm1 restarts fresh from scratch.
+    audio.clear();
+    fix.step(idle, &audio);
+    CHECK(fix.session.scene_ticks() == 280);
+    CHECK(fix.active_music == smashset::MusicTrack::Bgm1);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_music(smashset::MusicTrack::Bgm1, true)));
+}
+
+

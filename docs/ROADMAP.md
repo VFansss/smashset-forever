@@ -15,7 +15,7 @@
 - [x] Document complete 12-scene class/vtable hierarchy (`docs/re/engine_core.md`).
 - [x] Map all preloaded sprite/WAV/MIDI resource IDs (`docs/re/resources.md`) and align `Engine` / `src/platform/` with `KeyStateTracker`, `KeyConf`, and audio event dispatch.
 
-## Phase 2 — Menus, Save Files & Audio SFX (In Progress)
+## Phase 2 — Menus, Save Files & Audio SFX (Complete)
 
 - [x] Reverse engineer bitmap font rendering (`Font1..4.bmp`, `FontMini.bmp`), scrolling background (`CBgScroller`), morphing window (`CMenuWindow`), and description log (`CMessageLog`).
 - [x] Implement exact binary parsers/serializers for `Save/GameData.sav`, `Save/Ranking.sav`, and `Save/KeyItemSet.sav`, plus `docs/SAVEDATA.md`.
@@ -24,20 +24,27 @@
 - [x] Add cross-platform `.wav` sound effect playback via SDL3 for all 51 `Data/WAVE/*.wav` files.
 - [x] Add key-value localization (`src/translations/`: `EN` default + runtime PE VA extraction for original `JA`), live `F2` language toggle, and 1:1 Windows `"ＭＳ ゴシック"` outlined text renderer.
 - [x] Implement `OptionScene` (live sight/BGM/render-mode toggles + `GameData.sav` persistence), `KeyItemScene` (green carpet grid, all 30 Key Item icons/descriptions, `1`–`8` slot assignment + `KeyItemSet.sav` persistence), and one-way Debug Unlock Mode (`--debug` / `"smashdebug"` with disk-save suppression).
-- [ ] Implement `KeyConfScene`, `CVsMenuScene`, and in-game ranking views (`FontM1..3.bmp`).
+- [x] Implement `KeyConfScene` (`Save/KeyConf.sav` 6-step capture wizard + `OK`/`AGAIN`/`EXIT`), `CVsMenuScene`, `CVsRuleScene`, and `CVsHud` (`FontM1.bmp` at `(400, 30)`; RE audit confirmed `FontM3.bmp` is unused and `PlayModeSelectScene` is the sole Ranking display).
 
-## Phase 3 — Gameplay Physics, Stages, Items & Bosses
+## Phase 3 — Gameplay Physics, Stages, Items & Bosses (Complete)
 
-- [ ] Reverse engineer ball movement, fixed/floating-point precision, paddle collision, smash/aim sight mechanics (`SightP1.bmp`, `SightP2.bmp`), and bounce angles.
-- [ ] Reverse engineer block layouts, stage themes (`Palette`), bomb chain reactions, and all item effects (`Item_*.bmp`).
-- [ ] Reverse engineer boss behaviors (`UFO1/2.bmp`, `BigEye1..4.bmp`, `Ryman*.bmp`, bullets) and two-player / versus mechanics.
-- [ ] Build deterministic replay tests verifying physics and scoring parity.
+- [x] Reverse engineer ball movement, fixed/floating-point precision, paddle collision, smash/aim sight mechanics (`SightP1.bmp`, `SightP2.bmp`), and bounce angles.
+- [x] Reverse engineer block layouts, stage themes (`Palette`), bomb chain reactions, and all item effects (`Item_*.bmp`).
+- [x] Reverse engineer and implement all single-player modes (`TRIAL`, `SPEED`, `PANIC`, `GUN`), all bosses (`BigEye1..4`, `SmallEye`, `Ryman1..4`, `UFO1/2`, `Gray1/2`, `Marble_GunBoss`), trophies (`UFO`, `Eye`, `Ryman`, `End`), and complete two-player local `VS` mechanics (`NORMAL`, `SPEED`, `PANIC`, `GUN`, `SURVIVAL`).
+- [x] Build deterministic replay and unit tests verifying physics, bosses, modes, KeyConf, and VS scoring parity.
 
-## Phase X - Bugfix & polishing
+## Phase X — Bugfix & Polishing (Complete)
 
-- [ ] When you finish a level, the background music continue playing. The "new level music" play in the meanwhile, so the two musics overrides. In the original, only the "new level music" play. At the end, the normal level music start playing from scratch
+- [x] Stop active stage BGM upon stage clear so `Clear.wav` plays cleanly without overlap, and restart the next stage's BGM from position 0 after tick 279 (`trial_session.cpp`).
+- [x] Eliminate extra startup delay before main menu BGM begins playing by caching persistent Win32 MCI aliases (`win32_midi_music_player.cpp`) and preloading `Title.mid` early in `SDL_AppInit` ahead of WAV loading and window creation (`main_sdl3.cpp`).
 
-- [ ] When you open the game, the main menu music takes few seconds more than usual to start playing. Check if it's normal / parity with original
+## Phase 4 — Remaining Original Parity
+
+- [ ] Increment `GameData+0x04` total play-time frames (`play_time_frames`) each tick and flush `GameData.sav`, `KeyConf.sav`, and `Ranking.sav` on clean application exit (`CGameMain::Shutdown`).
+- [ ] Add 2-player Gamepad / Joystick support via the SDL3 Gamepad API (P1/P2 D-pad & analog axes, action buttons `0..3`, and cancel button matching `CInput`).
+- [ ] Implement remaining global engine hotkeys (`Right Alt+F9` fullscreen toggle, `Alt+F12` instant exit, `Right Alt+F10` frame-step pause, `Right Alt+Numpad1` FPS counter at `(550, 20)`, `Right Alt+F11` debug spinner toggle) and the mouse-click easter egg message (`"マウスは使用しません(ﾟ∀ﾟ)"`).
+- [ ] Match original Windows host startup polish: `"Now Loading..."` splash screen, `window`/`Window`/`WINDOW`/`Window.txt` fullscreen-vs-windowed marker check, single-instance guard, embedded application icon, and hide mouse cursor in fullscreen mode.
+- [ ] Reconcile minor legacy documentation notes in `docs/re/engine_core.md` (`Right Alt+F9` / `Right Ctrl+F11` hotkey labels, `CScene` base class naming) and `docs/re/resources.md` (`GameData+0x04` play-time frame counter).
 
 ## Phase A — Cross-Platform Expansion & Parity Verification
 

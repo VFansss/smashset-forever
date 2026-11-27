@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <system_error>
 #include <vector>
 
 #include "core/key_config.hpp"
@@ -32,6 +33,32 @@ TEST_CASE("KeyConfig rejects invalid byte sizes") {
     const std::vector<std::uint8_t> too_long(17, 0U);
     CHECK(!smashset::parse_key_config(too_short).ok());
     CHECK(!smashset::parse_key_config(too_long).ok());
+}
+
+TEST_CASE("KeyConfig writes and reloads exact 16-byte KeyConf.sav files") {
+    const std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / "smashset_key_config_rw_test";
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    const std::filesystem::path file = dir / "KeyConf.sav";
+
+    smashset::KeyConfig custom = smashset::default_key_config();
+    custom.p1.up = 0x11U;
+    custom.p1.down = 0x1FU;
+    custom.p1.action[0] = 0x20U;
+    custom.p2.up = 0x17U;
+    custom.p2.down = 0x25U;
+    custom.p2.action[0] = 0x26U;
+
+    REQUIRE(smashset::save_key_config_to_file(file, custom).ok());
+    REQUIRE(std::filesystem::exists(file));
+    CHECK(std::filesystem::file_size(file) == smashset::kKeyConfigByteSize);
+
+    const auto reloaded = smashset::load_key_config_from_file(file);
+    REQUIRE(reloaded.ok());
+    CHECK(reloaded.value() == custom);
+
+    std::filesystem::remove_all(dir, ec);
 }
 
 #ifdef SMASHSET_REPO_ROOT

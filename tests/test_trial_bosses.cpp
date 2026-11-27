@@ -525,7 +525,9 @@ TEST_CASE("Full TRIAL Stage 30 clear persists Ranking.sav + KeyItemSet.sav and u
         tap_engine_key(eng, smashset::dik::kDown);
         std::vector<smashset::AudioCommand> mode_audio;
         tap_engine_key(eng, smashset::dik::kReturn, &mode_audio);
-        CHECK(eng.last_action() == smashset::MenuAction::StartSpeedStub);
+        CHECK(eng.last_action() == smashset::MenuAction::StartSpeed);
+        CHECK(eng.current_scene() == smashset::SceneId::Trial);
+        CHECK(eng.trial_session().mode() == smashset::SinglePlayMode::Speed);
         CHECK(has_audio_cmd(mode_audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
     };
 

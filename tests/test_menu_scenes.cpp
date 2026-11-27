@@ -364,7 +364,9 @@ TEST_CASE("PlayModeSelect enforces Ranking unlock gating with Baw SFX for locked
     tap_key(unlocked_eng, smashset::dik::kDown);
     audio.clear();
     tap_key(unlocked_eng, smashset::dik::kReturn, &audio);
-    CHECK(unlocked_eng.last_action() == smashset::MenuAction::StartSpeedStub);
+    CHECK(unlocked_eng.last_action() == smashset::MenuAction::StartSpeed);
+    CHECK(unlocked_eng.current_scene() == smashset::SceneId::Trial);
+    CHECK(unlocked_eng.trial_session().mode() == smashset::SinglePlayMode::Speed);
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat1)));
 }
 
