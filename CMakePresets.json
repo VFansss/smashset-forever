@@ -34,6 +34,15 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
+    },
+    {
+      "name": "default-release",
+      "displayName": "Default Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/default-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     }
   ],
   "buildPresets": [
@@ -48,6 +57,10 @@
     {
       "name": "default-debug",
       "configurePreset": "default-debug"
+    },
+    {
+      "name": "default-release",
+      "configurePreset": "default-release"
     }
   ],
   "testPresets": [
@@ -68,6 +81,13 @@
     {
       "name": "default-debug",
       "configurePreset": "default-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "default-release",
+      "configurePreset": "default-release",
       "output": {
         "outputOnFailure": true
       }

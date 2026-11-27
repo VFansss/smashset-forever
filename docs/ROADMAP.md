@@ -50,16 +50,16 @@
 
 ## Phase A — Cross-Platform Expansion & Parity Verification
 
-### -1 - Build Orchestrator, Metadata & Monorepo Foundations
+### -1 - Build Orchestrator, Metadata & Monorepo Foundations (Complete)
 
-- [ ] Add a single-source-of-truth project metadata & links manifest (`config/project_info.json` / `asset_sources.json`): canonical semantic version + curated external links (GitHub repo, original 2001–2003 Japanese site & archive mirrors for user-supplied `SmashSet.zip`, project info/donation pages) automatically propagated into Markdown docs, C++ build metadata, the WASM web shell, and Android resources.
-- [ ] Implement a pure Python 3 standard-library CLI orchestrator (`tools/build.py`, zero `pip` dependencies via declarative `argparse` + subcommands):
-  - [ ] Fast selective local builds or full matrix (`--target win|linux|macos|wasm|android|all`, Debug/Release, `test`, `smoke`, `sync-links`).
-  - [ ] Version stamping & bump helper (`bump` / `sync`) updating `CMakeLists.txt`, `web/`, `android/`, and docs consistently.
-  - [ ] Produce 100% **asset-free** public distributable packages by default (compatible with AGPLv3 and freeware redistribution rules).
-  - [ ] Provide an explicit opt-in `--private-bundle <zip|dir>` flag generating personal standalone builds strictly inside gitignored `build/private/` (never writing original bytes into `src/` or Git, marked `PRIVATE BUILD — DO NOT REDISTRIBUTE`).
-- [ ] Unify asset loading behind `IAssetSource` / VFS (`read_bytes(rel_path)`): directory on disk, user-supplied `.zip` at first run (via portable in-memory ZIP reader), or opt-in private bundle — preserving single runtime extraction logic for BMP/WAV/MIDI/`Palette`/stage patterns/249 JA strings across PC, WASM, and Android.
-- [ ] Establish monorepo top-level layout (`config/`, `tools/`, `src/{core,game,translations,platform}`, `web/`, `android/`, `packaging/`, `tests/`).
+- [x] Add a single-source-of-truth project metadata & links manifest (`config/project_info.json`): canonical semantic version + curated external links (GitHub repo, original 2001–2003 Japanese site & archive mirrors for user-supplied `SmashSet.zip`, project info/donation pages) automatically propagated into Markdown docs, C++ build metadata, the WASM web shell, and Android resources.
+- [x] Implement a pure Python 3 standard-library CLI orchestrator (`tools/build.py`, zero `pip` dependencies via declarative `argparse` + subcommands):
+  - [x] Fast selective local builds or full matrix (`--target win|linux|macos|wasm|android|all`, Debug/Release, `test`, `smoke`, `sync`).
+  - [x] Version stamping & bump helper (`bump` / `sync`) updating `CMakeLists.txt` (dynamically via `config/project_info.json`) and docs consistently (`web/` and `android/` ready for Phase A-1 / A-3).
+  - [x] Produce 100% **asset-free** public distributable packages by default (`--package` -> `dist/`, compatible with AGPLv3 and freeware redistribution rules).
+  - [x] Provide an explicit opt-in `--private-bundle <zip|dir>` flag generating personal standalone builds strictly inside gitignored `build/private/` (never writing original bytes into `src/` or Git, marked `PRIVATE BUILD — DO NOT REDISTRIBUTE`).
+- [x] Unify asset loading behind `IAssetSource` / VFS (`read_bytes(rel_path)`): directory on disk, user-supplied `.zip` at first run (via portable in-memory ZIP reader), or opt-in private bundle — preserving single runtime extraction logic for BMP/WAV/MIDI/`Palette`/stage patterns/249 JA strings across PC, WASM, and Android.
+- [x] Establish monorepo top-level layout (`config/`, `tools/`, `src/{core,game,translations,platform}`, `web/`, `android/`, `packaging/`, `tests/`).
 
 ### 0 - Platform parity
 

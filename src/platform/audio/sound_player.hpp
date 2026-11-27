@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string_view>
 
 #include "core/audio_events.hpp"
@@ -13,6 +15,7 @@ public:
     virtual ~ISoundPlayer() = default;
 
     virtual bool load(SfxId id, const std::filesystem::path& path) = 0;
+    virtual bool load_from_memory(SfxId id, std::span<const std::uint8_t> wav_bytes) = 0;
     virtual bool play(SfxId id) = 0;
     virtual void stop_all() = 0;
 

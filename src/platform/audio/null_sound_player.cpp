@@ -12,6 +12,12 @@ public:
         return false;
     }
 
+    bool load_from_memory(SfxId id, std::span<const std::uint8_t> wav_bytes) override {
+        (void)id;
+        (void)wav_bytes;
+        return false;
+    }
+
     bool play(SfxId id) override {
         (void)id;
         return false;

@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "core/asset_locator.hpp"
+#include "core/asset_source.hpp"
 #include "core/bitmap_font.hpp"
 #include "core/bmp_loader.hpp"
 
@@ -115,6 +116,7 @@ struct GameplayAssets {
     [[nodiscard]] const BmpImage* resolve_gauge_fill(std::size_t gauge_idx) const noexcept;
 };
 
+[[nodiscard]] GameplayAssets load_gameplay_assets(const IAssetSource& source);
 [[nodiscard]] GameplayAssets load_gameplay_assets(const AssetLocator& locator);
 
 }  // namespace smashset

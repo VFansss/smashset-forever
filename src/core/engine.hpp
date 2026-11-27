@@ -3,11 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/asset_locator.hpp"
+#include "core/asset_source.hpp"
 #include "core/audio_events.hpp"
 #include "core/forever_config.hpp"
 #include "core/framebuffer.hpp"
@@ -40,6 +43,11 @@ public:
     void init(std::optional<std::filesystem::path> data_root,
               std::uint32_t rng_seed = 0x534D5348U,
               Localization::ShiftJisDecoder sjis_decoder = {});
+
+    void init_with_source(std::unique_ptr<IAssetSource> asset_source,
+                          std::optional<std::filesystem::path> writable_save_root = std::nullopt,
+                          std::uint32_t rng_seed = 0x534D5348U,
+                          Localization::ShiftJisDecoder sjis_decoder = {});
 
     void init_synthetic(MenuAssets assets,
                         GameData game_data = default_game_data(),
@@ -139,15 +147,23 @@ public:
 
     [[nodiscard]] std::optional<std::filesystem::path> resolve_asset(
         std::string_view relative_path) const;
+    [[nodiscard]] Result<std::vector<std::uint8_t>> read_asset_bytes(
+        std::string_view relative_path) const;
+    [[nodiscard]] const IAssetSource* asset_source() const noexcept { return asset_source_.get(); }
+    [[nodiscard]] std::string asset_source_description() const;
 
 private:
+    void reset_runtime_state();
+    void init_from_configured_sources(std::uint32_t rng_seed,
+                                      Localization::ShiftJisDecoder sjis_decoder);
     void apply_gamepad_inputs(const InputState& input,
                               std::array<bool, kKeyboardKeyCount>& raw_keys);
     void flush_save_requests(const SessionSaveRequests& requests);
     void render_diagnostic_fallback() noexcept;
 
     Framebuffer framebuffer_;
-    std::optional<AssetLocator> locator_;
+    std::unique_ptr<IAssetSource> asset_source_;
+    std::optional<AssetLocator> save_locator_;
     MenuAssets assets_;
     GameplayAssets gameplay_assets_;
     std::vector<StageStyle> stage_styles_;

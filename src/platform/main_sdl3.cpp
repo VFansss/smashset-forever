@@ -11,14 +11,21 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <system_error>
 
 #include "core/asset_locator.hpp"
+#include "core/asset_source.hpp"
 #include "core/audio_events.hpp"
+#include "core/binary_io.hpp"
+#include "core/build_info.hpp"
 #include "core/engine.hpp"
 #include "core/input.hpp"
+#include "core/private_bundle.hpp"
 #include "core/text_renderer.hpp"
 #include "core/types.hpp"
+#include "core/zip_archive.hpp"
 #include "platform/audio/music_player.hpp"
 #include "platform/audio/sound_player.hpp"
 #include "platform/input/sdl_gamepad_manager.hpp"
@@ -40,6 +47,8 @@ struct CliOptions {
     bool no_audio = false;
     bool debug_mode = false;
     bool infinite_items = false;
+    bool show_version = false;
+    bool show_help = false;
 };
 
 struct AppContext {
@@ -53,6 +62,9 @@ struct AppContext {
     std::unique_ptr<smashset::platform::IMusicPlayer> music_player;
     std::unique_ptr<smashset::platform::ISoundPlayer> sound_player;
     std::unique_ptr<smashset::ITextRenderer> text_renderer;
+
+    std::filesystem::path temp_midi_dir;
+    std::array<std::optional<std::filesystem::path>, smashset::kMusicTrackCount> temp_midi_paths;
 
     std::uint64_t last_ticks_ns = 0;
     std::uint64_t accumulator_ns = 0;
@@ -123,9 +135,36 @@ struct AppContext {
             opts.debug_mode = true;
         } else if (arg == "--infinite-items") {
             opts.infinite_items = true;
+        } else if (arg == "--version" || arg == "-V") {
+            opts.show_version = true;
+        } else if (arg == "--help" || arg == "-h") {
+            opts.show_help = true;
         }
     }
     return opts;
+}
+
+void print_version_info() {
+    std::cout << smashset::build_info::kAppName << ' ' << smashset::build_info::kAppVersion
+              << " (" << smashset::build_info::kAppLicense << ")\n";
+    if (smashset::is_private_bundle_enabled()) {
+        std::cout << "PRIVATE BUILD — DO NOT REDISTRIBUTE\n";
+    }
+}
+
+void print_help_info() {
+    print_version_info();
+    std::cout << "Usage: smashset [options]\n"
+              << "  --data-dir <dir|zip>   Path to SmashSet folder or SmashSet.zip archive\n"
+              << "  --lang <en|ja>         Initial language (en default, or ja)\n"
+              << "  --debug                Enable one-way Debug Unlock Mode\n"
+              << "  --infinite-items       Enable infinite hotbar & shield charges\n"
+              << "  --smoke-frames <N>     Run N deterministic ticks cleanly and exit\n"
+              << "  --play-midi            Keep MIDI playback active during --smoke-frames\n"
+              << "  --no-audio             Disable music and SFX playback\n"
+              << "  --version, -V          Print version and exit\n"
+              << "  --help, -h             Print this help message and exit\n"
+              << "Repository: " << smashset::build_info::kRepoUrl << '\n';
 }
 
 [[nodiscard]] std::optional<std::uint8_t> sdl_scancode_to_dik(SDL_Scancode scancode) noexcept {
@@ -233,12 +272,130 @@ struct AppContext {
     }
 }
 
+struct DiscoveredAssetConfig {
+    std::unique_ptr<smashset::IAssetSource> source;
+    std::optional<std::filesystem::path> writable_save_root;
+    std::string label;
+};
+
+[[nodiscard]] std::optional<DiscoveredAssetConfig> try_open_path_source(
+    const std::filesystem::path& candidate) {
+    if (smashset::is_zip_archive_path(candidate)) {
+        auto zip = smashset::ZipArchive::open_file(candidate);
+        if (!zip.ok()) {
+            return std::nullopt;
+        }
+        DiscoveredAssetConfig cfg;
+        cfg.label = candidate.string();
+        cfg.source =
+            std::make_unique<smashset::ZipAssetSource>(std::move(zip.value()), candidate.string());
+        return cfg;
+    }
+
+    if (const auto dir = smashset::AssetLocator::discover_data_root(
+            candidate, std::nullopt, std::filesystem::path{});
+        dir.has_value()) {
+        DiscoveredAssetConfig cfg;
+        cfg.label = dir->string();
+        cfg.writable_save_root = *dir;
+        cfg.source = std::make_unique<smashset::DirectoryAssetSource>(*dir);
+        return cfg;
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] DiscoveredAssetConfig discover_asset_config(
+    const CliOptions& opts,
+    const std::optional<std::filesystem::path>& env_dir,
+    const std::filesystem::path& cwd) {
+    if (opts.data_dir.has_value()) {
+        if (auto match = try_open_path_source(*opts.data_dir)) {
+            return std::move(*match);
+        }
+    }
+    if (env_dir.has_value()) {
+        if (auto match = try_open_path_source(*env_dir)) {
+            return std::move(*match);
+        }
+    }
+    if (const auto cwd_dir = smashset::AssetLocator::discover_data_root(
+            std::nullopt, std::nullopt, cwd);
+        cwd_dir.has_value()) {
+        DiscoveredAssetConfig cfg;
+        cfg.label = cwd_dir->string();
+        cfg.writable_save_root = *cwd_dir;
+        cfg.source = std::make_unique<smashset::DirectoryAssetSource>(*cwd_dir);
+        return cfg;
+    }
+    if (!cwd.empty()) {
+        const std::filesystem::path local_zip = cwd / "SmashSet.zip";
+        if (auto match = try_open_path_source(local_zip)) {
+            return std::move(*match);
+        }
+    }
+    const auto embedded = smashset::embedded_private_bundle_bytes();
+    if (!embedded.empty()) {
+        if (auto zip = smashset::ZipArchive::open_view(embedded); zip.ok()) {
+            DiscoveredAssetConfig cfg;
+            cfg.label = "<embedded private bundle>";
+            cfg.source = std::make_unique<smashset::ZipAssetSource>(
+                std::move(zip.value()), "<embedded private bundle>");
+            return cfg;
+        }
+    }
+    return DiscoveredAssetConfig{};
+}
+
+[[nodiscard]] std::optional<std::filesystem::path> materialize_music_from_source(
+    AppContext& ctx,
+    const smashset::IAssetSource& source,
+    smashset::MusicTrack track) {
+    const auto idx = static_cast<std::size_t>(track);
+    if (idx >= ctx.temp_midi_paths.size()) {
+        return std::nullopt;
+    }
+
+    const std::string_view rel = smashset::music_track_relative_path(track);
+    if (const auto fs_path = source.resolve_filesystem_path(rel); fs_path.has_value()) {
+        return fs_path;
+    }
+    if (ctx.temp_midi_paths[idx].has_value()) {
+        return ctx.temp_midi_paths[idx];
+    }
+
+    const auto bytes = source.read_bytes(rel);
+    if (!bytes.ok() || bytes.value().empty()) {
+        return std::nullopt;
+    }
+
+    if (ctx.temp_midi_dir.empty()) {
+        ctx.temp_midi_dir = std::filesystem::temp_directory_path() /
+                            ("smashset_midi_" + std::to_string(SDL_GetTicksNS()));
+    }
+    const std::filesystem::path temp_path =
+        ctx.temp_midi_dir / ("track_" + std::to_string(idx) + ".mid");
+    if (!smashset::detail::write_binary_file(temp_path, bytes.value(), "midi").ok()) {
+        return std::nullopt;
+    }
+    ctx.temp_midi_paths[idx] = temp_path;
+    return ctx.temp_midi_paths[idx];
+}
+
+[[nodiscard]] std::optional<std::filesystem::path> resolve_or_materialize_music(
+    AppContext& ctx,
+    smashset::MusicTrack track) {
+    const smashset::IAssetSource* source = ctx.engine.asset_source();
+    if (source == nullptr) {
+        return std::nullopt;
+    }
+    return materialize_music_from_source(ctx, *source, track);
+}
+
 void dispatch_audio_commands(AppContext& ctx) {
     for (const auto& cmd : ctx.engine.take_audio_commands()) {
         switch (cmd.type) {
             case smashset::AudioCommandType::PlayMusic: {
-                const auto path =
-                    ctx.engine.resolve_asset(smashset::music_track_relative_path(cmd.music_track));
+                const auto path = resolve_or_materialize_music(ctx, cmd.music_track);
                 if (path.has_value()) {
                     ctx.music_player->play(*path, cmd.loop);
                 }
@@ -262,9 +419,17 @@ std::size_t preload_sound_effects(const smashset::Engine& engine,
     std::size_t loaded = 0;
     for (std::size_t raw = smashset::kSfxMinId; raw <= smashset::kSfxMaxId; ++raw) {
         const auto id = static_cast<smashset::SfxId>(raw);
-        const auto path = engine.resolve_asset(smashset::sfx_relative_path(id));
-        if (path.has_value() && player.load(id, *path)) {
-            ++loaded;
+        const std::string_view rel = smashset::sfx_relative_path(id);
+        if (const auto path = engine.resolve_asset(rel); path.has_value()) {
+            if (player.load(id, *path)) {
+                ++loaded;
+            }
+            continue;
+        }
+        if (const auto bytes = engine.read_asset_bytes(rel); bytes.ok()) {
+            if (player.load_from_memory(id, bytes.value())) {
+                ++loaded;
+            }
         }
     }
     return loaded;
@@ -302,10 +467,25 @@ void sync_fullscreen_and_cursor(AppContext& ctx) noexcept {
 }  // namespace
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
-    auto ctx = std::make_unique<AppContext>();
-
     const CliOptions opts = parse_cli(argc, argv);
+    if (opts.show_help) {
+        print_help_info();
+        return SDL_APP_SUCCESS;
+    }
+    if (opts.show_version) {
+        print_version_info();
+        return SDL_APP_SUCCESS;
+    }
+
+    auto ctx = std::make_unique<AppContext>();
     ctx->smoke_frames = opts.smoke_frames;
+
+    std::cout << "[smashset] " << smashset::build_info::kAppName << ' '
+              << smashset::build_info::kAppVersion << " (" << smashset::build_info::kAppLicense
+              << ")\n";
+    if (smashset::is_private_bundle_enabled()) {
+        std::cout << "[smashset] PRIVATE BUILD — DO NOT REDISTRIBUTE\n";
+    }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init(VIDEO) failed: %s", SDL_GetError());
@@ -368,21 +548,27 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         }
     }
 
-    const auto data_root = smashset::AssetLocator::discover_data_root(
-        opts.data_dir, env_dir, std::filesystem::current_path());
+    DiscoveredAssetConfig discovered =
+        discover_asset_config(opts, env_dir, std::filesystem::current_path());
+    if (!discovered.writable_save_root.has_value() && discovered.source != nullptr &&
+        !opts.smoke_frames.has_value()) {
+        if (char* pref = SDL_GetPrefPath("smashset-forever", "SmashSetForever"); pref != nullptr) {
+            discovered.writable_save_root = std::filesystem::path(pref);
+            SDL_free(pref);
+        }
+    }
 
-    std::cout << "[smashset] Data root: "
-              << (data_root.has_value() ? data_root->string() : "<not found; diagnostic mode>")
+    std::cout << "[smashset] Asset source: "
+              << (!discovered.label.empty() ? discovered.label : "<not found; diagnostic mode>")
               << '\n';
 
     if (want_audio && audio_ready) {
         ctx->music_player = smashset::platform::create_platform_music_player();
         ctx->sound_player = smashset::platform::create_sdl_sound_player();
-        if (data_root.has_value()) {
+        if (discovered.source != nullptr) {
             // Overlap cold Win32 MCI/GS-synth initialization with engine asset & WAV loading.
-            const smashset::AssetLocator early_locator(*data_root);
-            if (const auto title_midi = early_locator.resolve(
-                    smashset::music_track_relative_path(smashset::MusicTrack::Title));
+            if (const auto title_midi = materialize_music_from_source(
+                    *ctx, *discovered.source, smashset::MusicTrack::Title);
                 title_midi.has_value()) {
                 ctx->music_player->preload(*title_midi);
             }
@@ -395,7 +581,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const auto seed = opts.smoke_frames.has_value()
                           ? 0x534D5348U
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
-    ctx->engine.init(data_root, seed, smashset::platform::decode_shift_jis_to_utf8);
+    ctx->engine.init_with_source(std::move(discovered.source),
+                                 discovered.writable_save_root,
+                                 seed,
+                                 smashset::platform::decode_shift_jis_to_utf8);
     ctx->text_renderer = smashset::platform::create_platform_text_renderer();
     ctx->engine.set_text_renderer(ctx->text_renderer.get());
     if (requested_lang.has_value()) {
@@ -436,9 +625,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         // Queue remaining MIDI tracks so subsequent scene/stage BGM changes avoid open stalls.
         for (std::size_t m = 1; m < smashset::kMusicTrackCount; ++m) {
             const auto track = static_cast<smashset::MusicTrack>(m);
-            if (const auto path = ctx->engine.resolve_asset(
-                    smashset::music_track_relative_path(track));
-                path.has_value()) {
+            if (const auto path = resolve_or_materialize_music(*ctx, track); path.has_value()) {
                 ctx->music_player->preload(*path);
             }
         }
@@ -605,8 +792,14 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
     if (ctx->sound_player) {
         ctx->sound_player->stop_all();
     }
+    ctx->sound_player.reset();
     if (ctx->music_player) {
         ctx->music_player->stop();
+    }
+    ctx->music_player.reset();
+    if (!ctx->temp_midi_dir.empty()) {
+        std::error_code ec;
+        std::filesystem::remove_all(ctx->temp_midi_dir, ec);
     }
     if (ctx->texture != nullptr) {
         SDL_DestroyTexture(ctx->texture);

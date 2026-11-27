@@ -1,8 +1,22 @@
 cmake_minimum_required(VERSION 3.24)
 
+set(SMASHSET_PROJECT_INFO_PATH "${CMAKE_CURRENT_SOURCE_DIR}/config/project_info.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${SMASHSET_PROJECT_INFO_PATH}")
+file(READ "${SMASHSET_PROJECT_INFO_PATH}" SMASHSET_PROJECT_INFO_JSON)
+
+string(JSON SMASHSET_PROJECT_NAME GET "${SMASHSET_PROJECT_INFO_JSON}" "name")
+string(JSON SMASHSET_PROJECT_SLUG GET "${SMASHSET_PROJECT_INFO_JSON}" "slug")
+string(JSON SMASHSET_PROJECT_VERSION GET "${SMASHSET_PROJECT_INFO_JSON}" "version")
+string(JSON SMASHSET_PROJECT_LICENSE GET "${SMASHSET_PROJECT_INFO_JSON}" "license")
+string(JSON SMASHSET_PROJECT_DESCRIPTION GET "${SMASHSET_PROJECT_INFO_JSON}" "description")
+string(JSON SMASHSET_LINK_REPOSITORY GET "${SMASHSET_PROJECT_INFO_JSON}" "links" "repository")
+string(JSON SMASHSET_LINK_ORIGINAL_SITE GET "${SMASHSET_PROJECT_INFO_JSON}" "links" "original_site")
+string(JSON SMASHSET_LINK_ORIGINAL_ARCHIVE GET "${SMASHSET_PROJECT_INFO_JSON}" "links" "original_archive")
+string(JSON SMASHSET_LINK_DONATIONS GET "${SMASHSET_PROJECT_INFO_JSON}" "links" "donations")
+
 project(smashset_forever
-    VERSION 0.1.0
-    DESCRIPTION "Independent open-source C++20 engine reimplementation of SmashSet"
+    VERSION ${SMASHSET_PROJECT_VERSION}
+    DESCRIPTION "${SMASHSET_PROJECT_DESCRIPTION}"
     LANGUAGES CXX
 )
 
@@ -12,6 +26,21 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(SMASHSET_BUILD_APP "Build SDL3 desktop/web application" ON)
 option(SMASHSET_BUILD_TESTS "Build headless unit tests" ON)
+set(SMASHSET_PRIVATE_BUNDLE_CPP "" CACHE FILEPATH
+    "Opt-in path to gitignored generated private asset bundle C++ unit")
+
+set(SMASHSET_PRIVATE_BUNDLE_ENABLED 0)
+set(SMASHSET_PRIVATE_BUNDLE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/core/private_bundle_stub.cpp")
+if(SMASHSET_PRIVATE_BUNDLE_CPP AND EXISTS "${SMASHSET_PRIVATE_BUNDLE_CPP}")
+    set(SMASHSET_PRIVATE_BUNDLE_ENABLED 1)
+    set(SMASHSET_PRIVATE_BUNDLE_SOURCE "${SMASHSET_PRIVATE_BUNDLE_CPP}")
+endif()
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/build_info.hpp.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/core/build_info.hpp"
+    @ONLY
+)
 
 function(smashset_apply_warnings target_name)
     if(MSVC)
@@ -23,6 +52,7 @@ endfunction()
 
 add_library(smashset_core STATIC
     src/core/asset_locator.cpp
+    src/core/asset_source.cpp
     src/core/audio_events.cpp
     src/core/bitmap_font.cpp
     src/core/bmp_loader.cpp
@@ -37,6 +67,8 @@ add_library(smashset_core STATIC
     src/core/palette_config.cpp
     src/core/ranking.cpp
     src/core/stage_patterns.cpp
+    src/core/zip_archive.cpp
+    "${SMASHSET_PRIVATE_BUNDLE_SOURCE}"
     src/game/bg_scroller.cpp
     src/game/menu_controller.cpp
     src/game/menu_window.cpp
@@ -57,6 +89,7 @@ add_library(smashset_core STATIC
 )
 target_include_directories(smashset_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 smashset_apply_warnings(smashset_core)
 
@@ -114,6 +147,7 @@ if(SMASHSET_BUILD_TESTS)
 
     add_executable(smashset_tests
         tests/test_asset_locator.cpp
+        tests/test_asset_vfs.cpp
         tests/test_bitmap_font.cpp
         tests/test_bmp_loader.cpp
         tests/test_debug_mode.cpp

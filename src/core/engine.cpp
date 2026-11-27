@@ -14,21 +14,21 @@ namespace smashset {
 
 namespace {
 
-[[nodiscard]] std::optional<BmpImage> load_optional_bmp(const AssetLocator& locator,
+[[nodiscard]] std::optional<BmpImage> load_optional_bmp(const IAssetSource& source,
                                                         std::string_view rel_path) {
-    const auto resolved = locator.resolve(rel_path);
-    if (!resolved.has_value()) {
+    const auto bytes = source.read_bytes(rel_path);
+    if (!bytes.ok()) {
         return std::nullopt;
     }
-    auto img = load_bmp_from_file(*resolved);
+    auto img = load_bmp_from_bytes(bytes.value());
     if (!img.ok()) {
         return std::nullopt;
     }
     return std::move(img.value());
 }
 
-void load_optional_font(const AssetLocator& locator, std::string_view rel_path, BitmapFont& out) {
-    auto img = load_optional_bmp(locator, rel_path);
+void load_optional_font(const IAssetSource& source, std::string_view rel_path, BitmapFont& out) {
+    auto img = load_optional_bmp(source, rel_path);
     if (img.has_value()) {
         out.load(std::move(*img));
     } else {
@@ -36,65 +36,67 @@ void load_optional_font(const AssetLocator& locator, std::string_view rel_path, 
     }
 }
 
-[[nodiscard]] std::int32_t resolve_key_item_floor_style_tile(const AssetLocator& locator) {
+[[nodiscard]] std::int32_t resolve_key_item_floor_style_tile(const IAssetSource& source) {
     constexpr std::int32_t kDefaultKeyItemFloorTileIndex = 4;  // Style 1 (DICE) #FL_NORMAL: 4.
-    const auto palette_path = locator.resolve("Data/BMP/Palette");
-    if (!palette_path.has_value()) {
+    const auto bytes = source.read_bytes("Data/BMP/Palette");
+    if (!bytes.ok() || bytes.value().empty()) {
         return kDefaultKeyItemFloorTileIndex;
     }
-    const auto styles = load_palette_config(*palette_path);
+    const std::string_view raw(reinterpret_cast<const char*>(bytes.value().data()),
+                               bytes.value().size());
+    const auto styles = parse_palette_config(raw);
     if (!styles.ok() || styles.value().size() < 2U || styles.value()[1U].fl_normal.empty()) {
         return kDefaultKeyItemFloorTileIndex;
     }
     return styles.value()[1U].fl_normal.front();
 }
 
-[[nodiscard]] MenuAssets load_menu_assets(const AssetLocator& locator) {
+[[nodiscard]] MenuAssets load_menu_assets(const IAssetSource& source) {
     MenuAssets assets;
-    assets.title_logo = load_optional_bmp(locator, "Data/BMP/Title.bmp");
-    assets.panel1 = load_optional_bmp(locator, "Data/BMP/Panel1.bmp");
-    assets.panel2 = load_optional_bmp(locator, "Data/BMP/Panel2.bmp");
-    assets.panel3 = load_optional_bmp(locator, "Data/BMP/Panel3.bmp");
-    assets.window_bg = load_optional_bmp(locator, "Data/BMP/WindowBG.bmp");
-    assets.window_h = load_optional_bmp(locator, "Data/BMP/WindowH.bmp");
-    assets.window_v = load_optional_bmp(locator, "Data/BMP/WindowV.bmp");
-    assets.win_corner = load_optional_bmp(locator, "Data/BMP/WinCorner.bmp");
-    assets.bg_default = load_optional_bmp(locator, "Data/BMP/BG/BG_Default.bmp");
+    assets.title_logo = load_optional_bmp(source, "Data/BMP/Title.bmp");
+    assets.panel1 = load_optional_bmp(source, "Data/BMP/Panel1.bmp");
+    assets.panel2 = load_optional_bmp(source, "Data/BMP/Panel2.bmp");
+    assets.panel3 = load_optional_bmp(source, "Data/BMP/Panel3.bmp");
+    assets.window_bg = load_optional_bmp(source, "Data/BMP/WindowBG.bmp");
+    assets.window_h = load_optional_bmp(source, "Data/BMP/WindowH.bmp");
+    assets.window_v = load_optional_bmp(source, "Data/BMP/WindowV.bmp");
+    assets.win_corner = load_optional_bmp(source, "Data/BMP/WinCorner.bmp");
+    assets.bg_default = load_optional_bmp(source, "Data/BMP/BG/BG_Default.bmp");
 
     for (std::size_t i = 0; i < assets.bg_tiles.size(); ++i) {
         char rel[32]{};
         std::snprintf(rel, sizeof(rel), "Data/BMP/BG/BG%03zu.bmp", i);
-        assets.bg_tiles[i] = load_optional_bmp(locator, rel);
+        assets.bg_tiles[i] = load_optional_bmp(source, rel);
     }
 
     for (std::size_t i = 0; i < assets.menu_fonts.size(); ++i) {
         char rel[32]{};
         std::snprintf(rel, sizeof(rel), "Data/BMP/Font%zu.bmp", i + 1U);
-        load_optional_font(locator, rel, assets.menu_fonts[i]);
+        load_optional_font(source, rel, assets.menu_fonts[i]);
     }
-    load_optional_font(locator, "Data/BMP/FontMini.bmp", assets.mini_font);
-    load_optional_font(locator, "Data/BMP/FontM1.bmp", assets.font_m1);
+    load_optional_font(source, "Data/BMP/FontMini.bmp", assets.mini_font);
+    load_optional_font(source, "Data/BMP/FontM1.bmp", assets.font_m1);
 
     // KeyItemScene assets.
-    assets.floor_default = load_optional_bmp(locator, "Data/BMP/Block/Floor_Default.bmp");
-    assets.floor_normal00 = load_optional_bmp(locator, "Data/BMP/Block/Floor_Normal00.bmp");
-    const std::int32_t floor_tile_id = resolve_key_item_floor_style_tile(locator);
+    assets.floor_default = load_optional_bmp(source, "Data/BMP/Block/Floor_Default.bmp");
+    assets.floor_normal00 = load_optional_bmp(source, "Data/BMP/Block/Floor_Normal00.bmp");
+    const std::int32_t floor_tile_id = resolve_key_item_floor_style_tile(source);
     char floor_rel[64]{};
     std::snprintf(floor_rel, sizeof(floor_rel), "Data/BMP/Block/Floor_Normal%02d.bmp", floor_tile_id);
-    assets.floor_keyitem_tile = load_optional_bmp(locator, floor_rel);
+    assets.floor_keyitem_tile = load_optional_bmp(source, floor_rel);
     if (!assets.floor_keyitem_tile.has_value()) {
-        assets.floor_keyitem_tile = load_optional_bmp(locator, "Data/BMP/Block/Floor_Normal04.bmp");
+        assets.floor_keyitem_tile = load_optional_bmp(source, "Data/BMP/Block/Floor_Normal04.bmp");
     }
 
-    assets.key_item_null_slot = load_optional_bmp(locator, "Data/BMP/Item/Null_Item.bmp");
-    assets.key_item_cursor = load_optional_bmp(locator, "Data/BMP/KeyItemCursor.bmp");
+    assets.key_item_null_slot = load_optional_bmp(source, "Data/BMP/Item/Null_Item.bmp");
+    assets.key_item_cursor = load_optional_bmp(source, "Data/BMP/KeyItemCursor.bmp");
 
     for (std::size_t i = 0; i < kKeyItemCount; ++i) {
         const std::string stem(kKeyItemCatalog[i].asset_stem);
         assets.key_item_icons[i] =
-            load_optional_bmp(locator, "Data/BMP/Item/KeyItem_" + stem + ".bmp");
+            load_optional_bmp(source, "Data/BMP/Item/KeyItem_" + stem + ".bmp");
         assets.key_item_equipped_icons[i] =
-            load_optional_bmp(locator, "Data/BMP/Item/NullItem_" + stem + ".bmp");
+            load_optional_bmp(source, "Data/BMP/Item/NullItem_" + stem + ".bmp");
     }
 
     return assets;
@@ -116,9 +118,7 @@ void load_optional_font(const AssetLocator& locator, std::string_view rel_path, 
 
 Engine::Engine() : framebuffer_(kDefaultScreenWidth, kDefaultScreenHeight) {}
 
-void Engine::init(std::optional<std::filesystem::path> data_root,
-                  std::uint32_t rng_seed,
-                  Localization::ShiftJisDecoder sjis_decoder) {
+void Engine::reset_runtime_state() {
     tick_count_ = 0;
     assets_loaded_ = false;
     prev_pads_ = {};
@@ -127,7 +127,8 @@ void Engine::init(std::optional<std::filesystem::path> data_root,
     prev_mouse_left_ = false;
     prev_mouse_right_ = false;
     shutdown_flushed_ = false;
-    locator_.reset();
+    asset_source_.reset();
+    save_locator_.reset();
     assets_ = MenuAssets{};
     gameplay_assets_ = GameplayAssets{};
     stage_styles_ = default_stage_styles();
@@ -140,50 +141,92 @@ void Engine::init(std::optional<std::filesystem::path> data_root,
     localization_.reset();
     key_tracker_.reset();
     pending_audio_.clear();
+}
 
-    if (data_root.has_value()) {
-        locator_.emplace(*data_root);
-        assets_ = load_menu_assets(*locator_);
+void Engine::init_from_configured_sources(std::uint32_t rng_seed,
+                                          Localization::ShiftJisDecoder sjis_decoder) {
+    if (asset_source_ != nullptr) {
+        assets_ = load_menu_assets(*asset_source_);
         assets_loaded_ = assets_.has_core_menu_assets();
 
-        if (const auto path = locator_->resolve("Save/forever.dat"); path.has_value()) {
+        if (const auto palette_bytes = asset_source_->read_bytes("Data/BMP/Palette");
+            palette_bytes.ok() && !palette_bytes.value().empty()) {
+            const std::string_view raw(reinterpret_cast<const char*>(palette_bytes.value().data()),
+                                       palette_bytes.value().size());
+            if (auto res = parse_palette_config(raw); res.ok() && !res.value().empty()) {
+                stage_styles_ = res.value();
+            }
+        }
+
+        if (const auto exe_bytes = asset_source_->read_bytes("SmashSet.exe");
+            exe_bytes.ok() && !exe_bytes.value().empty()) {
+            localization_.load_original_japanese_from_bytes(exe_bytes.value(), sjis_decoder);
+            stage_patterns_ = load_stage_patterns_from_bytes(exe_bytes.value());
+        }
+    }
+
+    if (save_locator_.has_value()) {
+        if (const auto path = save_locator_->resolve("Save/forever.dat"); path.has_value()) {
             if (auto res = load_forever_config_from_file(*path); res.ok()) {
                 forever_config_ = res.value();
                 localization_.set_language(forever_config_.language);
             }
         }
-        if (const auto path = locator_->resolve("Save/GameData.sav"); path.has_value()) {
+        if (const auto path = save_locator_->resolve("Save/GameData.sav"); path.has_value()) {
             if (auto res = load_game_data_from_file(*path); res.ok()) {
                 game_data_ = res.value();
             }
         }
-        if (const auto path = locator_->resolve("Save/Ranking.sav"); path.has_value()) {
+        if (const auto path = save_locator_->resolve("Save/Ranking.sav"); path.has_value()) {
             if (auto res = load_ranking_data_from_file(*path); res.ok()) {
                 ranking_ = res.value();
             }
         }
-        if (const auto path = locator_->resolve("Save/KeyConf.sav"); path.has_value()) {
+        if (const auto path = save_locator_->resolve("Save/KeyConf.sav"); path.has_value()) {
             if (auto res = load_key_config_from_file(*path); res.ok()) {
                 key_config_ = res.value();
             }
         }
-        if (const auto path = locator_->resolve("Save/KeyItemSet.sav"); path.has_value()) {
+        if (const auto path = save_locator_->resolve("Save/KeyItemSet.sav"); path.has_value()) {
             if (auto res = load_key_item_set_from_file(*path); res.ok()) {
                 key_item_set_ = res.value();
             }
         }
-        if (const auto path = locator_->resolve("Data/BMP/Palette"); path.has_value()) {
-            if (auto res = load_palette_config(*path); res.ok() && !res.value().empty()) {
-                stage_styles_ = res.value();
-            }
-        }
-        if (const auto path = locator_->resolve("SmashSet.exe"); path.has_value()) {
-            localization_.load_original_japanese_from_file(*path, sjis_decoder);
-            stage_patterns_ = load_stage_patterns_from_file(*path);
-        }
     }
 
     session_.init(assets_, game_data_, localization_, rng_seed, pending_audio_);
+}
+
+void Engine::init(std::optional<std::filesystem::path> data_root,
+                  std::uint32_t rng_seed,
+                  Localization::ShiftJisDecoder sjis_decoder) {
+    reset_runtime_state();
+
+    if (data_root.has_value()) {
+        if (is_zip_archive_path(*data_root)) {
+            if (auto zip = ZipArchive::open_file(*data_root); zip.ok()) {
+                asset_source_ =
+                    std::make_unique<ZipAssetSource>(std::move(zip.value()), data_root->string());
+            }
+        } else {
+            asset_source_ = std::make_unique<DirectoryAssetSource>(*data_root);
+            save_locator_.emplace(*data_root);
+        }
+    }
+
+    init_from_configured_sources(rng_seed, std::move(sjis_decoder));
+}
+
+void Engine::init_with_source(std::unique_ptr<IAssetSource> asset_source,
+                              std::optional<std::filesystem::path> writable_save_root,
+                              std::uint32_t rng_seed,
+                              Localization::ShiftJisDecoder sjis_decoder) {
+    reset_runtime_state();
+    asset_source_ = std::move(asset_source);
+    if (writable_save_root.has_value()) {
+        save_locator_.emplace(std::move(*writable_save_root));
+    }
+    init_from_configured_sources(rng_seed, std::move(sjis_decoder));
 }
 
 void Engine::init_synthetic(MenuAssets assets,
@@ -194,16 +237,9 @@ void Engine::init_synthetic(MenuAssets assets,
                             Localization localization,
                             KeyItemSet key_item_set,
                             std::optional<std::filesystem::path> writable_save_root) {
-    tick_count_ = 0;
-    prev_pads_ = {};
-    pad_hotbar_slot_ = 0;
-    pad_hotbar_cursor_visible_ = false;
-    prev_mouse_left_ = false;
-    prev_mouse_right_ = false;
-    shutdown_flushed_ = false;
-    locator_.reset();
+    reset_runtime_state();
     if (writable_save_root.has_value()) {
-        locator_.emplace(std::move(*writable_save_root));
+        save_locator_.emplace(std::move(*writable_save_root));
     }
     assets_ = std::move(assets);
     gameplay_assets_ = GameplayAssets{};
@@ -232,41 +268,44 @@ void Engine::enable_infinite_items_mode(bool play_sfx) {
 }
 
 void Engine::flush_save_requests(const SessionSaveRequests& requests) {
-    if (!locator_.has_value() || session_.debug_mode()) {
+    if (!save_locator_.has_value() || session_.debug_mode()) {
         return;
     }
 
     if (requests.save_game_data) {
-        (void)save_game_data_to_file(resolve_save_write_path(*locator_, "GameData.sav"),
+        (void)save_game_data_to_file(resolve_save_write_path(*save_locator_, "GameData.sav"),
                                      game_data_);
     }
     if (requests.save_key_items) {
-        (void)save_key_item_set_to_file(resolve_save_write_path(*locator_, "KeyItemSet.sav"),
+        (void)save_key_item_set_to_file(resolve_save_write_path(*save_locator_, "KeyItemSet.sav"),
                                         key_item_set_);
     }
     if (requests.save_forever_config) {
         forever_config_.language = localization_.language();
-        (void)save_forever_config_to_file(resolve_save_write_path(*locator_, "forever.dat"),
+        (void)save_forever_config_to_file(resolve_save_write_path(*save_locator_, "forever.dat"),
                                           forever_config_);
     }
     if (requests.save_ranking) {
-        (void)save_ranking_data_to_file(resolve_save_write_path(*locator_, "Ranking.sav"),
+        (void)save_ranking_data_to_file(resolve_save_write_path(*save_locator_, "Ranking.sav"),
                                         ranking_);
     }
     if (requests.save_key_config) {
-        (void)save_key_config_to_file(resolve_save_write_path(*locator_, "KeyConf.sav"),
+        (void)save_key_config_to_file(resolve_save_write_path(*save_locator_, "KeyConf.sav"),
                                         key_config_);
     }
 }
 
 void Engine::shutdown() {
-    if (shutdown_flushed_ || !locator_.has_value() || session_.debug_mode()) {
+    if (shutdown_flushed_ || !save_locator_.has_value() || session_.debug_mode()) {
         return;
     }
     shutdown_flushed_ = true;
-    (void)save_game_data_to_file(resolve_save_write_path(*locator_, "GameData.sav"), game_data_);
-    (void)save_ranking_data_to_file(resolve_save_write_path(*locator_, "Ranking.sav"), ranking_);
-    (void)save_key_config_to_file(resolve_save_write_path(*locator_, "KeyConf.sav"), key_config_);
+    (void)save_game_data_to_file(resolve_save_write_path(*save_locator_, "GameData.sav"),
+                                 game_data_);
+    (void)save_ranking_data_to_file(resolve_save_write_path(*save_locator_, "Ranking.sav"),
+                                    ranking_);
+    (void)save_key_config_to_file(resolve_save_write_path(*save_locator_, "KeyConf.sav"),
+                                  key_config_);
 }
 
 void Engine::apply_gamepad_inputs(const InputState& input,
@@ -421,8 +460,8 @@ void Engine::tick(const InputState& input) {
                   OverlayTickInput{mouse_left_clicked, mouse_right_clicked, input.measured_fps});
     if ((session_.current_scene() == SceneId::Trial ||
          session_.current_scene() == SceneId::VsGame) &&
-        locator_.has_value() && !gameplay_assets_.loaded) {
-        gameplay_assets_ = load_gameplay_assets(*locator_);
+        asset_source_ != nullptr && !gameplay_assets_.loaded) {
+        gameplay_assets_ = load_gameplay_assets(*asset_source_);
     }
     flush_save_requests(save_requests);
 }
@@ -484,10 +523,24 @@ std::vector<AudioCommand> Engine::take_audio_commands() {
 }
 
 std::optional<std::filesystem::path> Engine::resolve_asset(std::string_view relative_path) const {
-    if (!locator_.has_value()) {
+    if (asset_source_ == nullptr) {
         return std::nullopt;
     }
-    return locator_->resolve(relative_path);
+    return asset_source_->resolve_filesystem_path(relative_path);
+}
+
+Result<std::vector<std::uint8_t>> Engine::read_asset_bytes(std::string_view relative_path) const {
+    if (asset_source_ == nullptr) {
+        return Result<std::vector<std::uint8_t>>::failure("No asset source initialized.");
+    }
+    return asset_source_->read_bytes(relative_path);
+}
+
+std::string Engine::asset_source_description() const {
+    if (asset_source_ == nullptr) {
+        return {};
+    }
+    return asset_source_->describe();
 }
 
 }  // namespace smashset

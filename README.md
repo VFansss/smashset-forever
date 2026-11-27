@@ -2,10 +2,36 @@
 
 **SmashSet Forever** is an open-source, legal, asset-free, **independent C++20 engine reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**.
 
+<!-- BEGIN:AUTO_PROJECT_META -->
+| Field | Value |
+| :--- | :--- |
+| **Version** | `0.1.0` |
+| **License** | `AGPL-3.0-only` |
+| **Target Original** | *SmashSet* v2.3 (2000-2003, 2ndGAME) |
+| **Repository** | <https://github.com/VFansss/smashset-forever> |
+<!-- END:AUTO_PROJECT_META -->
+
 > [!IMPORTANT]
-> **Legal & Copyright Notice**: This repository contains **zero original game assets, binaries, graphics, audio, or save data**. You must supply your own legal copy of the original *SmashSet* `Data/` directory to run the game. The engine is written from scratch in modern C++20 from reverse-engineered behavioral and file-format specifications (no copied or 1:1-translated decompiled code).
+> **Legal & Copyright Notice**: This repository contains **zero original game assets, binaries, graphics, audio, or save data**. You must supply your own legal copy of the original *SmashSet* `Data/` directory (or unmodified `.zip` archive). The engine is written from scratch in modern C++20 from reverse-engineered behavioral and file-format specifications (no copied or 1:1-translated decompiled code).
 >
 > **SmashSet Forever** is an unofficial, independent open-source project and is not affiliated with, sponsored by, or endorsed by the original author of *SmashSet*. All original game assets and trademarks remain the property of their respective owner.
+
+---
+
+## Original Asset Links & Project Resources
+
+Managed centrally in [`config/project_info.json`](config/project_info.json) and synced via `py tools/build.py sync` (see [`docs/ASSETS.md`](docs/ASSETS.md)):
+
+<!-- BEGIN:AUTO_PROJECT_LINKS -->
+| Resource | Link | Notes |
+| :--- | :--- | :--- |
+| **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and releases |
+| **Support / Donations** | <https://github.com/sponsors/VFansss> | Optional project support page |
+| **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
+| **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese distribution site |
+| **Internet Archive Search (SmashSet)** | <https://archive.org/search?query=SmashSet> | Community-preserved software archives where SmashSet freeware packages may appear |
+| **Vector Software Library Search (SmashSet)** | <https://www.vector.co.jp/vpack/browse/keyword.html> | Japanese freeware catalog that historically hosted 2ndGAME releases |
+<!-- END:AUTO_PROJECT_LINKS -->
 
 ---
 
@@ -42,18 +68,29 @@ cmake --build --preset win-mingw-debug --target smashset
 # Output: build\win-mingw-debug\smashset.exe
 ```
 
-`smashset.exe` is statically linked against SDL3 (no extra DLLs required). It never contains original game assets: place it anywhere and pass `--data-dir` pointing to your own *SmashSet* folder (the one containing `Data/`, `Save/` and `SmashSet.exe`), or set `SMASHSET_DATA_DIR`.
+### Using the Build Orchestrator (`tools/build.py`)
+
+For convenience across targets, version bumps, doc syncs, and packaging (pure Python 3 standard library):
+
+```powershell
+py tools/build.py info
+py tools/build.py build -t win -c release --test --smoke --package
+```
+
+`smashset.exe` is statically linked against SDL3 (no extra DLLs required). Public builds never contain original game assets: place it anywhere and pass `--data-dir` pointing to either an unpacked *SmashSet* folder OR a user-supplied `.zip` archive (`SmashSet.zip`), or set `SMASHSET_DATA_DIR`.
 
 ## Running the game
 
-Point the executable at an existing *SmashSet* directory (containing `Data/`):
+Point the executable at an existing *SmashSet* directory or `.zip` archive:
 
 ```powershell
 .\build\win-mingw-debug\smashset.exe --data-dir C:\path\to\SmashSet
+.\build\win-mingw-debug\smashset.exe --data-dir C:\Downloads\SmashSet.zip
 ```
 
 Useful CLI options:
-- `--data-dir <path>`: Explicit directory containing `Data/` (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data` or `./_original_gamefiles` in local dev).
+- `--data-dir <dir|zip>`: Explicit directory containing `Data/` or a `SmashSet.zip` archive (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data`, `./_original_gamefiles`, or `./SmashSet.zip`).
+- `--version` / `-V`: Print semantic version and license metadata and exit cleanly.
 - `--lang <en|ja>`: Select initial UI language (`en` default, or `ja` to extract original Shift-JIS text from `SmashSet.exe` at runtime; can also be toggled live with `F2`).
 - `--debug`: Enable one-way Debug Unlock Mode (unlocks all Play modes and Key Items in memory; suppresses disk save writes). Can also be activated on the Main Menu by typing `smashdebug`.
 - `--infinite-items`: Enable the one-way infinite Key Items cheat (hotbar `1`-`8` consumables and passive shields never lose charges). Can also be activated at any time (menu or live in TRIAL) by typing `smashitem`. Does not unlock content and does not block saves.
@@ -81,6 +118,7 @@ Useful CLI options:
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
+- [`docs/ASSETS.md`](docs/ASSETS.md) — User-supplied assets, archive links, `.zip` loading, and private-build policy
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
 - [`docs/SAVEDATA.md`](docs/SAVEDATA.md) — Original `Save/*.sav` formats, `Save/forever.dat`, and Debug Unlock Mode
 - [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules

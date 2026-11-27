@@ -11,6 +11,7 @@ dgVoodoo.conf
 
 # Build artifacts
 build/
+dist/
 out/
 cmake-build-*/
 CMakeUserPresets.json
@@ -23,6 +24,10 @@ CMakeUserPresets.json
 *.i64
 _re_scratch/
 evidence*.json
+
+# Python caches
+__pycache__/
+*.py[cod]
 
 # IDE, OS, and crash artifacts
 .vscode/
