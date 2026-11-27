@@ -504,6 +504,19 @@ def find_cached_sdl3_dir(root: pathlib.Path = REPO_ROOT) -> pathlib.Path | None:
     return None
 
 
+def find_cached_tinysoundfont_dir(root: pathlib.Path = REPO_ROOT) -> pathlib.Path | None:
+    candidates = [
+        root / "build" / "win-mingw-debug" / "_deps" / "tinysoundfont-src",
+        root / "build" / "win-mingw-release" / "_deps" / "tinysoundfont-src",
+        root / "build" / "default-debug" / "_deps" / "tinysoundfont-src",
+        root / "build" / "default-release" / "_deps" / "tinysoundfont-src",
+    ]
+    for path in candidates:
+        if (path / "tsf.h").is_file():
+            return path
+    return None
+
+
 def is_allowed_bundle_relpath(rel_posix: str) -> bool:
     norm = rel_posix.strip("/")
     lower = norm.lower()
@@ -732,6 +745,7 @@ def package_public_release(
             (root / "README.md", "README.md", False),
             (root / "LICENSE", "LICENSE", False),
             (root / "docs" / "ASSETS.md", "ASSETS.md", False),
+            (root / "docs" / "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.md", False),
         ]
     )
 
@@ -938,6 +952,9 @@ def build_single_target(
         cached_sdl3 = find_cached_sdl3_dir()
         if cached_sdl3 is not None:
             cmake_args.append(f"-DFETCHCONTENT_SOURCE_DIR_SDL3={cached_sdl3.as_posix()}")
+        cached_tsf = find_cached_tinysoundfont_dir()
+        if cached_tsf is not None:
+            cmake_args.append(f"-DFETCHCONTENT_SOURCE_DIR_TINYSOUNDFONT={cached_tsf.as_posix()}")
 
         run_cmd(cmake_args, env=cmd_env)
         run_cmd(["cmake", "--build", str(cmake_dir), "--target", "smashset"], env=cmd_env)
@@ -982,6 +999,9 @@ def build_single_target(
         cached_sdl3 = find_cached_sdl3_dir()
         if cached_sdl3 is not None:
             cmake_args.append(f"-DFETCHCONTENT_SOURCE_DIR_SDL3={cached_sdl3.as_posix()}")
+        cached_tsf = find_cached_tinysoundfont_dir()
+        if cached_tsf is not None:
+            cmake_args.append(f"-DFETCHCONTENT_SOURCE_DIR_TINYSOUNDFONT={cached_tsf.as_posix()}")
 
         run_cmd(cmake_args, env=cmd_env)
         run_cmd(["cmake", "--build", str(binary_dir), "--target", "smashset"], env=cmd_env)

@@ -4,6 +4,11 @@
   const DB_NAME = "smashset_forever_assets_v1";
   const DB_STORE = "archives";
   const DB_KEY = "user_smashset_zip";
+  const DB_SOUNDFONT_KEY = "soundfont_generaluser_gs_v2_0_3";
+  const DEFAULT_SOUNDFONT_URL =
+    "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2";
+  const DEFAULT_SOUNDFONT_BYTES = 32319396;
+  const SOUNDFONT_TMP_PATH = "/tmp/generaluser_gs.sf2";
   const SAVE_DIR = "/storage/smashset-forever/SmashSetForever/Save";
 
   const KNOWN_SAVE_FILES = Object.freeze({
@@ -22,6 +27,7 @@
     privateBadge: document.getElementById("private-badge"),
     statusPill: document.getElementById("status-pill"),
     gamepadPill: document.getElementById("gamepad-pill"),
+    midiPill: document.getElementById("midi-pill"),
     saveNotice: document.getElementById("save-notice"),
     btnFullscreen: document.getElementById("btn-fullscreen"),
     btnExportSaves: document.getElementById("btn-export-saves"),
@@ -49,11 +55,35 @@
   let gameExited = false;
   let selectedZipName = "";
   let selectedZipBytes = null;
+  let cachedSoundfontBytes = null;
+  let soundfontState = "fallback";
   let telemetryTimer = null;
 
   function setStatus(text, ready = false) {
     dom.statusPill.textContent = text;
     dom.statusPill.classList.toggle("pill-ready", ready);
+  }
+
+  function setMidiPill(text, ready = false) {
+    if (!dom.midiPill) return;
+    dom.midiPill.textContent = text;
+    dom.midiPill.classList.toggle("pill-ready", ready);
+    dom.midiPill.classList.toggle("pill-muted", !ready);
+  }
+
+  function isValidSf2Bytes(rawBytes) {
+    const bytes = toUint8Array(rawBytes);
+    if (!bytes || bytes.byteLength < 64) return false;
+    return (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x73 &&
+      bytes[9] === 0x66 &&
+      bytes[10] === 0x62 &&
+      bytes[11] === 0x6b
+    );
   }
 
   function appendLog(line) {
@@ -180,6 +210,143 @@
       });
     } catch {
       // Ignore storage errors.
+    }
+  }
+
+  async function loadCachedSoundfont() {
+    try {
+      const db = await openAssetDb();
+      if (!db) return null;
+      const entry = await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(DB_SOUNDFONT_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      const candidate = entry && entry.bytes ? toUint8Array(entry.bytes) : toUint8Array(entry);
+      return isValidSf2Bytes(candidate) ? candidate : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function saveCachedSoundfont(bytes) {
+    try {
+      const db = await openAssetDb();
+      if (!db || !isValidSf2Bytes(bytes)) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).put({ name: "GeneralUser-GS.sf2", bytes }, DB_SOUNDFONT_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // Best-effort browser cache.
+    }
+  }
+
+  function stageAndApplySoundfontToWasm(bytes) {
+    if (!wasmModule || !gameRunning || gameExited || !isValidSf2Bytes(bytes)) {
+      return false;
+    }
+    try {
+      wasmModule.FS.mkdirTree("/tmp");
+      wasmModule.FS.writeFile(SOUNDFONT_TMP_PATH, bytes);
+      const rc = wasmModule.ccall(
+        "smashset_web_load_soundfont_file",
+        "number",
+        ["string"],
+        [SOUNDFONT_TMP_PATH]
+      );
+      if (rc === 1) {
+        soundfontState = "loaded";
+        cachedSoundfontBytes = null;
+        setMidiPill("MIDI: Roland GS (SF2)", true);
+        return true;
+      }
+    } catch (err) {
+      appendLog(`[web] Failed to apply SoundFont into WASM: ${err}`);
+    }
+    return false;
+  }
+
+  async function fetchSoundfontWithProgress(url) {
+    const resp = await fetch(url, { mode: "cors" });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const headerLen = Number(resp.headers.get("content-length") || "0");
+    const totalBytes = headerLen > 0 ? headerLen : DEFAULT_SOUNDFONT_BYTES;
+
+    if (!resp.body || typeof resp.body.getReader !== "function") {
+      return new Uint8Array(await resp.arrayBuffer());
+    }
+
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0;
+    let lastPct = -1;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        received += value.byteLength;
+        const pct = Math.min(99, Math.floor((received * 100) / totalBytes));
+        if (pct !== lastPct) {
+          lastPct = pct;
+          setMidiPill(`MIDI: GS SF2 ${pct}%`, false);
+        }
+      }
+    }
+
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out;
+  }
+
+  async function prepareSoundfontInBackground() {
+    const cached = await loadCachedSoundfont();
+    if (cached) {
+      cachedSoundfontBytes = cached;
+      soundfontState = "cached";
+      setMidiPill("MIDI: GS SF2 (cached)", true);
+      if (gameRunning && wasmModule && !gameExited) {
+        stageAndApplySoundfontToWasm(cached);
+      }
+      return;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      soundfontState = "fallback";
+      setMidiPill("MIDI: Built-in", false);
+      appendLog("[web] Browser offline; using built-in 64-voice synth.");
+      return;
+    }
+
+    try {
+      soundfontState = "fetching";
+      setMidiPill("MIDI: GS SF2 0%", false);
+      const bytes = await fetchSoundfontWithProgress(DEFAULT_SOUNDFONT_URL);
+      if (!isValidSf2Bytes(bytes)) {
+        throw new Error("Invalid SoundFont header");
+      }
+      await saveCachedSoundfont(bytes);
+      if (gameRunning && wasmModule && !gameExited) {
+        stageAndApplySoundfontToWasm(bytes);
+      } else if (!gameExited) {
+        cachedSoundfontBytes = bytes;
+        soundfontState = "ready";
+        setMidiPill("MIDI: GS SF2 (ready)", true);
+      }
+    } catch {
+      soundfontState = "fallback";
+      setMidiPill("MIDI: Built-in", false);
+      appendLog("[web] Roland GS SoundFont fetch skipped/offline; using built-in 64-voice synth.");
     }
   }
 
@@ -346,6 +513,16 @@
       }
     }
 
+    if (cachedSoundfontBytes && isValidSf2Bytes(cachedSoundfontBytes)) {
+      try {
+        wasmModule.FS.mkdirTree("/tmp");
+        wasmModule.FS.writeFile(SOUNDFONT_TMP_PATH, cachedSoundfontBytes);
+        argv.push("--soundfont", SOUNDFONT_TMP_PATH);
+      } catch (err) {
+        appendLog(`[web] Failed staging SoundFont in MEMFS: ${err}`);
+      }
+    }
+
     setStatus("Running", true);
     dom.canvas.focus();
     try {
@@ -353,6 +530,12 @@
     } catch (err) {
       appendLog(`[web] callMain exception: ${err}`);
       setStatus("Stopped", false);
+    } finally {
+      if (wasmModule._smashset_web_has_soundfont() === 1) {
+        soundfontState = "loaded";
+        cachedSoundfontBytes = null;
+        setMidiPill("MIDI: Roland GS (SF2)", true);
+      }
     }
 
     if (telemetryTimer !== null) clearInterval(telemetryTimer);
@@ -583,6 +766,7 @@
       dom.privateBadge.classList.toggle("hidden", !isPrivate);
       setStatus(isPrivate ? "Private Ready" : "Ready", true);
       refreshLaunchButtons();
+      void prepareSoundfontInBackground();
     } catch (err) {
       setStatus("Load Failed", false);
       appendLog(`[web] Failed to initialize WASM module: ${err}`);
@@ -593,12 +777,21 @@
     getModule: () => wasmModule,
     isRunning: () => gameRunning,
     hasExited: () => gameExited,
+    onRuntimeReady: (hasSoundfont) => {
+      if (hasSoundfont) {
+        soundfontState = "loaded";
+        cachedSoundfontBytes = null;
+        setMidiPill("MIDI: Roland GS (SF2)", true);
+      }
+    },
     onExit: () => handleRuntimeExit(),
     validateSaveFile: (name, bytes) => validateSaveFile(name, bytes),
     getStatus: () => ({
       running: gameRunning,
       exited: gameExited,
       zipName: selectedZipName,
+      soundfontLoaded: wasmModule ? wasmModule._smashset_web_has_soundfont() === 1 : false,
+      soundfontState,
       tickCount: wasmModule ? wasmModule._smashset_web_get_tick_count() : 0,
       frameHashHex: wasmModule
         ? "0x" +
@@ -607,6 +800,17 @@
             .padStart(16, "0")
         : "0x0000000000000000",
     }),
+    loadSoundfontBytes: (rawBytes) => {
+      const bytes = toUint8Array(rawBytes);
+      if (!isValidSf2Bytes(bytes)) return false;
+      if (gameRunning && wasmModule && !gameExited) {
+        return stageAndApplySoundfontToWasm(bytes);
+      }
+      cachedSoundfontBytes = bytes;
+      soundfontState = "ready";
+      setMidiPill("MIDI: GS SF2 (ready)", true);
+      return true;
+    },
     startDiagnostic: () => startRuntime(false),
     startWithZipBytes: (name, bytes) => {
       selectedZipName = name;

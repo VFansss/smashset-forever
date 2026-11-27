@@ -1,18 +1,38 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
-#include <string>
 #include <vector>
+
+#include "core/soundfont_backend.hpp"
 
 namespace smashset {
 
-/// Portable in-memory General MIDI (SMF Format 0 & 1) polyphonic synthesizer.
+/// Lightweight stereo Schroeder reverb tail processor (no per-frame heap allocations).
+class StereoMidiReverb {
+public:
+    void clear() noexcept;
+    void process(float* interleaved_out, std::size_t frame_count, float wet_level) noexcept;
+
+private:
+    void ensure_initialized();
+
+    static constexpr std::size_t kCombCount = 4U;
+    static constexpr std::size_t kAllpassCount = 2U;
+
+    std::vector<float> storage_;
+    std::array<std::size_t, kCombCount * 2U> comb_pos_{};
+    std::array<float, kCombCount * 2U> comb_lp_{};
+    std::array<std::size_t, kAllpassCount * 2U> ap_pos_{};
+};
+
+/// Portable in-memory General MIDI / Roland GS synthesizer with optional SoundFont backend.
 class MidiSynthesizer {
 public:
     static constexpr std::uint32_t kDefaultSampleRate = 44100U;
     static constexpr std::size_t kChannelCount = 16U;
-    static constexpr std::size_t kMaxVoices = 48U;
+    static constexpr std::size_t kMaxVoices = 64U;
 
     struct Event {
         std::uint64_t sample_offset = 0;
@@ -23,11 +43,17 @@ public:
 
     struct ChannelState {
         std::uint8_t program = 0;
+        std::uint8_t bank_msb = 0;
+        std::uint8_t bank_lsb = 0;
         std::uint8_t volume = 100;
         std::uint8_t expression = 127;
         std::uint8_t pan = 64;
+        std::uint8_t reverb_send = 40;
+        std::uint8_t rpn_msb = 127;
+        std::uint8_t rpn_lsb = 127;
         bool sustain = false;
         std::int16_t pitch_bend = 0;  // [-8192, +8191]
+        float pitch_range_semitones = 2.0f;
         float pitch_semitones = 0.0f;
     };
 
@@ -54,6 +80,9 @@ public:
 
     MidiSynthesizer() = default;
 
+    bool load_soundfont_from_memory(std::span<const std::uint8_t> sf2_bytes);
+    void unload_soundfont() noexcept;
+
     bool load_from_memory(std::span<const std::uint8_t> smf_bytes, bool loop = true);
     void stop() noexcept;
     void reset() noexcept;
@@ -61,6 +90,8 @@ public:
     /// Renders stereo interleaved float32 PCM (`2 * frame_count` floats) at 44.1 kHz.
     std::size_t render_frames(float* interleaved_out, std::size_t frame_count) noexcept;
 
+    [[nodiscard]] bool has_soundfont() const noexcept { return soundfont_.is_loaded(); }
+    [[nodiscard]] int soundfont_preset_count() const noexcept { return soundfont_.preset_count(); }
     [[nodiscard]] bool is_loaded() const noexcept { return !events_.empty(); }
     [[nodiscard]] bool is_playing() const noexcept { return playing_; }
     [[nodiscard]] bool loop_enabled() const noexcept { return loop_; }
@@ -71,12 +102,19 @@ public:
 
 private:
     void reset_channels_and_voices() noexcept;
-    void handle_midi_event(const Event& ev) noexcept;
+    void clear_fallback_voices() noexcept;
+    void replay_channel_state_to_soundfont() noexcept;
+    void handle_midi_event(const Event& ev, bool forward_to_soundfont) noexcept;
     void trigger_note_on(std::uint8_t ch, std::uint8_t note, std::uint8_t vel) noexcept;
     void trigger_note_off(std::uint8_t ch, std::uint8_t note) noexcept;
     void release_sustained_on_channel(std::uint8_t ch) noexcept;
     void all_notes_off_on_channel(std::uint8_t ch, bool immediate) noexcept;
     void update_channel_pitch(std::uint8_t ch) noexcept;
+    [[nodiscard]] float current_reverb_wet_level() const noexcept;
+    [[nodiscard]] std::size_t render_soundfont_frames(float* interleaved_out,
+                                                      std::size_t frame_count) noexcept;
+    [[nodiscard]] std::size_t render_fallback_frames(float* interleaved_out,
+                                                     std::size_t frame_count) noexcept;
 
     std::vector<Event> events_;
     std::size_t next_event_index_ = 0;
@@ -86,6 +124,8 @@ private:
     bool loop_ = true;
     std::uint32_t voice_age_counter_ = 0;
 
+    SoundFontBackend soundfont_;
+    StereoMidiReverb reverb_;
     ChannelState channels_[kChannelCount]{};
     Voice voices_[kMaxVoices]{};
 };

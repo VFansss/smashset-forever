@@ -180,6 +180,8 @@ class BuildToolTests(unittest.TestCase):
             (root / "README.md").write_text("# Readme\n", encoding="utf-8")
             (root / "LICENSE").write_text("AGPL-3.0\n", encoding="utf-8")
             (root / "docs" / "ASSETS.md").write_text("# Assets\n", encoding="utf-8")
+            (root / "docs" / "THIRD_PARTY_LICENSES.md").write_text("# Third Party\n", encoding="utf-8")
+            (root / "docs" / "THIRD_PARTY_LICENSES.md").write_text("# Third Party\n", encoding="utf-8")
 
             bin_dir = root / "build" / "win-mingw-release"
             bin_dir.mkdir(parents=True)
@@ -198,7 +200,10 @@ class BuildToolTests(unittest.TestCase):
             self.assertTrue(pkg_zip.is_file())
             with zipfile.ZipFile(pkg_zip, "r") as zf:
                 names = sorted(zf.namelist())
-            self.assertEqual(names, ["ASSETS.md", "LICENSE", "README.md", "smashset.exe"])
+            self.assertEqual(
+                names,
+                ["ASSETS.md", "LICENSE", "README.md", "THIRD_PARTY_LICENSES.md", "smashset.exe"],
+            )
 
     def test_sync_web_project_info_and_wasm_staging_modes(self) -> None:
         info = build_tool.load_project_info()
@@ -209,6 +214,7 @@ class BuildToolTests(unittest.TestCase):
             (root / "README.md").write_text("# Readme\n", encoding="utf-8")
             (root / "LICENSE").write_text("AGPL-3.0\n", encoding="utf-8")
             (root / "docs" / "ASSETS.md").write_text("# Assets\n", encoding="utf-8")
+            (root / "docs" / "THIRD_PARTY_LICENSES.md").write_text("# Third Party\n", encoding="utf-8")
             (root / "web" / "index.html").write_text(
                 '<!DOCTYPE html><html><head><link rel="stylesheet" href="./style.css" /></head>'
                 '<body><script src="./smashset.js"></script>'
@@ -275,7 +281,7 @@ class BuildToolTests(unittest.TestCase):
             with zipfile.ZipFile(pkg_zip, "r") as zf:
                 self.assertEqual(
                     sorted(zf.namelist()),
-                    ["ASSETS.md", "LICENSE", "README.md", "index.html", "smashset.html"],
+                    ["ASSETS.md", "LICENSE", "README.md", "THIRD_PARTY_LICENSES.md", "index.html", "smashset.html"],
                 )
 
     def test_interactive_menu_wasm_single_file_and_serve(self) -> None:

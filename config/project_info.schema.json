@@ -82,7 +82,8 @@
               "info",
               "community",
               "documentation",
-              "mirror"
+              "mirror",
+              "credit"
             ]
           },
           "name": { "type": "string", "minLength": 1 },

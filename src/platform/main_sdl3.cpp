@@ -48,6 +48,7 @@ constexpr std::uint64_t kMaxFrameDeltaNs = 250'000'000ULL;
 
 struct CliOptions {
     std::optional<std::filesystem::path> data_dir;
+    std::optional<std::filesystem::path> soundfont_path;
     std::optional<std::uint64_t> smoke_frames;
     std::optional<std::string> lang_code;
     bool play_midi = false;
@@ -98,6 +99,8 @@ AppContext* g_emscripten_ctx = nullptr;
         const std::string_view arg(argv[i]);
         if (arg == "--data-dir" && i + 1 < argc) {
             opts.data_dir = std::filesystem::path(argv[++i]);
+        } else if (arg == "--soundfont" && i + 1 < argc) {
+            opts.soundfont_path = std::filesystem::path(argv[++i]);
         } else if (arg == "--smoke-frames" && i + 1 < argc) {
             const std::string_view count_sv(argv[++i]);
             std::uint64_t parsed = 0;
@@ -146,6 +149,7 @@ void print_help_info() {
               << "  --infinite-items       Enable infinite hotbar & shield charges\n"
               << "  --software-text        Force portable GNU Unifont JP software text renderer\n"
               << "  --synth-midi           Force portable in-memory General MIDI synthesizer\n"
+              << "  --soundfont <path.sf2> Load Roland GS/GM SoundFont (forces in-memory synth)\n"
               << "  --smoke-frames <N>     Run N deterministic ticks cleanly and exit\n"
               << "  --play-midi            Keep MIDI playback active during --smoke-frames\n"
               << "  --no-audio             Disable music and SFX playback\n"
@@ -461,9 +465,29 @@ void sync_fullscreen_and_cursor(AppContext& ctx) noexcept {
     }
 }
 
+[[nodiscard]] bool load_soundfont_file_into_player(smashset::platform::IMusicPlayer& player,
+                                                   const std::filesystem::path& path,
+                                                   bool unlink_after_read) {
+    auto bytes = smashset::detail::read_binary_file(path, "soundfont");
+    if (unlink_after_read) {
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+    }
+    if (!bytes.ok() || bytes.value().empty()) {
+        return false;
+    }
+    return player.load_soundfont_from_memory(bytes.value());
+}
+
 }  // namespace
 
 #ifdef __EMSCRIPTEN__
+EM_JS(void, smashset_notify_web_ready, (int has_soundfont), {
+    if (window.SmashSetWeb && typeof window.SmashSetWeb.onRuntimeReady === "function") {
+        window.SmashSetWeb.onRuntimeReady(Boolean(has_soundfont));
+    }
+})
+
 EM_JS(void, smashset_notify_web_exit, (), {
     if (window.SmashSetWeb && typeof window.SmashSetWeb.onExit === "function") {
         window.SmashSetWeb.onExit();
@@ -561,6 +585,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         }
     }
 
+    std::optional<std::filesystem::path> requested_soundfont = opts.soundfont_path;
+    if (!requested_soundfont.has_value()) {
+        if (const char* env_sf2 = SDL_getenv("SMASHSET_SOUNDFONT");
+            env_sf2 != nullptr && env_sf2[0] != '\0') {
+            requested_soundfont = std::filesystem::path(env_sf2);
+        }
+    }
+
     DiscoveredAssetConfig discovered =
         discover_asset_config(opts, env_dir, std::filesystem::current_path());
     if (!discovered.writable_save_root.has_value() && discovered.source != nullptr &&
@@ -576,8 +608,45 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
               << '\n';
 
     if (want_audio && audio_ready) {
-        ctx->music_player = opts.synth_midi ? smashset::platform::create_sdl_midi_music_player()
-                                            : smashset::platform::create_platform_music_player();
+        const bool force_synth = opts.synth_midi || requested_soundfont.has_value();
+        ctx->music_player = force_synth ? smashset::platform::create_sdl_midi_music_player()
+                                        : smashset::platform::create_platform_music_player();
+        if (requested_soundfont.has_value()) {
+#ifdef __EMSCRIPTEN__
+            const bool unlink_tmp =
+                requested_soundfont->generic_string().starts_with("/tmp/");
+#else
+            constexpr bool unlink_tmp = false;
+#endif
+            if (!load_soundfont_file_into_player(
+                    *ctx->music_player, *requested_soundfont, unlink_tmp)) {
+                std::cout << "[smashset] Failed to load SoundFont '"
+                          << requested_soundfont->string()
+                          << "'; using built-in MIDI synth.\n";
+            } else {
+                std::cout << "[smashset] SoundFont loaded into TinySoundFont.\n";
+            }
+        }
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+        else if (ctx->music_player->name() == "SdlMidiMusicPlayer") {
+            std::array<std::filesystem::path, 4> system_candidates = {
+                discovered.writable_save_root.has_value()
+                    ? (*discovered.writable_save_root / "GeneralUser-GS.sf2")
+                    : std::filesystem::path{},
+                std::filesystem::path("/usr/share/sounds/sf2/GeneralUser_GS.sf2"),
+                std::filesystem::path("/usr/share/sounds/sf2/GeneralUser-GS.sf2"),
+                std::filesystem::path("/usr/share/sounds/sf2/FluidR3_GM.sf2"),
+            };
+            std::error_code ec;
+            for (const auto& cand : system_candidates) {
+                if (!cand.empty() && std::filesystem::is_regular_file(cand, ec) &&
+                    load_soundfont_file_into_player(*ctx->music_player, cand, false)) {
+                    std::cout << "[smashset] Auto-loaded SoundFont: " << cand.string() << '\n';
+                    break;
+                }
+            }
+        }
+#endif
         ctx->sound_player = smashset::platform::create_sdl_sound_player();
         if (discovered.source != nullptr && ctx->music_player->name() == "Win32MidiMusicPlayer") {
             // Overlap cold Win32 MCI/GS-synth initialization with engine asset & WAV loading.
@@ -646,8 +715,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     }
 
     const std::size_t wav_count = preload_sound_effects(ctx->engine, *ctx->sound_player);
-    std::cout << "[smashset] Music backend: " << ctx->music_player->name()
-              << ", SFX backend: " << ctx->sound_player->name() << " (" << wav_count
+    const char* music_mode = "disabled";
+    if (ctx->music_player->name() == "Win32MidiMusicPlayer") {
+        music_mode = "native";
+    } else if (ctx->music_player->has_soundfont()) {
+        music_mode = "TinySoundFont SF2";
+    } else if (ctx->music_player->name() == "SdlMidiMusicPlayer") {
+        music_mode = "built-in synth";
+    }
+    std::cout << "[smashset] Music backend: " << ctx->music_player->name() << " (" << music_mode
+              << "), SFX backend: " << ctx->sound_player->name() << " (" << wav_count
               << " WAVs loaded)\n";
 
     dispatch_audio_commands(*ctx);
@@ -671,6 +748,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->fps_window_start_ns = now_ns;
 #ifdef __EMSCRIPTEN__
     g_emscripten_ctx = ctx.get();
+    smashset_notify_web_ready(ctx->music_player && ctx->music_player->has_soundfont() ? 1 : 0);
 #endif
     *appstate = ctx.release();
     return SDL_APP_CONTINUE;
@@ -881,6 +959,28 @@ EMSCRIPTEN_KEEPALIVE void smashset_web_flush_saves() {
         return;
     }
     g_emscripten_ctx->engine.flush_persistent_saves();
+}
+
+EMSCRIPTEN_KEEPALIVE int smashset_web_load_soundfont_file(const char* path) {
+    if (g_emscripten_ctx == nullptr || !g_emscripten_ctx->music_player || path == nullptr ||
+        path[0] == '\0') {
+        return 0;
+    }
+    const std::filesystem::path sf_path(path);
+    if (!load_soundfont_file_into_player(*g_emscripten_ctx->music_player, sf_path, true)) {
+        std::cout
+            << "[smashset] Failed to load SoundFont into TinySoundFont; keeping built-in synth.\n";
+        return 0;
+    }
+    std::cout << "[smashset] SoundFont loaded into TinySoundFont.\n";
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int smashset_web_has_soundfont() {
+    if (g_emscripten_ctx == nullptr || !g_emscripten_ctx->music_player) {
+        return 0;
+    }
+    return g_emscripten_ctx->music_player->has_soundfont() ? 1 : 0;
 }
 
 }  // extern "C"

@@ -13,6 +13,10 @@ public:
     virtual ~IMusicPlayer() = default;
 
     virtual void preload(const std::filesystem::path& path) { (void)path; }
+    virtual bool load_soundfont_from_memory(std::span<const std::uint8_t> sf2_bytes) {
+        (void)sf2_bytes;
+        return false;
+    }
     virtual bool play_from_memory(std::span<const std::uint8_t> midi_bytes, bool loop) {
         (void)midi_bytes;
         (void)loop;
@@ -24,6 +28,7 @@ public:
     virtual void resume() = 0;
     virtual void update() = 0;
 
+    [[nodiscard]] virtual bool has_soundfont() const noexcept { return false; }
     [[nodiscard]] virtual bool is_playing() const noexcept = 0;
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
 };

@@ -55,6 +55,17 @@ public:
         }
     }
 
+    bool load_soundfont_from_memory(std::span<const std::uint8_t> sf2_bytes) override {
+        if (!synth_.load_soundfont_from_memory(sf2_bytes)) {
+            return false;
+        }
+        if (stream_ != nullptr && synth_.is_playing() && !paused_) {
+            SDL_ClearAudioStream(stream_);
+            pump_frames(kPrimeFrames);
+        }
+        return true;
+    }
+
     bool play_from_memory(std::span<const std::uint8_t> midi_bytes, bool loop) override {
         if (stream_ == nullptr || device_ == 0) {
             return false;
@@ -113,6 +124,7 @@ public:
         }
     }
 
+    [[nodiscard]] bool has_soundfont() const noexcept override { return synth_.has_soundfont(); }
     [[nodiscard]] bool is_playing() const noexcept override { return synth_.is_playing(); }
     [[nodiscard]] std::string_view name() const noexcept override { return "SdlMidiMusicPlayer"; }
 

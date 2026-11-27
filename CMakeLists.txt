@@ -89,6 +89,15 @@ function(smashset_apply_warnings target_name)
     endif()
 endfunction()
 
+include(FetchContent)
+
+FetchContent_Declare(
+    TinySoundFont
+    GIT_REPOSITORY https://github.com/schellingb/TinySoundFont.git
+    GIT_TAG a3621a19c6504885cd9583e6e26c35bc954fc8ec
+)
+FetchContent_MakeAvailable(TinySoundFont)
+
 add_library(smashset_core STATIC
     src/core/asset_locator.cpp
     src/core/asset_source.cpp
@@ -109,6 +118,7 @@ add_library(smashset_core STATIC
     src/core/ranking.cpp
     src/core/shift_jis.cpp
     src/core/software_text_renderer.cpp
+    src/core/soundfont_backend.cpp
     src/core/stage_patterns.cpp
     src/core/unifont_jp_data.cpp
     src/core/zip_archive.cpp
@@ -135,11 +145,12 @@ target_include_directories(smashset_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
+target_include_directories(smashset_core SYSTEM PRIVATE
+    "${tinysoundfont_SOURCE_DIR}"
+)
 smashset_apply_warnings(smashset_core)
 
 if(SMASHSET_BUILD_APP)
-    include(FetchContent)
-
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -201,8 +212,8 @@ if(SMASHSET_BUILD_APP)
             "-sALLOW_MEMORY_GROWTH=1"
             "-sINITIAL_MEMORY=67108864"
             "-sMAXIMUM_MEMORY=536870912"
-            "-sEXPORTED_FUNCTIONS=_main,_smashset_web_is_private_bundle,_smashset_web_get_tick_count,_smashset_web_get_frame_hash,_smashset_web_flush_saves"
-            "-sEXPORTED_RUNTIME_METHODS=callMain,FS,UTF8ToString"
+            "-sEXPORTED_FUNCTIONS=_main,_smashset_web_is_private_bundle,_smashset_web_get_tick_count,_smashset_web_get_frame_hash,_smashset_web_flush_saves,_smashset_web_load_soundfont_file,_smashset_web_has_soundfont"
+            "-sEXPORTED_RUNTIME_METHODS=callMain,FS,UTF8ToString,ccall"
             "-lidbfs.js"
         )
         if(SMASHSET_WASM_SINGLE_FILE)

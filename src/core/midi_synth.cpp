@@ -5,11 +5,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <utility>
 #include <vector>
-
-#include "core/binary_io.hpp"
 
 namespace smashset {
 
@@ -19,6 +16,18 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr float kTwoPi = 2.0f * kPi;
 constexpr std::size_t kSineLutSize = 1024U;
 constexpr float kSampleRateF = static_cast<float>(MidiSynthesizer::kDefaultSampleRate);
+
+constexpr std::array<std::size_t, 8> kCombLengths = {
+    1116U, 1188U, 1277U, 1356U,  // L
+    1139U, 1211U, 1300U, 1379U,  // R
+};
+constexpr std::array<std::size_t, 4> kAllpassLengths = {
+    556U, 441U,  // L
+    579U, 464U,  // R
+};
+
+constexpr std::size_t kTotalReverbSamples =
+    1116U + 1188U + 1277U + 1356U + 1139U + 1211U + 1300U + 1379U + 556U + 441U + 579U + 464U;
 
 struct RawTickEvent {
     std::uint64_t tick = 0;
@@ -55,7 +64,7 @@ struct PatchSpec {
 }
 
 [[nodiscard]] float fast_sin(float phase_norm) noexcept {
-    float wrapped = phase_norm - std::floor(phase_norm);
+    const float wrapped = phase_norm - std::floor(phase_norm);
     const float idx_f = wrapped * static_cast<float>(kSineLutSize);
     const auto idx0 = static_cast<std::size_t>(idx_f) % kSineLutSize;
     const float frac = idx_f - std::floor(idx_f);
@@ -92,6 +101,17 @@ struct PatchSpec {
 
 [[nodiscard]] float note_freq_hz(std::uint8_t note, float bend_semitones) noexcept {
     return 440.0f * std::pow(2.0f, (static_cast<float>(note) - 69.0f + bend_semitones) / 12.0f);
+}
+
+[[nodiscard]] float soft_limit(float x) noexcept {
+    if (!std::isfinite(x)) {
+        return 0.0f;
+    }
+    const float ax = std::abs(x);
+    if (ax <= 0.78f) {
+        return x;
+    }
+    return std::tanh(x);
 }
 
 [[nodiscard]] PatchSpec patch_for_program(std::uint8_t prog) noexcept {
@@ -190,25 +210,35 @@ struct PatchSpec {
     v.mod_phase += dt;
     const float noise = next_noise(v.rng_state);
     const std::uint8_t n = v.note;
+    const bool is_tr808 = (v.program == 25U);
+    const bool is_electronic = (v.program == 24U);
+    const bool is_room = (v.program == 8U);
 
     // Kick drum (35 Acoustic Bass Drum, 36 Bass Drum 1)
     if (n == 35U || n == 36U) {
-        const float freq = 44.0f + 120.0f * std::exp(-t * 48.0f);
+        const float base_hz = is_tr808 ? 38.0f : (is_electronic ? 48.0f : 44.0f);
+        const float sweep_hz = is_electronic ? 150.0f : (is_tr808 ? 110.0f : 120.0f);
+        const float decay_rate = is_tr808 ? 8.5f : (is_room ? 16.0f : 14.0f);
+        const float max_dur = is_tr808 ? 0.52f : 0.35f;
+        const float freq = base_hz + sweep_hz * std::exp(-t * (is_tr808 ? 38.0f : 48.0f));
         v.carrier_phase += freq * dt;
-        const float env = std::exp(-t * 14.0f);
-        if (t > 0.35f) {
+        const float env = std::exp(-t * decay_rate);
+        if (t > max_dur) {
             v.active = false;
         }
-        return fast_sin(v.carrier_phase) * env * 1.45f;
+        return fast_sin(v.carrier_phase) * env * (is_tr808 ? 1.55f : 1.45f);
     }
 
     // Snare (38 Acoustic Snare, 40 Electric Snare)
     if (n == 38U || n == 40U) {
-        const float freq = (n == 40U ? 210.0f : 185.0f) * (0.7f + 0.3f * std::exp(-t * 30.0f));
+        const float body_hz = is_tr808 ? 195.0f : (is_electronic || n == 40U ? 215.0f : 185.0f);
+        const float freq = body_hz * (0.7f + 0.3f * std::exp(-t * 30.0f));
         v.carrier_phase += freq * dt;
-        const float body = fast_sin(v.carrier_phase) * std::exp(-t * 22.0f) * 0.55f;
-        const float snap = noise * std::exp(-t * 20.0f) * 0.75f;
-        if (t > 0.30f) {
+        const float body_mix = is_tr808 ? 0.65f : 0.55f;
+        const float snap_decay = is_electronic ? 16.0f : 20.0f;
+        const float body = fast_sin(v.carrier_phase) * std::exp(-t * 22.0f) * body_mix;
+        const float snap = noise * std::exp(-t * snap_decay) * (is_tr808 ? 0.70f : 0.75f);
+        if (t > 0.32f) {
             v.active = false;
         }
         return (body + snap) * 1.15f;
@@ -216,36 +246,40 @@ struct PatchSpec {
 
     // Rimshot / Side Stick (37) / Claves (75)
     if (n == 37U || n == 75U) {
-        v.carrier_phase += (n == 75U ? 1400.0f : 720.0f) * dt;
+        const float rim_hz = is_tr808 ? (n == 75U ? 1950.0f : 920.0f) : (n == 75U ? 1400.0f : 720.0f);
+        v.carrier_phase += rim_hz * dt;
         const float env = std::exp(-t * 60.0f);
         if (t > 0.12f) {
             v.active = false;
         }
-        return (fast_sin(v.carrier_phase) * 0.75f + noise * 0.25f) * env;
+        return (fast_sin(v.carrier_phase) * 0.80f + noise * 0.20f) * env;
     }
 
     // Hand Clap (39)
     if (n == 39U) {
         const float burst =
-            (t < 0.032f && (static_cast<int>(t * 140.0f) % 2 == 0)) ? 1.0f : 0.45f;
-        const float env = burst * std::exp(-t * 22.0f);
-        if (t > 0.26f) {
+            (t < 0.036f && (static_cast<int>(t * (is_tr808 ? 115.0f : 140.0f)) % 2 == 0))
+                ? 1.0f
+                : 0.45f;
+        const float env = burst * std::exp(-t * (is_tr808 ? 18.0f : 22.0f));
+        if (t > 0.28f) {
             v.active = false;
         }
-        return noise * env * 0.95f;
+        return noise * env * (is_tr808 ? 1.05f : 0.95f);
     }
 
     // Hi-Hats: 42 Closed, 44 Pedal, 46 Open
     if (n == 42U || n == 44U || n == 46U) {
         const bool is_open = (n == 46U);
-        const float decay = is_open ? 9.5f : 56.0f;
-        const float max_dur = is_open ? 0.55f : 0.12f;
-        v.carrier_phase += 340.0f * dt;
-        v.sub_phase += 810.0f * dt;
+        const float decay = is_open ? (is_tr808 ? 7.5f : 9.5f) : (is_tr808 ? 62.0f : 56.0f);
+        const float max_dur = is_open ? 0.62f : 0.12f;
+        v.carrier_phase += (is_tr808 ? 410.0f : 340.0f) * dt;
+        v.sub_phase += (is_tr808 ? 970.0f : 810.0f) * dt;
         const float hp = noise - v.noise_lp;
         v.noise_lp += 0.65f * hp;
         const float metallic =
-            (fast_sin(v.carrier_phase) * fast_sin(v.sub_phase)) * 0.35f + hp * 0.65f;
+            (fast_sin(v.carrier_phase) * fast_sin(v.sub_phase)) * (is_tr808 ? 0.48f : 0.35f) +
+            hp * (is_tr808 ? 0.55f : 0.65f);
         const float env = std::exp(-t * decay);
         if (t > max_dur) {
             v.active = false;
@@ -275,8 +309,8 @@ struct PatchSpec {
         v.sub_phase += 800.0f * dt;
         const float sq1 = fast_sin(v.carrier_phase) >= 0.0f ? 0.5f : -0.5f;
         const float sq2 = fast_sin(v.sub_phase) >= 0.0f ? 0.5f : -0.5f;
-        const float env = std::exp(-t * 18.0f);
-        if (t > 0.28f) {
+        const float env = std::exp(-t * (is_tr808 ? 14.0f : 18.0f));
+        if (t > 0.30f) {
             v.active = false;
         }
         return (sq1 + sq2) * 0.55f * env;
@@ -295,9 +329,9 @@ struct PatchSpec {
 
     // Toms, Congas, Bongos, Timbales (41,43,45,47,48,50,60..68)
     const float base = 70.0f + static_cast<float>(std::clamp<int>(n - 38, 0, 32)) * 6.5f;
-    const float freq = base * (0.72f + 0.55f * std::exp(-t * 24.0f));
+    const float freq = base * ((is_tr808 || is_electronic ? 0.68f : 0.72f) + 0.55f * std::exp(-t * 24.0f));
     v.carrier_phase += freq * dt;
-    const float env = std::exp(-t * 11.5f);
+    const float env = std::exp(-t * (is_room ? 13.5f : 11.5f));
     if (t > 0.42f) {
         v.active = false;
     }
@@ -309,7 +343,6 @@ struct PatchSpec {
                                               float dt) noexcept {
     const PatchSpec patch = patch_for_program(v.program);
 
-    // Update ADSR amplitude envelope.
     switch (v.env_stage) {
         case 1U:  // Attack
             v.env += dt / std::max(0.001f, patch.attack_sec);
@@ -362,21 +395,17 @@ struct PatchSpec {
     float sample = fast_sin(v.carrier_phase + mod);
 
     if (patch.wave_mode == 1U) {
-        // Warm bandlimited saw-like blend (fundamental + 2nd + 3rd harmonic).
         const float h2 = 0.42f * fast_sin(v.carrier_phase * 2.0f);
         const float h3 = 0.20f * fast_sin(v.carrier_phase * 3.0f);
         sample = 0.65f * sample + h2 + h3;
     } else if (patch.wave_mode == 2U) {
-        // Odd-harmonic square-ish / organ blend.
         const float h3 = 0.35f * fast_sin(v.carrier_phase * 3.0f);
         const float h5 = 0.18f * fast_sin(v.carrier_phase * 5.0f);
         sample = 0.68f * sample + h3 + h5;
     } else if (patch.wave_mode == 3U) {
-        // Fifths lead: fundamental + perfect fifth (+7 semitones).
         const float fifth = fast_sin(v.carrier_phase * 1.4983f);
         sample = 0.62f * sample + 0.45f * fifth;
     } else if (patch.wave_mode == 4U) {
-        // Overdriven guitar saturation + fifth harmonic.
         const float raw = sample * 2.4f + 0.35f * fast_sin(v.carrier_phase * 1.5f);
         sample = raw / (1.0f + std::abs(raw));
     }
@@ -393,13 +422,146 @@ struct PatchSpec {
 
 }  // namespace
 
+void StereoMidiReverb::ensure_initialized() {
+    if (storage_.size() != kTotalReverbSamples) {
+        storage_.assign(kTotalReverbSamples, 0.0f);
+        comb_pos_.fill(0U);
+        comb_lp_.fill(0.0f);
+        ap_pos_.fill(0U);
+    }
+}
+
+void StereoMidiReverb::clear() noexcept {
+    std::fill(storage_.begin(), storage_.end(), 0.0f);
+    comb_pos_.fill(0U);
+    comb_lp_.fill(0.0f);
+    ap_pos_.fill(0U);
+}
+
+void StereoMidiReverb::process(float* interleaved_out,
+                               std::size_t frame_count,
+                               float wet_level) noexcept {
+    if (interleaved_out == nullptr || frame_count == 0U || wet_level <= 0.001f) {
+        return;
+    }
+    ensure_initialized();
+
+    constexpr float kCombFeedback = 0.76f;
+    constexpr float kCombDamp = 0.28f;
+    constexpr float kCombKeep = 1.0f - kCombDamp;
+    constexpr float kAllpassFeedback = 0.50f;
+    constexpr float kInputGain = 0.08f;
+    const float wet_gain = std::clamp(wet_level, 0.0f, 1.0f) * 0.14f;
+
+    std::array<std::size_t, 8> comb_base{};
+    std::size_t cursor = 0U;
+    for (std::size_t i = 0; i < 8U; ++i) {
+        comb_base[i] = cursor;
+        cursor += kCombLengths[i];
+    }
+    std::array<std::size_t, 4> ap_base{};
+    for (std::size_t i = 0; i < 4U; ++i) {
+        ap_base[i] = cursor;
+        cursor += kAllpassLengths[i];
+    }
+
+    for (std::size_t f = 0; f < frame_count; ++f) {
+        const float dry_l = interleaved_out[f * 2U + 0U];
+        const float dry_r = interleaved_out[f * 2U + 1U];
+        const float mono_in = (dry_l + dry_r) * 0.5f * kInputGain;
+
+        float out_l = 0.0f;
+        float out_r = 0.0f;
+        for (std::size_t c = 0; c < kCombCount; ++c) {
+            const std::size_t li = comb_base[c] + comb_pos_[c];
+            const float l_buf = storage_[li];
+            comb_lp_[c] = l_buf * kCombKeep + comb_lp_[c] * kCombDamp;
+            storage_[li] = mono_in + comb_lp_[c] * kCombFeedback;
+            comb_pos_[c] = (comb_pos_[c] + 1U) % kCombLengths[c];
+            out_l += l_buf;
+
+            const std::size_t r_idx = kCombCount + c;
+            const std::size_t ri = comb_base[r_idx] + comb_pos_[r_idx];
+            const float r_buf = storage_[ri];
+            comb_lp_[r_idx] = r_buf * kCombKeep + comb_lp_[r_idx] * kCombDamp;
+            storage_[ri] = mono_in + comb_lp_[r_idx] * kCombFeedback;
+            comb_pos_[r_idx] = (comb_pos_[r_idx] + 1U) % kCombLengths[r_idx];
+            out_r += r_buf;
+        }
+
+        for (std::size_t a = 0; a < kAllpassCount; ++a) {
+            const std::size_t li = ap_base[a] + ap_pos_[a];
+            const float l_buf = storage_[li];
+            const float next_l = -out_l + l_buf;
+            storage_[li] = out_l + l_buf * kAllpassFeedback;
+            ap_pos_[a] = (ap_pos_[a] + 1U) % kAllpassLengths[a];
+            out_l = next_l;
+
+            const std::size_t r_idx = kAllpassCount + a;
+            const std::size_t ri = ap_base[r_idx] + ap_pos_[r_idx];
+            const float r_buf = storage_[ri];
+            const float next_r = -out_r + r_buf;
+            storage_[ri] = out_r + r_buf * kAllpassFeedback;
+            ap_pos_[r_idx] = (ap_pos_[r_idx] + 1U) % kAllpassLengths[r_idx];
+            out_r = next_r;
+        }
+
+        interleaved_out[f * 2U + 0U] = soft_limit(dry_l + out_l * wet_gain);
+        interleaved_out[f * 2U + 1U] = soft_limit(dry_r + out_r * wet_gain);
+    }
+}
+
+void MidiSynthesizer::clear_fallback_voices() noexcept {
+    for (auto& v : voices_) {
+        v = Voice{};
+    }
+}
+
 void MidiSynthesizer::reset_channels_and_voices() noexcept {
     for (auto& ch : channels_) {
         ch = ChannelState{};
     }
-    for (auto& v : voices_) {
-        v = Voice{};
+    clear_fallback_voices();
+    soundfont_.reset_channels();
+}
+
+void MidiSynthesizer::replay_channel_state_to_soundfont() noexcept {
+    if (!soundfont_.is_loaded()) {
+        return;
     }
+    soundfont_.reset_channels();
+    const std::size_t limit = std::min(next_event_index_, events_.size());
+    for (std::size_t i = 0; i < limit; ++i) {
+        const Event& ev = events_[i];
+        const std::uint8_t hi = ev.status & 0xF0U;
+        if (hi == 0xB0U || hi == 0xC0U || hi == 0xE0U) {
+            const std::uint8_t ch = ev.status & 0x0FU;
+            if (hi == 0xB0U) {
+                soundfont_.control_change(ch, ev.data1, ev.data2);
+            } else if (hi == 0xC0U) {
+                soundfont_.program_change(ch, ev.data1);
+            } else {
+                const int raw14 = (static_cast<int>(ev.data2 & 0x7FU) << 7) | (ev.data1 & 0x7FU);
+                soundfont_.pitch_bend(ch, raw14);
+            }
+        }
+    }
+}
+
+bool MidiSynthesizer::load_soundfont_from_memory(std::span<const std::uint8_t> sf2_bytes) {
+    if (!soundfont_.load_from_memory(
+            sf2_bytes, kDefaultSampleRate, static_cast<int>(kMaxVoices))) {
+        return false;
+    }
+    clear_fallback_voices();
+    if (!events_.empty()) {
+        replay_channel_state_to_soundfont();
+    }
+    return true;
+}
+
+void MidiSynthesizer::unload_soundfont() noexcept {
+    soundfont_.unload();
 }
 
 void MidiSynthesizer::stop() noexcept {
@@ -407,6 +569,7 @@ void MidiSynthesizer::stop() noexcept {
     next_event_index_ = 0;
     current_sample_ = 0;
     reset_channels_and_voices();
+    reverb_.clear();
 }
 
 void MidiSynthesizer::reset() noexcept {
@@ -554,7 +717,7 @@ bool MidiSynthesizer::load_from_memory(std::span<const std::uint8_t> smf_bytes, 
         return a.order < b.order;
     });
 
-    double current_tempo_us = 500000.0;  // 120 BPM default
+    double current_tempo_us = 500000.0;
     double elapsed_seconds = 0.0;
     std::uint64_t prev_tick = 0U;
 
@@ -598,7 +761,8 @@ bool MidiSynthesizer::load_from_memory(std::span<const std::uint8_t> smf_bytes, 
 
 void MidiSynthesizer::update_channel_pitch(std::uint8_t ch) noexcept {
     channels_[ch].pitch_semitones =
-        (static_cast<float>(channels_[ch].pitch_bend) / 8192.0f) * 2.0f;
+        (static_cast<float>(channels_[ch].pitch_bend) / 8192.0f) *
+        channels_[ch].pitch_range_semitones;
 }
 
 void MidiSynthesizer::release_sustained_on_channel(std::uint8_t ch) noexcept {
@@ -645,7 +809,6 @@ void MidiSynthesizer::trigger_note_on(std::uint8_t ch, std::uint8_t note, std::u
 
     const bool is_drum = (ch == 9U);
     if (is_drum && (note == 42U || note == 44U)) {
-        // GM Closed/Pedal Hi-Hat chokes any active Open Hi-Hat (note 46).
         for (auto& v : voices_) {
             if (v.active && v.is_drum && v.note == 46U) {
                 v.active = false;
@@ -653,7 +816,6 @@ void MidiSynthesizer::trigger_note_on(std::uint8_t ch, std::uint8_t note, std::u
         }
     }
 
-    // Re-use matching slot or find free / steal oldest releasing or quietest voice.
     Voice* target = nullptr;
     for (auto& v : voices_) {
         if (!v.active) {
@@ -694,22 +856,37 @@ void MidiSynthesizer::trigger_note_on(std::uint8_t ch, std::uint8_t note, std::u
     target->age = ++voice_age_counter_;
 }
 
-void MidiSynthesizer::handle_midi_event(const Event& ev) noexcept {
+void MidiSynthesizer::handle_midi_event(const Event& ev, bool forward_to_soundfont) noexcept {
     const std::uint8_t hi = ev.status & 0xF0U;
     const std::uint8_t ch = ev.status & 0x0FU;
     ChannelState& state = channels_[ch];
 
     switch (hi) {
         case 0x80U:
-            trigger_note_off(ch, ev.data1 & 0x7FU);
+            if (forward_to_soundfont) {
+                soundfont_.note_off(ch, ev.data1 & 0x7FU);
+            } else {
+                trigger_note_off(ch, ev.data1 & 0x7FU);
+            }
             break;
-        case 0x90U:
-            trigger_note_on(ch, ev.data1 & 0x7FU, ev.data2 & 0x7FU);
+        case 0x90U: {
+            const std::uint8_t note = ev.data1 & 0x7FU;
+            const std::uint8_t vel = ev.data2 & 0x7FU;
+            if (forward_to_soundfont) {
+                soundfont_.note_on(ch, note, vel);
+            } else {
+                trigger_note_on(ch, note, vel);
+            }
             break;
+        }
         case 0xB0U: {
             const std::uint8_t cc = ev.data1 & 0x7FU;
             const std::uint8_t val = ev.data2 & 0x7FU;
-            if (cc == 7U) {
+            if (cc == 0U) {
+                state.bank_msb = val;
+            } else if (cc == 32U) {
+                state.bank_lsb = val;
+            } else if (cc == 7U) {
                 state.volume = val;
             } else if (cc == 10U) {
                 state.pan = val;
@@ -717,30 +894,63 @@ void MidiSynthesizer::handle_midi_event(const Event& ev) noexcept {
                 state.expression = val;
             } else if (cc == 64U) {
                 state.sustain = (val >= 64U);
-                if (!state.sustain) {
+                if (!state.sustain && !forward_to_soundfont) {
                     release_sustained_on_channel(ch);
                 }
+            } else if (cc == 91U) {
+                state.reverb_send = val;
+            } else if (cc == 98U || cc == 99U) {
+                state.rpn_msb = 127U;
+                state.rpn_lsb = 127U;
+            } else if (cc == 100U) {
+                state.rpn_lsb = val;
+            } else if (cc == 101U) {
+                state.rpn_msb = val;
+            } else if (cc == 6U) {
+                if (state.rpn_msb == 0U && state.rpn_lsb == 0U) {
+                    state.pitch_range_semitones = std::clamp(static_cast<float>(val), 0.5f, 24.0f);
+                    update_channel_pitch(ch);
+                }
             } else if (cc == 120U) {
-                all_notes_off_on_channel(ch, true);
+                if (!forward_to_soundfont) {
+                    all_notes_off_on_channel(ch, true);
+                }
             } else if (cc == 121U) {
-                state.volume = 100;
-                state.expression = 127;
-                state.pan = 64;
+                state.bank_msb = 0U;
+                state.bank_lsb = 0U;
+                state.volume = 100U;
+                state.expression = 127U;
+                state.pan = 64U;
+                state.reverb_send = 40U;
+                state.rpn_msb = 127U;
+                state.rpn_lsb = 127U;
                 state.sustain = false;
                 state.pitch_bend = 0;
+                state.pitch_range_semitones = 2.0f;
                 update_channel_pitch(ch);
             } else if (cc == 123U) {
-                all_notes_off_on_channel(ch, false);
+                if (!forward_to_soundfont) {
+                    all_notes_off_on_channel(ch, false);
+                }
+            }
+            if (forward_to_soundfont) {
+                soundfont_.control_change(ch, cc, val);
             }
             break;
         }
         case 0xC0U:
             state.program = ev.data1 & 0x7FU;
+            if (forward_to_soundfont) {
+                soundfont_.program_change(ch, state.program);
+            }
             break;
         case 0xE0U: {
             const int raw14 = (static_cast<int>(ev.data2 & 0x7FU) << 7) | (ev.data1 & 0x7FU);
             state.pitch_bend = static_cast<std::int16_t>(raw14 - 8192);
             update_channel_pitch(ch);
+            if (forward_to_soundfont) {
+                soundfont_.pitch_bend(ch, raw14);
+            }
             break;
         }
         default:
@@ -748,20 +958,75 @@ void MidiSynthesizer::handle_midi_event(const Event& ev) noexcept {
     }
 }
 
-std::size_t MidiSynthesizer::render_frames(float* interleaved_out,
-                                           std::size_t frame_count) noexcept {
-    if (interleaved_out == nullptr || frame_count == 0U) {
-        return 0U;
+float MidiSynthesizer::current_reverb_wet_level() const noexcept {
+    if (soundfont_.is_loaded()) {
+        return soundfont_.reverb_wet_level();
     }
-    if (!playing_ || events_.empty()) {
-        std::fill_n(interleaved_out, frame_count * 2U, 0.0f);
-        return 0U;
+    std::uint32_t sum = 0U;
+    for (const auto& ch : channels_) {
+        sum += ch.reverb_send;
+    }
+    return static_cast<float>(sum) / (static_cast<float>(kChannelCount) * 127.0f);
+}
+
+std::size_t MidiSynthesizer::render_soundfont_frames(float* interleaved_out,
+                                                   std::size_t frame_count) noexcept {
+    std::size_t done = 0U;
+    constexpr std::uint64_t kMaxTailSamples = static_cast<std::uint64_t>(kDefaultSampleRate) * 3ULL;
+
+    while (done < frame_count) {
+        if (current_sample_ >= total_samples_) {
+            if (loop_) {
+                current_sample_ = 0U;
+                next_event_index_ = 0U;
+                reset_channels_and_voices();
+            } else if (soundfont_.active_voice_count() <= 0 ||
+                       current_sample_ >= total_samples_ + kMaxTailSamples) {
+                playing_ = false;
+                std::fill_n(interleaved_out + done * 2U, (frame_count - done) * 2U, 0.0f);
+                return done;
+            }
+        }
+
+        while (next_event_index_ < events_.size() &&
+               events_[next_event_index_].sample_offset <= current_sample_) {
+            handle_midi_event(events_[next_event_index_], true);
+            ++next_event_index_;
+        }
+
+        std::size_t span = std::min<std::size_t>(frame_count - done, 64U);
+        if (next_event_index_ < events_.size()) {
+            const std::uint64_t ev_off = events_[next_event_index_].sample_offset;
+            if (ev_off > current_sample_) {
+                span = std::min<std::size_t>(span, static_cast<std::size_t>(ev_off - current_sample_));
+            }
+        }
+        if (current_sample_ < total_samples_) {
+            span = std::min<std::size_t>(span, static_cast<std::size_t>(total_samples_ - current_sample_));
+        }
+        span = std::max<std::size_t>(1U, span);
+
+        float* slice_ptr = interleaved_out + done * 2U;
+        soundfont_.render_float(slice_ptr, span);
+        reverb_.process(slice_ptr, span, current_reverb_wet_level());
+        for (std::size_t i = 0; i < span * 2U; ++i) {
+            slice_ptr[i] = soft_limit(slice_ptr[i]);
+        }
+
+        done += span;
+        current_sample_ += span;
     }
 
+    return frame_count;
+}
+
+std::size_t MidiSynthesizer::render_fallback_frames(float* interleaved_out,
+                                                  std::size_t frame_count) noexcept {
     (void)sine_lut();
     constexpr float kDt = 1.0f / kSampleRateF;
     constexpr float kMasterGain = 0.22f;
 
+    std::size_t rendered_frames = frame_count;
     for (std::size_t frame = 0; frame < frame_count; ++frame) {
         if (current_sample_ >= total_samples_) {
             if (loop_) {
@@ -773,15 +1038,16 @@ std::size_t MidiSynthesizer::render_frames(float* interleaved_out,
                     std::begin(voices_), std::end(voices_), [](const Voice& v) { return v.active; });
                 if (!any_active) {
                     playing_ = false;
+                    rendered_frames = frame;
                     std::fill_n(interleaved_out + frame * 2U, (frame_count - frame) * 2U, 0.0f);
-                    return frame;
+                    break;
                 }
             }
         }
 
         while (next_event_index_ < events_.size() &&
                events_[next_event_index_].sample_offset <= current_sample_) {
-            handle_midi_event(events_[next_event_index_]);
+            handle_midi_event(events_[next_event_index_], false);
             ++next_event_index_;
         }
 
@@ -810,20 +1076,33 @@ std::size_t MidiSynthesizer::render_frames(float* interleaved_out,
             mix_r += amp * gain_r;
         }
 
-        const auto soft_limit = [](float x) noexcept {
-            const float ax = std::abs(x);
-            if (ax <= 0.75f) {
-                return x;
-            }
-            return std::tanh(x);
-        };
-
-        interleaved_out[frame * 2U + 0U] = soft_limit(mix_l * kMasterGain);
-        interleaved_out[frame * 2U + 1U] = soft_limit(mix_r * kMasterGain);
+        interleaved_out[frame * 2U + 0U] = mix_l * kMasterGain;
+        interleaved_out[frame * 2U + 1U] = mix_r * kMasterGain;
         ++current_sample_;
     }
 
-    return frame_count;
+    if (rendered_frames > 0U) {
+        reverb_.process(interleaved_out, rendered_frames, current_reverb_wet_level());
+        for (std::size_t i = 0; i < rendered_frames * 2U; ++i) {
+            interleaved_out[i] = soft_limit(interleaved_out[i]);
+        }
+    }
+    return rendered_frames;
+}
+
+std::size_t MidiSynthesizer::render_frames(float* interleaved_out,
+                                           std::size_t frame_count) noexcept {
+    if (interleaved_out == nullptr || frame_count == 0U) {
+        return 0U;
+    }
+    if (!playing_ || events_.empty()) {
+        std::fill_n(interleaved_out, frame_count * 2U, 0.0f);
+        return 0U;
+    }
+    if (soundfont_.is_loaded()) {
+        return render_soundfont_frames(interleaved_out, frame_count);
+    }
+    return render_fallback_frames(interleaved_out, frame_count);
 }
 
 }  // namespace smashset

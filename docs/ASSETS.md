@@ -41,6 +41,7 @@ Full typed link directory from [`config/project_info.json`](../config/project_in
 | `official` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
 | `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
 | `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
+| `credit` | **GeneralUser GS SoundFont (S. Christian Collins)** | <https://www.schristiancollins.com/generaluser> | Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git) |
 <!-- END:AUTO_PROJECT_LINKS -->
 
 ---

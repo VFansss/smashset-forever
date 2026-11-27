@@ -48,6 +48,13 @@
       "name": "VFansss' PayPal",
       "url": "https://paypal.me/VFansss",
       "note": "Support ongoing open-source engine maintenance on GitHub"
+    },
+    {
+      "id": "credit-generaluser-gs",
+      "type": "credit",
+      "name": "GeneralUser GS SoundFont (S. Christian Collins)",
+      "url": "https://www.schristiancollins.com/generaluser",
+      "note": "Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git)"
     }
   ],
   "monorepo": {

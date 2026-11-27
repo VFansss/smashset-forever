@@ -30,6 +30,7 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 | `official` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
 | `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
 | `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
+| `credit` | **GeneralUser GS SoundFont (S. Christian Collins)** | <https://www.schristiancollins.com/generaluser> | Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git) |
 <!-- END:AUTO_PROJECT_LINKS -->
 
 ---
@@ -45,7 +46,7 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 
 ## Building & Testing (Windows / MinGW)
 
-Prerequisites: CMake >= 3.24, Ninja, C++20 compiler (tested with w64devkit GCC 16.2.0), and network access on initial configure for CMake `FetchContent` to download SDL3 (`release-3.4.20`).
+Prerequisites: CMake >= 3.24, Ninja, C++20 compiler (tested with w64devkit GCC 16.2.0), and network access on initial configure for CMake `FetchContent` to download **SDL3** (`release-3.4.20`) and **TinySoundFont** (`a3621a1`).
 
 ```powershell
 cmake --preset win-mingw-debug
@@ -109,6 +110,9 @@ Useful CLI options:
 - `--smoke-frames <N>`: Render `N` frames and exit cleanly (for automated verification; suppresses shutdown save writes).
 - `--play-midi`: Allow MIDI sequencer playback even during `--smoke-frames`.
 - `--no-audio`: Disable both MIDI BGM and SDL3 SFX playback.
+- `--software-text`: Force the portable GNU Unifont JP software text renderer on Windows (default on Linux/macOS/WASM).
+- `--synth-midi`: Force the portable in-memory General MIDI / Roland GS synthesizer on Windows (default on Linux/macOS/WASM).
+- `--soundfont <path.sf2>`: Load a Roland GS/GM SoundFont (`.sf2`) via **TinySoundFont** (also configurable via `SMASHSET_SOUNDFONT`; on WebAssembly, **GeneralUser GS** is fetched and cached automatically in IndexedDB with zero user action).
 
 ### Controls, Gamepads & Debug Overlays
 - **Keyboard-Free 2-Player Gamepad Support**: Plug in up to two controllers via `SdlGamepadManager` (`src/platform/input/sdl_gamepad_manager.cpp`, powered by SDL3's cross-platform Gamepad API for **Windows, Linux, macOS, Browser/WASM, and Android** with hot-plug and automatic focus-loss input clearing):
@@ -127,9 +131,21 @@ Useful CLI options:
 
 ---
 
+## Third-Party Libraries & Acknowledgements
+
+**SmashSet Forever** is built upon and gratefully acknowledges the work of the following open-source projects and creators (see [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) for full license texts, pinned versions, and copyright notices):
+
+- **[SDL3](https://github.com/libsdl-org/SDL)** (`release-3.4.20`, Sam Lantinga & SDL Contributors, **zlib License**) — Cross-platform windowing, gamepad/input handling, audio streaming, and Emscripten callbacks.
+- **[TinySoundFont](https://github.com/schellingb/TinySoundFont)** (`tsf.h`, Bernhard Schelling, based on SFZero by Steve Folta, **MIT License**) — Fast, single-header C wavetable SoundFont2 synthesizer powering Roland GS / GM playback on WebAssembly and desktop `--soundfont` / `--synth-midi` mode.
+- **[GNU Unifont JP](https://ftp.gnu.org/gnu/unifont/unifont-16.0.04/)** (`16.0.04`, Roman Czyborra, Paul Hardy, GNU Project / Unifoundry, **SIL OFL 1.1** / **GPL-2.0-or-later** w/ Font Embedding Exception) — Cross-platform JIS X 0208, Latin, and Italian bitmap glyph coverage for non-Windows targets.
+- **[GeneralUser GS](https://www.schristiancollins.com/generaluser)** (`v2.0.3`, S. Christian Collins, **GeneralUser GS License v2.0**) — Free Roland GS-compatible SoundFont bank matching *SmashSet*'s Roland Sound Canvas SC-88VL MIDI arrangement, fetched automatically on demand and cached in browser IndexedDB on WebAssembly (never bundled in Git or public `dist/` releases).
+
+---
+
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
+- [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) — Complete third-party library inventory, copyright notices, and licenses
 - [`docs/ASSETS.md`](docs/ASSETS.md) — User-supplied assets, archive links, `.zip` loading, and private-build policy
 - [`docs/WASM.md`](docs/WASM.md) — Emscripten (`emsdk`) setup, WebAssembly build, and local browser serving
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
