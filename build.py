@@ -709,6 +709,9 @@ def stage_wasm_site(
     shutil.copy2(index_src, site_dir / "index.html")
     shutil.copy2(style_src, site_dir / "style.css")
     shutil.copy2(app_src, site_dir / "app.js")
+    probe_src = web_dir / "audio-probe.html"
+    if probe_src.is_file():
+        shutil.copy2(probe_src, site_dir / probe_src.name)
     for icon_name in WEB_ICON_FILES:
         icon_src = web_dir / icon_name
         if icon_src.is_file():
