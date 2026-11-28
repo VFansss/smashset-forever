@@ -188,6 +188,17 @@ button:disabled {
   box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
 }
 
+/* Shell "Fullscreen" button fullscreens the whole stage; SDL letterboxes the game inside it. */
+.canvas-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 /* SDL3 Emscripten requires <canvas> itself to have zero border and zero padding. */
 #canvas {
   display: block;

@@ -632,10 +632,21 @@
     dom.btnFullscreen.addEventListener("click", () => {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
-      } else if (dom.canvas.requestFullscreen) {
-        dom.canvas.requestFullscreen().catch(() => {});
+      } else {
+        // Fullscreen the canvas container (not the bare canvas) so CSS sizes the stage to the whole screen and
+        // SDL letterboxes the 640x480 image inside it.
+        const stage = dom.canvas.closest(".canvas-stage") || dom.canvas;
+        if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
       }
     });
+
+    // Browsers (notably Firefox) may fire the viewport resize before the fullscreen layout settles, so SDL can
+    // size its drawing buffer from stale dimensions and show a cropped/zoomed frame. Re-announce the final
+    // size once layout is stable so SDL recomputes the canvas and letterbox.
+    function nudgeSdlResize() {
+      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))));
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 250);
+    }
 
     // While fullscreen (shell button or in-game OPTION -> Full Screen), reserve ESC for the game via the
     // Keyboard Lock API: a short ESC press reaches the game, holding ESC exits fullscreen (the browser shows
@@ -647,6 +658,7 @@
     }
 
     document.addEventListener("fullscreenchange", () => {
+      nudgeSdlResize();
       const kb = navigator.keyboard;
       if (!kb || typeof kb.lock !== "function") return;
       if (document.fullscreenElement) {
