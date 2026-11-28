@@ -77,16 +77,9 @@ class ReleaseNotesTests(unittest.TestCase):
             ]
         )
         self.assertIn("## Direct commits on master", text)
-        self.assertIn("### Features
-
-- **web:** add touch controls (aaa1111)", text)
-        self.assertIn("### Fixes
-
-- link runtime statically (bbb2222)", text)
-        self.assertIn("### Other
-
-- docs: tweak README (ccc3333)
-- random message (ddd4444)", text)
+        self.assertIn("### Features\n\n- **web:** add touch controls (aaa1111)", text)
+        self.assertIn("### Fixes\n\n- link runtime statically (bbb2222)", text)
+        self.assertIn("### Other\n\n- docs: tweak README (ccc3333)\n- random message (ddd4444)", text)
         self.assertEqual(build_tool.render_direct_commit_notes([]), "")
 
 
