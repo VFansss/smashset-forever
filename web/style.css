@@ -869,6 +869,81 @@ kbd {
   scroll-margin-top: 16px;
 }
 
+.memory-card-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  padding: 16px;
+  margin-block: 16px;
+  background: var(--chip-bg, #dddde4);
+  border-radius: 7px;
+}
+
+.memory-card-preview h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.save-modes, .save-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.save-modes li, .save-items li {
+  background: #f0f0f4;
+  color: #232434;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  padding: 3px 7px;
+}
+
+.transfer-steps {
+  padding-inline-start: 1.35em;
+  margin: 0 0 16px;
+}
+
+.transfer-steps li + li {
+  margin-top: 5px;
+}
+
+.memory-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memory-card-actions [hidden] {
+  display: none;
+}
+
+.save-confirm {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  border: 2px solid #3e3fcb;
+  border-radius: 10px;
+  color: #232434;
+  background: #e6e6ed;
+  padding: 20px;
+}
+
+.save-confirm::backdrop {
+  background: #191b31b3;
+}
+
+.save-confirm h3 {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .memory-card-preview {
+    grid-template-columns: 1fr;
+  }
+}
+
 .saves-head h2 {
   margin: 0 0 6px;
   font-size: 1.6rem;
@@ -918,17 +993,6 @@ kbd {
   color: var(--ink);
   margin-bottom: -1px;
   z-index: 1;
-}
-
-.tab-soon {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--play-tint);
-  color: var(--play-ink);
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .tab-panel {
@@ -1270,11 +1334,6 @@ kbd {
     flex: 1;
     justify-content: center;
     padding: 0 8px;
-  }
-
-  /* The panel already says "Not available yet"; the badge would push the last tab off screen. */
-  .tab-soon {
-    display: none;
   }
 
   .tab-panel {

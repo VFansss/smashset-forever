@@ -1,0 +1,65 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "core/game_data.hpp"
+#include "core/key_item_set.hpp"
+#include "core/ranking.hpp"
+
+namespace smashset {
+
+struct SaveTransferSnapshot {
+    GameData game;
+    KeyItemSet items;
+    RankingData ranking;
+};
+
+class SaveTransferManager {
+public:
+    static constexpr std::size_t kPayloadSize =
+        kGameDataByteSize + kKeyItemSetByteSize + kRankingByteSize;
+    using Payload = std::array<std::uint8_t, kPayloadSize>;
+
+    [[nodiscard]] static Payload serialize(const SaveTransferSnapshot& snapshot);
+    [[nodiscard]] static Result<SaveTransferSnapshot> parse(const Payload& payload);
+    [[nodiscard]] static std::vector<std::uint8_t> encode(const Payload& payload);
+    [[nodiscard]] static std::optional<Payload> decode(std::span<const std::uint8_t> frame);
+    [[nodiscard]] static Result<SaveTransferSnapshot> load(const std::filesystem::path& root);
+    [[nodiscard]] static Result<bool> restore(const std::filesystem::path& root,
+                                              const Payload& payload);
+    [[nodiscard]] static Result<bool> recover(const std::filesystem::path& root);
+    [[nodiscard]] static std::vector<std::string> describe_changes(
+        const SaveTransferSnapshot& current, const SaveTransferSnapshot& incoming);
+};
+
+inline constexpr int kSaveModemSampleRate = 48000;
+inline constexpr std::size_t kSaveModemSymbolSamples = 120;
+
+[[nodiscard]] std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload);
+
+/// Accepts consecutive mono PCM chunks at kSaveModemSampleRate.
+class SaveModemReceiver {
+public:
+    [[nodiscard]] std::optional<SaveTransferManager::Payload> consume(std::span<const float> pcm);
+
+private:
+    static constexpr std::size_t kPhaseStep = 10;
+    struct Phase {
+        std::uint32_t sync = 0;
+        std::uint8_t byte = 0;
+        unsigned bits = 0;
+        bool receiving = false;
+        std::vector<std::uint8_t> frame;
+    };
+
+    std::array<float, kSaveModemSymbolSamples> samples_{};
+    std::array<Phase, kSaveModemSymbolSamples / kPhaseStep> phases_{};
+    std::size_t position_ = 0;
+    std::size_t filled_ = 0;
+};
+
+}  // namespace smashset

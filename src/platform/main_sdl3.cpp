@@ -36,6 +36,7 @@
 #include "core/types.hpp"
 #include "core/zip_archive.hpp"
 #include "platform/audio/music_player.hpp"
+#include "platform/audio/save_modem_audio.hpp"
 #include "platform/audio/sound_player.hpp"
 #include "platform/console/console.hpp"
 #include "platform/input/sdl_gamepad_manager.hpp"
@@ -73,6 +74,15 @@ struct AppContext {
 
     smashset::Engine engine;
     smashset::InputState input;
+    smashset::platform::SaveModemAudio save_audio;
+    bool savedata_open = false;
+    bool savedata_syncing = false;
+    bool web_close_requested = false;
+    int savedata_selection = 0;
+    std::size_t savedata_page = 0;
+    std::array<bool, 4> savedata_keys{};
+    std::vector<std::string> savedata_changes;
+    std::string savedata_notice;
     std::unique_ptr<smashset::platform::IMusicPlayer> music_player;
     std::unique_ptr<smashset::platform::ISoundPlayer> sound_player;
     std::unique_ptr<smashset::ITextRenderer> text_renderer;
@@ -462,6 +472,140 @@ void dispatch_audio_commands(AppContext& ctx) {
     }
 }
 
+std::array<bool, 4> savedata_controls(const AppContext& ctx) {
+    const auto& keys = ctx.input.keys;
+    const auto& bindings = ctx.engine.key_config().p1;
+    const auto& pad = ctx.input.pads[0];
+    using namespace smashset::dik;
+    return {
+        keys[kUp] || keys[bindings.up] || pad.up,
+        keys[kDown] || keys[bindings.down] || pad.down,
+        keys[kReturn] || keys[bindings.action[0]] || pad.action || pad.pause,
+        keys[kEscape] || keys[kBackspace] || pad.cancel,
+    };
+}
+
+#ifdef __EMSCRIPTEN__
+EM_JS(void, smashset_sync_memory_card, (), {
+    FS.syncfs(false, (err) => Module._smashset_web_memory_card_synced(err ? 0 : 1));
+});
+#endif
+
+void update_savedata(AppContext& ctx) {
+    using AudioState = smashset::platform::SaveModemAudio::State;
+    using smashset::SaveTransferManager;
+    const auto controls = savedata_controls(ctx);
+    if (ctx.savedata_syncing) {
+        ctx.savedata_keys = controls;
+        return;
+    }
+    const auto pressed = [&](std::size_t index) {
+        return controls[index] && !ctx.savedata_keys[index];
+    };
+    const auto previous = ctx.save_audio.state();
+    ctx.save_audio.update();
+    const auto state = ctx.save_audio.state();
+    if (state == AudioState::Received && previous != state) {
+        const auto incoming = SaveTransferManager::parse(*ctx.save_audio.received());
+        ctx.savedata_changes = SaveTransferManager::describe_changes(
+            ctx.engine.memory_card(), incoming.value());
+        ctx.savedata_page = 0;
+    } else if (state == AudioState::Failed && previous != state) {
+        ctx.sound_player->play(smashset::SfxId::Cat2);
+    } else if (state == AudioState::Sent && previous != state) {
+        ctx.sound_player->play(smashset::SfxId::Pi);
+    }
+
+    if (pressed(3)) {
+        if (state == AudioState::Sending || state == AudioState::Listening ||
+            state == AudioState::Received) {
+            ctx.save_audio.cancel();
+            ctx.savedata_notice = "Transfer canceled.";
+        } else {
+            ctx.save_audio.cancel();
+            ctx.savedata_open = false;
+            if (ctx.engine.game_data().bgm_enabled) {
+                ctx.music_player->resume();
+            }
+        }
+    } else if (state == AudioState::Received) {
+        if (pressed(0) && ctx.savedata_page >= 9) {
+            ctx.savedata_page -= 9;
+        }
+        if (pressed(1) && ctx.savedata_page + 9 < ctx.savedata_changes.size()) {
+            ctx.savedata_page += 9;
+        }
+        if (pressed(2)) {
+            const auto restored = ctx.engine.restore_memory_card(*ctx.save_audio.received());
+            ctx.save_audio.cancel();
+            if (restored) {
+#ifdef __EMSCRIPTEN__
+                ctx.savedata_syncing = true;
+                ctx.savedata_notice = "Saving Memory Card...";
+                smashset_sync_memory_card();
+#else
+                ctx.savedata_notice = "Memory Card restored.";
+                ctx.sound_player->play(smashset::SfxId::Pi);
+#endif
+            } else {
+                ctx.savedata_notice = restored.error();
+                ctx.sound_player->play(smashset::SfxId::Cat2);
+            }
+        }
+    } else if (state != AudioState::Sending && state != AudioState::Listening) {
+        if (pressed(0) || pressed(1)) {
+            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 2 : 1)) % 3;
+        }
+        if (pressed(2)) {
+            ctx.savedata_notice.clear();
+            ctx.sound_player->stop_all();
+            if (ctx.savedata_selection == 0) {
+                (void)ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()));
+            } else if (ctx.savedata_selection == 1) {
+                (void)ctx.save_audio.listen();
+            } else {
+                ctx.save_audio.cancel();
+                ctx.savedata_open = false;
+                if (ctx.engine.game_data().bgm_enabled) {
+                    ctx.music_player->resume();
+                }
+            }
+        }
+    }
+    ctx.savedata_keys = controls;
+}
+
+void render_savedata(AppContext& ctx) {
+    using AudioState = smashset::platform::SaveModemAudio::State;
+    std::vector<std::string> lines{"SAVEDATA", ""};
+    const auto state = ctx.save_audio.state();
+    if (state == AudioState::Received) {
+        lines.emplace_back("Changes to this save:");
+        if (ctx.savedata_changes.empty()) {
+            lines.emplace_back("No changes to unlocks, records or items.");
+        }
+        const auto end = std::min(ctx.savedata_page + 9, ctx.savedata_changes.size());
+        for (std::size_t i = ctx.savedata_page; i < end; ++i) {
+            lines.push_back(ctx.savedata_changes[i]);
+        }
+        if (ctx.savedata_changes.size() > 9) {
+            lines.emplace_back("Up / down to review more changes");
+        }
+        lines.emplace_back("Confirm: overwrite save     Back: cancel");
+    } else if (state == AudioState::Sending || state == AudioState::Listening) {
+        lines.push_back(ctx.save_audio.message());
+        lines.emplace_back("Back: cancel");
+    } else {
+        constexpr std::array labels{"Send audio", "Receive audio", "Back"};
+        for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
+            lines.push_back(std::string(i == ctx.savedata_selection ? "> " : "  ") + labels[i]);
+        }
+        lines.emplace_back("");
+        lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
+    }
+    ctx.engine.draw_savedata_panel(lines);
+}
+
 std::size_t preload_sound_effects(const smashset::Engine& engine,
                                   smashset::platform::ISoundPlayer& player) {
     if (!player.is_available()) {
@@ -654,6 +798,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     }
     DiscoveredAssetConfig discovered =
         discover_asset_config(opts, env_dir, std::filesystem::current_path(), exe_dir);
+#ifdef __EMSCRIPTEN__
+    if (discovered.source != nullptr && !opts.smoke_frames.has_value()) {
+        discovered.writable_save_root = "/storage/smashset-forever/SmashSetForever";
+    }
+#endif
     if (!discovered.writable_save_root.has_value() && discovered.source != nullptr &&
         !opts.smoke_frames.has_value()) {
         if (char* pref = SDL_GetPrefPath("smashset-forever", "SmashSetForever"); pref != nullptr) {
@@ -723,6 +872,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const auto seed = opts.smoke_frames.has_value()
                           ? 0x534D5348U
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
+    ctx->engine.set_save_data_available(discovered.writable_save_root.has_value() &&
+                                        !opts.debug_mode && !opts.no_audio);
     ctx->engine.init_with_source(std::move(discovered.source),
                                  discovered.writable_save_root,
                                  seed,
@@ -902,6 +1053,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     if (ctx == nullptr) {
         return SDL_APP_FAILURE;
     }
+    if (ctx->web_close_requested && !ctx->savedata_syncing) {
+        return SDL_APP_SUCCESS;
+    }
 
     const std::uint64_t now_ns = SDL_GetTicksNS();
     const std::uint64_t frame_delta_ns = std::min(now_ns - ctx->last_ticks_ns, kMaxFrameDeltaNs);
@@ -917,16 +1071,26 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         ctx->mouse_left_pending = false;
         ctx->mouse_right_pending = false;
         dispatch_audio_commands(*ctx);
+        if (ctx->engine.take_save_data_request() && !ctx->engine.debug_mode()) {
+            ctx->savedata_open = true;
+            ctx->savedata_notice.clear();
+            ctx->savedata_keys = savedata_controls(*ctx);
+            ctx->music_player->pause();
+            ctx->sound_player->stop_all();
+        }
     };
 
-    if (ctx->smoke_frames.has_value()) {
+    if (ctx->savedata_open && !ctx->input.quit_requested) {
+        ctx->accumulator_ns = 0;
+        update_savedata(*ctx);
+    } else if (ctx->smoke_frames.has_value()) {
         // Step deterministically once per smoke frame regardless of host frame speed.
         step_once();
     } else {
         while (ctx->accumulator_ns >= kFixedStepNs) {
             step_once();
             ctx->accumulator_ns -= kFixedStepNs;
-            if (ctx->engine.quit_requested()) {
+            if (ctx->engine.quit_requested() || ctx->savedata_open) {
                 break;
             }
         }
@@ -941,6 +1105,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
 
     ctx->engine.render();
+    if (ctx->savedata_open) {
+        render_savedata(*ctx);
+    }
     ctx->music_player->update();
 
     const smashset::Framebuffer& fb = ctx->engine.framebuffer();
@@ -991,6 +1158,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
     if (!ctx->smoke_frames.has_value()) {
         ctx->engine.shutdown();
     }
+    ctx->save_audio.cancel();
     if (ctx->applied_fullscreen) {
         SDL_ShowCursor();
     }
@@ -1024,6 +1192,21 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
 
 #ifdef __EMSCRIPTEN__
 extern "C" {
+
+EMSCRIPTEN_KEEPALIVE void smashset_web_close_game() {
+    if (g_emscripten_ctx != nullptr) {
+        g_emscripten_ctx->web_close_requested = true;
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE void smashset_web_memory_card_synced(int ok) {
+    if (g_emscripten_ctx != nullptr) {
+        g_emscripten_ctx->savedata_syncing = false;
+        g_emscripten_ctx->savedata_notice = ok ? "Memory Card restored." :
+                                                "Browser storage failed. Try again.";
+        g_emscripten_ctx->sound_player->play(ok ? smashset::SfxId::Pi : smashset::SfxId::Cat2);
+    }
+}
 
 EMSCRIPTEN_KEEPALIVE int smashset_web_is_private_bundle() {
     return smashset::is_private_bundle_enabled() ? 1 : 0;

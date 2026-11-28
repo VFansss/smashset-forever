@@ -67,9 +67,11 @@ can move them freely between the desktop and web versions. Nothing is ever writt
 | **Desktop** (extracted game folder) | The `Save/` folder inside the game folder, exactly like the original game, so existing *SmashSet* progress carries over |
 | **Web** | Your browser's storage for the site (IndexedDB). It survives closing the page, but only in that browser on that device, and clearing the site's data erases it |
 
-- **Back up / move web saves**: use the **Saves** area of the web page. *Export* downloads a `.zip` with the save files;
-  *Import* loads them back. To continue on the desktop, unzip the export into one of the `Save` folders above (and the
-  other way round).
+- **Move saves by sound**. Open **SAVEDATA** on the game's title screen or **Memory Card** on the web page before Play.
+  Choose **Receive audio** on one device and **Send audio** on the other. Review the changes before overwriting your save.
+  Audio transfers preserve the receiving device's controls and Forever settings.
+- **Back up web saves**. In **Memory Card → File**, export a ZIP or restore a ZIP or individual save files before Play.
+  This panel is available even without the game asset archive.
 - **Find the folder in use**: start `smashset.exe --console`; the log prints the save folder on startup.
 - Files appear when first needed: `Forever.dat` after you change a SmashSet Forever setting, `KeyItemSet.sav` after you
   get or equip a Key Item.

@@ -149,3 +149,23 @@ For development and playtesting, **SmashSet Forever** includes a one-way in-memo
   - Unlocks all single-player modes (`SPEED`, `PANIC`, `GUN`) in `PlayModeSelectScene` and grants maximum stack counts for all 30 Key Items in memory (`KeyItemSet::unlock_all_max()`).
   - **One-way for the session**: once enabled, debug mode cannot be deactivated until exiting the application.
   - **Disk Save Protection**: while debug mode is active, **all writes to `Save/GameData.sav`, `Save/KeyItemSet.sav`, and `Save/Forever.dat` are suppressed**, ensuring real player save files are never overwritten with unlocked debug state.
+
+## 5. Memory Card audio transfer
+
+Open **SAVEDATA** on the title screen or **Memory Card** in the web portal before Play.
+Choose **Receive audio** on one device, then **Send audio** on the other. Keep the speaker
+and microphone close. The receiver checks the signal and shows changes to unlocks, records,
+and items before asking to overwrite the save. Audio transfers preserve the destination's
+`KeyConf.sav` and `Forever.dat`. The web portal's **File** tab can back up or import both.
+
+The transfer contains the 362 original bytes of `GameData.sav`, `KeyItemSet.sav`, and
+`Ranking.sav`, in that order. The frame header contains ASCII `SSMC` (4 bytes), version
+`1` (1 byte), codec (1 byte), and little-endian body length (2 bytes). Codec 0 is raw.
+Codec 1 uses literals and encodes repeated bytes or a literal `FF` as `FF count value`.
+The sender uses the smaller body. A little-endian CRC32 of the header and body closes the
+frame. The receiver requires exactly 362 decoded bytes and validates the original save formats.
+
+The modem uses 400 bit/s at 48 kHz with 1200 Hz for zero and 2400 Hz for one. It sends
+160 alternating bits, starting with zero, then the MSB-first sync word `92E59A6C` and the
+frame, MSB first per byte. A restore keeps a pending journal until all three files have
+been replaced, so an interrupted restore can be completed when the save next opens.

@@ -20,6 +20,7 @@
 #include "core/key_item_set.hpp"
 #include "core/palette_config.hpp"
 #include "core/ranking.hpp"
+#include "core/save_transfer.hpp"
 #include "core/stage_patterns.hpp"
 #include "core/text_renderer.hpp"
 #include "core/types.hpp"
@@ -92,6 +93,15 @@ public:
 
     void tick(const InputState& input);
     void render();
+    void set_save_data_available(bool available) noexcept {
+        session_.set_save_data_available(available);
+    }
+    bool take_save_data_request() noexcept { return session_.take_save_data_request(); }
+    [[nodiscard]] Result<bool> restore_memory_card(const SaveTransferManager::Payload& payload);
+    [[nodiscard]] SaveTransferSnapshot memory_card() const {
+        return {game_data_, key_item_set_, ranking_};
+    }
+    void draw_savedata_panel(std::span<const std::string> lines);
 
     /// Flushes GameData.sav, Ranking.sav, and KeyConf.sav once on clean exit (suppressed in debug mode).
     void shutdown();
@@ -219,6 +229,7 @@ private:
     bool prev_mouse_left_ = false;
     bool prev_mouse_right_ = false;
     bool shutdown_flushed_ = false;
+    bool save_recovery_blocked_ = false;
 };
 
 }  // namespace smashset

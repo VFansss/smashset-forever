@@ -10,6 +10,7 @@
   const DEFAULT_SOUNDFONT_BYTES = 32319396;
   const SOUNDFONT_TMP_PATH = "/tmp/generaluser_gs.sf2";
   const SAVE_DIR = "/storage/smashset-forever/SmashSetForever/Save";
+  const MODEM_SAMPLE_RATE = 48000;
 
   const KNOWN_SAVE_FILES = Object.freeze({
     "gamedata.sav": { canonical: "GameData.sav", exactBytes: 13 },
@@ -30,10 +31,19 @@
     midiPill: document.getElementById("midi-pill"),
     saveNotice: document.getElementById("save-notice"),
     btnFullscreen: document.getElementById("btn-fullscreen"),
+    btnCloseGame: document.getElementById("btn-close-game"),
     fullscreenNote: document.getElementById("fullscreen-note"),
     btnExportSaves: document.getElementById("btn-export-saves"),
     btnImportSaves: document.getElementById("btn-import-saves"),
     importSavesInput: document.getElementById("import-saves-input"),
+    saves: document.getElementById("saves"),
+    saveModes: document.getElementById("save-modes"),
+    saveItems: document.getElementById("save-items"),
+    saveConfirm: document.getElementById("save-confirm"),
+    saveChanges: document.getElementById("save-changes"),
+    btnSendSave: document.getElementById("btn-send-save"),
+    btnReceiveSave: document.getElementById("btn-receive-save"),
+    btnCancelTransfer: document.getElementById("btn-cancel-transfer"),
     overlay: document.getElementById("onboarding-overlay"),
     exitOverlay: document.getElementById("exit-overlay"),
     btnReload: document.getElementById("btn-reload"),
@@ -69,10 +79,14 @@
   let wasmModule = null;
   let gameRunning = false;
   let gameExited = false;
+  let saveStorageReady = false;
+  let saveBusy = false;
+  let transfer = null;
   let selectedZipName = "";
   let selectedZipBytes = null;
   let zipFromCache = false;
   let cachedSoundfontBytes = null;
+  let soundfontPreparation = null;
   let soundfontState = "fallback";
   let telemetryTimer = null;
 
@@ -134,8 +148,7 @@
     dom.stepDrop.classList.toggle("is-done", hasZip);
     dom.dropzone.classList.toggle("has-file", hasZip);
     dom.btnClearZip.classList.toggle("hidden", !(hasZip && zipFromCache));
-    // Save export/import reads the game's storage, which only exists while it runs.
-    if (dom.savesHint) dom.savesHint.classList.toggle("hidden", state === "running");
+    dom.savesHint.hidden = !gameRunning;
     if (state === "ready") {
       dom.readyArchive.textContent = hasZip
         ? `${selectedZipName} · ${formatSize(selectedZipBytes.byteLength)} · stored in this browser`
@@ -184,7 +197,8 @@
 
   function validateSaveFile(filename, rawBytes) {
     const base = String(filename || "").split(/[\\/]/).pop() || "";
-    const spec = KNOWN_SAVE_FILES[base.toLowerCase()];
+    const key = base.toLowerCase();
+    const spec = Object.hasOwn(KNOWN_SAVE_FILES, key) ? KNOWN_SAVE_FILES[key] : null;
     if (!spec) {
       return {
         ok: false,
@@ -549,12 +563,16 @@
   }
 
   function refreshLaunchButtons() {
-    const ready = wasmModule !== null && !gameRunning;
+    const ready = wasmModule !== null && saveStorageReady && !gameRunning && !saveBusy;
     const isPrivate = isPrivateBundle();
-    dom.btnStart.disabled = !ready || (!isPrivate && selectedZipBytes === null);
+    dom.btnStart.disabled = !ready || gameExited || (!isPrivate && selectedZipBytes === null);
     dom.btnStartLabel.textContent =
       wasmModule === null ? "Loading…" : isPrivate && selectedZipBytes === null ? "Play private bundle" : "Play";
-    dom.btnStartDiagnostic.disabled = !ready;
+    dom.btnStartDiagnostic.disabled = !ready || gameExited;
+    for (const button of [dom.btnExportSaves, dom.btnImportSaves, dom.btnSendSave, dom.btnReceiveSave]) {
+      button.disabled = !ready;
+    }
+    dom.btnCancelTransfer.hidden = !transfer;
     dom.playReason.textContent = !dom.btnStart.disabled
       ? ""
       : wasmModule === null
@@ -591,12 +609,12 @@
   }
 
   function startRuntime(useZipBytes) {
-    if (!wasmModule || gameRunning || gameExited) return;
+    if (!wasmModule || !saveStorageReady || gameRunning || gameExited || saveBusy) return;
+    gameExited = false;
     gameRunning = true;
     renderStage();
     dom.btnFullscreen.disabled = false;
-    dom.btnExportSaves.disabled = false;
-    dom.btnImportSaves.disabled = false;
+    dom.btnCloseGame.disabled = false;
     refreshLaunchButtons();
 
     const argv = [];
@@ -627,6 +645,7 @@
     } catch (err) {
       appendLog(`[web] callMain exception: ${err}`);
       setStatus("The game stopped with an error. See the runtime log below.", "error");
+      void handleRuntimeExit();
     } finally {
       if (wasmModule._smashset_web_has_soundfont() === 1) {
         soundfontState = "loaded";
@@ -641,12 +660,17 @@
       const ticks = wasmModule._smashset_web_get_tick_count();
       dom.tickCounter.textContent = `tick ${ticks}`;
     }, 250);
+    if (!soundfontPreparation && soundfontState !== "loaded") {
+      soundfontPreparation = prepareSoundfontInBackground().finally(() => {
+        soundfontPreparation = null;
+      });
+    }
   }
 
-  function handleRuntimeExit() {
-    if (gameExited) return;
-    gameExited = true;
-    gameRunning = false;
+  async function handleRuntimeExit() {
+    if (!gameRunning || dom.btnCloseGame.dataset.closing === "sync") return;
+    dom.btnCloseGame.dataset.closing = "sync";
+    dom.btnCloseGame.disabled = true;
     if (telemetryTimer !== null) {
       clearInterval(telemetryTimer);
       telemetryTimer = null;
@@ -655,24 +679,282 @@
       document.exitFullscreen().catch(() => {});
     }
     dom.btnFullscreen.disabled = true;
-    dom.btnExportSaves.disabled = true;
-    dom.btnImportSaves.disabled = true;
-    refreshLaunchButtons();
-
+    const finished = wasmModule;
+    let saved = false;
     try {
-      wasmModule?.FS?.syncfs(false, (err) => {
-        if (err) {
-          appendLog(`[web] Exit IndexedDB sync error: ${err}`);
-        }
-      });
-    } catch {
-      // Ignore sync errors after runtime teardown.
+      await syncSaves(false, finished);
+      saved = true;
+    } catch (error) {
+      showSaveNotice("Could not save the closed game: " + error, true);
+      // Retain the in-memory files so the player can still export a backup.
     }
+    if (saved) {
+      try {
+        const next = await createRuntime(finished);
+        wasmModule = next;
+        setStatus(next.saveVolatile ? "Game closed. Export a ZIP to keep this save." :
+          "Game closed, progress saved");
+      } catch (error) {
+        showSaveNotice("Game closed and saved. Reload the page to play again.", true);
+      }
+    }
+    gameRunning = false;
+    if (soundfontState === "loaded") soundfontState = "fallback";
+    gameExited = wasmModule === finished;
+    delete dom.btnCloseGame.dataset.closing;
+    refreshSaveSummary();
+    refreshLaunchButtons();
+    (dom.btnStart.disabled || gameExited ? dom.btnSendSave : dom.btnStart).focus();
+  }
 
-    setStatus("Game closed, progress saved");
-    renderStage();
-    dom.btnReload.focus();
-    appendLog("[web] Game exited cleanly.");
+  function syncSaves(populate, module = wasmModule) {
+    return new Promise((resolve, reject) => {
+      module.FS.syncfs(populate, (error) => error ? reject(error) : resolve());
+    });
+  }
+
+  async function createRuntime(previous) {
+    const module = await window.createSmashSetModule({
+      canvas: dom.canvas,
+      noInitialRun: true,
+      locateFile: (path) => "./" + path,
+      print: (txt) => appendLog(txt),
+      printErr: (txt) => appendLog("[err] " + txt),
+    });
+    if (previous?.saveVolatile) {
+      module.saveVolatile = true;
+      if (previous.FS.analyzePath(SAVE_DIR).exists) {
+        module.FS.mkdirTree(SAVE_DIR);
+        for (const name of previous.FS.readdir(SAVE_DIR)) {
+          if (Object.hasOwn(KNOWN_SAVE_FILES, name.toLowerCase())) {
+            module.FS.writeFile(SAVE_DIR + "/" + name, previous.FS.readFile(SAVE_DIR + "/" + name));
+          }
+        }
+      }
+      return module;
+    }
+    module._smashset_web_mount_save_volume();
+    try {
+      await syncSaves(true, module);
+    } catch (error) {
+      module.FS.unmount("/storage");
+      module.saveVolatile = true;
+      showSaveNotice("Browser storage is unavailable. Export a ZIP to keep your save after closing this page.", true);
+      appendLog("[web] Could not read IndexedDB: " + error);
+    }
+    return module;
+  }
+
+  function writeList(element, entries) {
+    element.replaceChildren(...entries.map((entry) => {
+      const item = document.createElement("li");
+      item.textContent = entry;
+      return item;
+    }));
+  }
+
+  function refreshSaveSummary() {
+    if (!wasmModule || !saveStorageReady) return;
+    const summary = wasmModule.ccall("smashset_web_save_summary", "string", [], []);
+    const [modes, items] = summary.split("\n\n");
+    writeList(dom.saveModes, modes ? modes.split("\n") : ["Unavailable"]);
+    writeList(dom.saveItems, items ? items.split("\n") : ["None yet"]);
+  }
+
+  function canManageSaves() {
+    return wasmModule && saveStorageReady && !gameRunning && !saveBusy;
+  }
+
+  function closeAudioContext(context) {
+    if (context.state !== "closed") void context.close().catch(() => {});
+  }
+
+  function stopTransfer(current, closeContext = true) {
+    clearTimeout(current.timer);
+    current.source?.disconnect();
+    current.processor?.disconnect();
+    current.microphone?.getTracks().forEach((track) => track.stop());
+    if (closeContext) closeAudioContext(current.context);
+  }
+
+  function submitMicrophonePcm(current, pcm) {
+    const offset = wasmModule._smashset_web_save_microphone() / 4;
+    const heap = wasmModule.HEAPF32;
+    let count = pcm.length;
+    if (current.context.sampleRate === MODEM_SAMPLE_RATE) {
+      heap.set(pcm, offset);
+    } else {
+      const step = current.context.sampleRate / MODEM_SAMPLE_RATE;
+      let position = current.samplePosition ?? 0;
+      count = 0;
+      while (position < pcm.length - 1) {
+        const index = Math.floor(position);
+        const left = index >= 0 ? pcm[index] : current.lastSample;
+        heap[offset + count++] = left + (pcm[index + 1] - left) * (position - index);
+        position += step;
+      }
+      current.samplePosition = position - pcm.length;
+      current.lastSample = pcm.at(-1);
+    }
+    return wasmModule._smashset_web_submit_save_samples(count);
+  }
+
+  function finishTransfer(current, notice, warning = false, cue) {
+    stopTransfer(current, cue === undefined);
+    if (transfer !== current) return;
+    transfer = null;
+    saveBusy = false;
+    wasmModule._smashset_web_cancel_save_receiver();
+    refreshLaunchButtons();
+    if (notice) showSaveNotice(notice, warning);
+    if (cue !== undefined) void playSaveCue(current.context, cue);
+  }
+
+  async function confirmOverwrite(changes) {
+    writeList(dom.saveChanges, changes);
+    dom.saveConfirm.returnValue = "cancel";
+    const choice = new Promise((resolve) => dom.saveConfirm.addEventListener("close", resolve, {once: true}));
+    dom.saveConfirm.showModal();
+    await choice;
+    return dom.saveConfirm.returnValue === "overwrite";
+  }
+
+  async function playSaveCue(context, success) {
+    try {
+      if (selectedZipBytes) {
+        const fs = wasmModule.FS;
+        const archive = "/tmp/memory-card-assets.zip";
+        const cue = "/tmp/memory-card-cue.wav";
+        fs.mkdirTree("/tmp");
+        fs.writeFile(archive, selectedZipBytes);
+        let bytes;
+        try {
+          const path = wasmModule.ccall("smashset_web_save_cue_path", "string", ["number"], [success]);
+          if (wasmModule.ccall("smashset_web_extract_save_file", "number",
+              ["string", "string", "string", "number"], [archive, path, cue, 1024 * 1024]) === 1) {
+            bytes = fs.readFile(cue);
+            fs.unlink(cue);
+          }
+        } finally {
+          fs.unlink(archive);
+        }
+        if (bytes) {
+          try {
+            const source = context.createBufferSource();
+            source.buffer = await context.decodeAudioData(bytes.buffer);
+            source.connect(context.destination);
+            source.onended = () => closeAudioContext(context);
+            source.start();
+            return;
+          } catch (error) {
+            appendLog("[web] Could not play the archive's save cue: " + error);
+          }
+        }
+      }
+      const tone = context.createOscillator();
+      const volume = context.createGain();
+      tone.frequency.value = success ? 620 : 260;
+      volume.gain.setValueAtTime(0.08, context.currentTime);
+      volume.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.14);
+      tone.connect(volume).connect(context.destination);
+      tone.onended = () => closeAudioContext(context);
+      tone.start();
+      tone.stop(context.currentTime + 0.14);
+    } catch {
+      closeAudioContext(context);
+    }
+  }
+
+  async function confirmAudioSave(current) {
+    stopTransfer(current, false);
+    transfer = null;
+    refreshLaunchButtons();
+    const changes = wasmModule.ccall("smashset_web_save_changes", "string", [], []).trim();
+    let cue;
+    try {
+      if (!await confirmOverwrite(changes ? changes.split("\n") : ["No changes to unlocks, records or items."])) {
+        showSaveNotice("Transfer canceled.");
+        return;
+      }
+      const error = wasmModule.ccall("smashset_web_apply_memory_card", "string", [], []);
+      if (error) throw new Error(error);
+      await syncSaves(false);
+      void navigator.storage?.persist?.().catch(() => {});
+      refreshSaveSummary();
+      showSaveNotice(wasmModule.saveVolatile ? "Memory Card loaded for this visit. Export a ZIP to keep it." :
+        "Memory Card saved.");
+      cue = true;
+    } catch (error) {
+      showSaveNotice("Could not save the Memory Card: " + error.message, true);
+      cue = false;
+    } finally {
+      wasmModule._smashset_web_cancel_save_receiver();
+      saveBusy = false;
+      refreshLaunchButtons();
+      dom.btnReceiveSave.focus();
+      if (cue === undefined) closeAudioContext(current.context);
+      else void playSaveCue(current.context, cue);
+    }
+  }
+
+  async function startAudioTransfer(listen) {
+    if (!canManageSaves()) return;
+    let current;
+    try {
+      current = {context: new AudioContext()};
+      transfer = current;
+      saveBusy = true;
+      refreshLaunchButtons();
+      await current.context.resume();
+      if (transfer !== current) return;
+      if (!listen) {
+        const size = wasmModule._smashset_web_prepare_save_audio();
+        if (!size) throw new Error("The save could not be read.");
+        const offset = wasmModule._smashset_web_save_audio_samples() / 4;
+        const buffer = current.context.createBuffer(1, size, MODEM_SAMPLE_RATE);
+        buffer.copyToChannel(wasmModule.HEAPF32.subarray(offset, offset + size), 0);
+        current.source = current.context.createBufferSource();
+        current.source.buffer = buffer;
+        current.source.connect(current.context.destination);
+        current.source.onended = () => {
+          if (transfer !== current) return;
+          finishTransfer(current, "Signal played. Check the receiving device.", false, true);
+        };
+        showSaveNotice("Sending Memory Card…");
+        current.source.start();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Microphone access requires a secure browser page.");
+      }
+      showSaveNotice("Waiting for microphone access…");
+      const audio = {channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false};
+      current.microphone = await navigator.mediaDevices.getUserMedia({audio});
+      if (transfer !== current) {
+        stopTransfer(current);
+        return;
+      }
+      wasmModule._smashset_web_start_save_receiver();
+      current.source = current.context.createMediaStreamSource(current.microphone);
+      current.processor = current.context.createScriptProcessor(2048, 1, 1);
+      current.processor.onaudioprocess = (event) => {
+        if (transfer !== current) return;
+        const pcm = event.inputBuffer.getChannelData(0);
+        if (submitMicrophonePcm(current, pcm)) {
+          void confirmAudioSave(current);
+        }
+      };
+      current.source.connect(current.processor).connect(current.context.destination);
+      current.timer = setTimeout(() => {
+        finishTransfer(current, "No valid signal. Move the devices closer, check volume, then retry.", true, false);
+      }, 24000);
+      showSaveNotice("Listening. Choose Send on the other device.");
+    } catch (error) {
+      if (current && transfer !== current) return;
+      const notice = "Audio transfer unavailable: " + error.message;
+      if (current) finishTransfer(current, notice, true);
+      else showSaveNotice(notice, true);
+    }
   }
 
   function updateGamepadPill() {
@@ -811,14 +1093,18 @@
     });
 
     dom.btnExportSaves.addEventListener("click", () => {
-      if (!wasmModule || !gameRunning) return;
-      wasmModule._smashset_web_flush_saves();
+      if (!canManageSaves()) return;
       try {
-        const entries = wasmModule.FS.readdir(SAVE_DIR).filter((n) => n !== "." && n !== "..");
+        if (!wasmModule.FS.analyzePath(SAVE_DIR).exists) {
+          showSaveNotice("No save files yet. Play or receive a Memory Card first.", true);
+          return;
+        }
+        const entries = wasmModule.FS.readdir(SAVE_DIR);
         const packed = [];
-        for (const name of entries) {
-          const spec = KNOWN_SAVE_FILES[name.toLowerCase()];
-          if (!spec) continue;
+        for (const [lower, spec] of Object.entries(KNOWN_SAVE_FILES)) {
+          const name = entries.includes(spec.canonical) ? spec.canonical :
+            entries.find((entry) => entry.toLowerCase() === lower);
+          if (!name) continue;
           const full = `${SAVE_DIR}/${name}`;
           const stat = wasmModule.FS.stat(full);
           if (wasmModule.FS.isFile(stat.mode)) {
@@ -844,14 +1130,36 @@
       }
     });
 
-    dom.btnImportSaves.addEventListener("click", () => dom.importSavesInput.click());
+    dom.btnCloseGame.addEventListener("click", () => {
+      if (!gameRunning) return;
+      dom.btnCloseGame.disabled = true;
+      wasmModule._smashset_web_close_game();
+    });
+    dom.btnReceiveSave.addEventListener("click", () => void startAudioTransfer(true));
+    dom.btnSendSave.addEventListener("click", () => void startAudioTransfer(false));
+    dom.btnCancelTransfer.addEventListener("click", () => {
+      if (transfer) finishTransfer(transfer, "Transfer canceled.");
+    });
+    dom.btnImportSaves.addEventListener("click", () => {
+      if (canManageSaves()) dom.importSavesInput.click();
+    });
     dom.importSavesInput.addEventListener("change", async () => {
-      if (!wasmModule || !gameRunning || !dom.importSavesInput.files?.length) return;
+      if (!canManageSaves() || !dom.importSavesInput.files?.length) return;
+      saveBusy = true;
+      refreshLaunchButtons();
       try {
         const accepted = [];
         const rejected = [];
         for (const file of dom.importSavesInput.files) {
+          if (file.size > 1024 * 1024) {
+            rejected.push(file.name + " is too large for a save backup.");
+            continue;
+          }
           const bytes = new Uint8Array(await file.arrayBuffer());
+          if (/\.zip$/i.test(file.name)) {
+            accepted.push(...extractZipSaves(file.name, bytes, rejected));
+            continue;
+          }
           const check = validateSaveFile(file.name, bytes);
           if (check.ok) {
             accepted.push(check);
@@ -865,27 +1173,38 @@
           return;
         }
 
-        wasmModule.FS.mkdirTree(SAVE_DIR);
-        for (const item of accepted) {
-          wasmModule.FS.writeFile(`${SAVE_DIR}/${item.canonical}`, item.bytes);
+        const fs = wasmModule.FS;
+        const files = [...new Map(accepted.map((item) => [item.canonical, item])).values()];
+        const existing = fs.analyzePath(SAVE_DIR).exists ? fs.readdir(SAVE_DIR) : [];
+        const replacements = files.filter((item) => existing.some(
+          (name) => name.toLowerCase() === item.canonical.toLowerCase()));
+        if (replacements.length && !await confirmOverwrite(
+            replacements.map((item) => "Replace " + item.canonical))) {
+          showSaveNotice("Import canceled.");
+          return;
+        }
+        fs.mkdirTree(SAVE_DIR);
+        for (const item of files) {
+          fs.writeFile(`${SAVE_DIR}/${item.canonical}`, item.bytes);
+          for (const name of existing) {
+            if (name !== item.canonical && name.toLowerCase() === item.canonical.toLowerCase()) {
+              fs.unlink(`${SAVE_DIR}/${name}`);
+            }
+          }
         }
 
-        const importedNames = accepted.map((item) => item.canonical).join(", ");
+        const importedNames = files.map((item) => item.canonical).join(", ");
         const skipNote = rejected.length > 0 ? ` Skipped: ${rejected.join("; ")}.` : "";
-        wasmModule.FS.syncfs(false, (err) => {
-          if (err) {
-            showSaveNotice(`Save IndexedDB sync error: ${err}`, true);
-          } else {
-            showSaveNotice(
-              `Imported ${accepted.length} save file(s) (${importedNames}). Reload page to load imported saves.${skipNote}`,
-              rejected.length > 0
-            );
-          }
-        });
+        await syncSaves(false);
+        void navigator.storage?.persist?.().catch(() => {});
+        refreshSaveSummary();
+        showSaveNotice(`Imported ${importedNames}. Ready to play.${skipNote}`, rejected.length > 0);
       } catch (err) {
         showSaveNotice(`Save import failed: ${err}`, true);
       } finally {
         dom.importSavesInput.value = "";
+        saveBusy = false;
+        refreshLaunchButtons();
       }
     });
 
@@ -908,8 +1227,47 @@
     updateGamepadPill();
   }
 
+  function extractZipSaves(name, bytes, rejected) {
+    const fs = wasmModule.FS;
+    const archive = "/tmp/memory-card-import.zip";
+    const output = "/tmp/memory-card-import.bin";
+    const accepted = [];
+    fs.mkdirTree("/tmp");
+    fs.writeFile(archive, bytes);
+    try {
+      for (const spec of Object.values(KNOWN_SAVE_FILES)) {
+        const result = wasmModule.ccall("smashset_web_extract_save_file", "number",
+            ["string", "string", "string", "number"],
+            [archive, "Save/" + spec.canonical, output, spec.exactBytes || spec.maxBytes]);
+        if (result < 0) throw new Error(name + " contains an invalid save ZIP.");
+        if (result > 0) {
+          const check = validateSaveFile(spec.canonical, fs.readFile(output));
+          if (check.ok) accepted.push(check);
+          else rejected.push(check.reason);
+          fs.unlink(output);
+        }
+      }
+      return accepted;
+    } finally {
+      fs.unlink(archive);
+    }
+  }
+
   async function init() {
     bindUiEvents();
+    const mobile = window.matchMedia("(max-width: 640px)");
+    const stageArea = dom.stage.closest("section");
+    const orderPanels = () => {
+      if (mobile.matches) stageArea.before(dom.saves);
+      else stageArea.after(dom.saves);
+    };
+    mobile.addEventListener("change", orderPanels);
+    orderPanels();
+    if (!window.SMASHSET_PROJECT_INFO && navigator.serviceWorker) {
+      void navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+        appendLog("[web] Offline cache unavailable: " + error);
+      });
+    }
     await loadProjectMetadata();
 
     const cached = await loadCachedZip();
@@ -928,19 +1286,14 @@
     }
 
     try {
-      wasmModule = await window.createSmashSetModule({
-        canvas: dom.canvas,
-        noInitialRun: true,
-        locateFile: (path) => `./${path}`,
-        print: (txt) => appendLog(txt),
-        printErr: (txt) => appendLog(`[err] ${txt}`),
-      });
+      wasmModule = await createRuntime();
+      saveStorageReady = true;
 
       const isPrivate = isPrivateBundle();
       dom.privateBadge.classList.toggle("hidden", !isPrivate);
       setStatus("Engine ready", "ready");
+      refreshSaveSummary();
       refreshLaunchButtons();
-      void prepareSoundfontInBackground();
     } catch (err) {
       setStatus("The game engine failed to load. Try reloading the page.", "error");
       appendLog(`[web] Failed to initialize WASM module: ${err}`);

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import functools
+import hashlib
 import http.server
 import json
 import os
@@ -658,6 +659,7 @@ def stage_wasm_site(
 
     if single_file:
         html_text = index_src.read_text(encoding="utf-8")
+        html_text = html_text.replace('  <link rel="manifest" href="./manifest.webmanifest" />\n', "")
         css_text = re.sub(
             r"</style",
             r"<\/style",
@@ -714,6 +716,16 @@ def stage_wasm_site(
     (site_dir / "project_info.json").write_text(meta_json, encoding="utf-8", newline="\n")
     shutil.copy2(js_path, site_dir / "smashset.js")
     shutil.copy2(wasm_path, site_dir / "smashset.wasm")
+    worker_src = web_dir / "service-worker.js"
+    manifest_src = web_dir / "manifest.webmanifest"
+    if worker_src.is_file() and manifest_src.is_file():
+        shutil.copy2(manifest_src, site_dir / manifest_src.name)
+        digest = hashlib.sha256()
+        for path in sorted(site_dir.iterdir()):
+            digest.update(path.name.encode("utf-8"))
+            digest.update(path.read_bytes())
+        worker = worker_src.read_text(encoding="utf-8").replace("BUILD_DIGEST", digest.hexdigest()[:16])
+        (site_dir / worker_src.name).write_text(worker, encoding="utf-8", newline="\n")
     return site_dir
 
 

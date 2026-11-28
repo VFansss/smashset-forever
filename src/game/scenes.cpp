@@ -235,8 +235,11 @@ void MenuSession::enter_title(const MenuAssets& assets,
         MenuItem{"VS", 0, false},
         MenuItem{"KEY CONF", 0, false},
         MenuItem{"OPTION", 0, false},
-        MenuItem{"EXIT", 0, false},
     };
+    if (save_data_available_) {
+        items.push_back(MenuItem{"SAVEDATA", 0, false});
+    }
+    items.push_back(MenuItem{"EXIT", 0, false});
     menu_.configure(320, 240, saved_window_rect_, std::move(items), 0U, true);
     push_title_description(menu_.cursor(), localization);
     ensure_music(MusicTrack::Title, game_data, audio_out);
@@ -405,6 +408,12 @@ void MenuSession::enter_vs_game(const MenuAssets& assets,
 }
 
 void MenuSession::push_title_description(std::size_t cursor, const Localization& localization) {
+    if (save_data_available_ && cursor == 4) {
+        log_.push_blank_lines(3);
+        log_.push_line("Send or receive a Memory Card over audio.", TextColor::White);
+        log_.push_blank_lines(3);
+        return;
+    }
     TextKey key = TextKey::DescTitleExit;
     switch (cursor) {
         case 0:
@@ -645,6 +654,10 @@ void MenuSession::handle_title_confirm(std::size_t index,
                                        const RankingData& ranking,
                                        const Localization& localization,
                                        std::vector<AudioCommand>& audio_out) {
+    if (save_data_available_ && index == 4) {
+        last_action_ = MenuAction::OpenSaveData;
+        return;
+    }
     switch (index) {
         case 0:
             saved_window_rect_ = menu_.current_window_rect();
