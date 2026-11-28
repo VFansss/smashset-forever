@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same palette as the web portal (web/style.css). -->
+<resources>
+    <color name="ground">#A3A3B0</color>
+    <color name="ground_edge">#767682</color>
+    <color name="panel">#E6E8EE</color>
+    <color name="panel_line">#7E7E8C</color>
+    <color name="ink">#14151D</color>
+    <color name="ink_2">#2A2B38</color>
+    <color name="ink_3">#3A4250</color>
+    <color name="pink">#F15EB9</color>
+    <color name="play">#DA1570</color>
+    <color name="play_press">#A10E51</color>
+    <color name="action">#0E74C6</color>
+    <color name="action_press">#095997</color>
+    <color name="ok_ink">#17663F</color>
+    <color name="ok_tint">#E3F6E9</color>
+    <color name="warn_ink">#A8104F</color>
+    <color name="warn_tint">#FBE3EE</color>
+    <color name="game_black">#000000</color>
+</resources>

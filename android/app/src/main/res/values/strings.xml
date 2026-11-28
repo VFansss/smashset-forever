@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SmashSet Forever</string>
+    <string name="onboarding_title">Your game files</string>
+    <string name="onboarding_body">SmashSet Forever needs your own copy of the original game (SmashSet ver.2.3, Japanese freeware from 2000–2003). Download the original .zip, then choose it below. It is copied into the app only, nothing is uploaded.</string>
+    <string name="onboarding_pick">Choose game .zip</string>
+    <string name="onboarding_play">Play</string>
+    <string name="onboarding_links_title">Where to get the original game</string>
+    <string name="onboarding_current">Game files ready: %1$s</string>
+    <string name="onboarding_copying">Copying the game files…</string>
+    <string name="onboarding_invalid">This file is not the SmashSet game: Data/BMP/Palette was not found in the .zip.</string>
+    <string name="onboarding_error">The file could not be read: %1$s</string>
+    <string name="onboarding_no_browser">No app can open this link.</string>
+    <string name="onboarding_legal">Unofficial, independent open-source project (AGPL-3.0). Not affiliated with the original author; no original game files are included.</string>
+    <string name="onboarding_version">Version %1$s</string>
+    <string name="shortcut_change_files_short">Game files</string>
+    <string name="shortcut_change_files_long">Change game files</string>
+</resources>

@@ -114,6 +114,17 @@ public:
         session_.set_fullscreen_option_available(available);
     }
 
+    /// Called by the platform layer: true on Android, where OPTION -> Full Screen is not shown at all.
+    void set_fullscreen_option_hidden(bool hidden) noexcept {
+        session_.set_fullscreen_option_hidden(hidden);
+    }
+
+    /// Called by the platform layer: false on Android, where two-player VS is not offered yet. Call it before
+    /// init*() so the first title menu is built without VS (later calls apply from the next title visit).
+    void set_vs_mode_available(bool available) noexcept {
+        session_.set_vs_mode_available(available);
+    }
+
     /// Called by the platform layer: true on Web/Android so BACKSPACE also leaves OPTION / KEY CONF.
     void set_backspace_back_enabled(bool enabled) noexcept {
         session_.set_backspace_back_enabled(enabled);

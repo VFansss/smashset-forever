@@ -6,10 +6,11 @@ We gratefully acknowledge the authors and maintainers of the open-source librari
 
 | Component | Version / Ref | Author(s) | License | Usage in SmashSet Forever |
 | :--- | :--- | :--- | :--- | :--- |
-| **SDL3** | `release-3.4.20` | Sam Lantinga & SDL Contributors | `zlib` | Cross-platform windowing, input/gamepads, audio streams, and Emscripten callbacks (`src/platform/`, fetched via CMake `FetchContent`) |
+| **SDL3** | `release-3.4.20` | Sam Lantinga & SDL Contributors | `zlib` | Cross-platform windowing, input/gamepads, audio streams, and Emscripten callbacks (`src/platform/`, fetched via CMake `FetchContent`). Its Android Java glue (`org.libsdl.app`, from `android-project/` of the same tag) is vendored unmodified in `android/app/src/main/java/org/libsdl/app/` and must be updated together with the pinned tag |
 | **TinySoundFont** | [`a3621a1`](https://github.com/schellingb/TinySoundFont/commit/a3621a19c6504885cd9583e6e26c35bc954fc8ec) (`tsf.h`) | Bernhard Schelling (based on SFZero by Steve Folta) | `MIT` | Pure C++20 in-memory SF2 SoundFont wavetable synthesizer for Roland GS / General MIDI playback (`src/core/soundfont_backend.cpp`, fetched via CMake `FetchContent`) |
 | **GNU Unifont JP** | `16.0.04` | Roman Czyborra, Paul Hardy, GNU Project / Unifoundry | `SIL OFL 1.1` / `GPL-2.0-or-later` w/ Font Exception | Embedded `8x16` / `16x16` bitmap glyph subset for Japanese (JIS X 0208), Latin, and Italian software text rendering (`src/core/unifont_jp_data.cpp`) |
 | **GeneralUser GS** | `v2.0.3` ([`684543d`](https://github.com/mrbumpy409/GeneralUser-GS/commit/684543d5e5efaef08d02be50dcda8d552478fa60)) | S. Christian Collins | GeneralUser GS License v2.0 | Roland GS SoundFont auto-fetched at runtime in WebAssembly & cached in browser IndexedDB for authentic SC-88VL MIDI playback (**never bundled in Git or `dist/`**) |
+| **Android Gradle Plugin / Gradle wrapper** | AGP `9.5.3`, Gradle `9.8.2` | Google / Gradle Inc. | `Apache-2.0` | Android build toolchain (`android/`); the committed `gradle-wrapper.jar` downloads the pinned, checksum-verified Gradle distribution |
 | **Emscripten (`emsdk`)** | Build toolchain | Emscripten Contributors | `MIT` / `NCSA` | WebAssembly compiler toolchain (`em++`, IDBFS) used to build the browser port |
 
 ---

@@ -9,11 +9,23 @@
 
 namespace smashset::platform {
 
+/// Which buttons do what.
+enum class PadLayout {
+    /// Desktop / Web: A or Y confirm, B back, X / RT use the hotbar slot picked with LB / RB.
+    Default,
+    /// Android (agreed with the project owner for handhelds such as the Retroid Pocket): by face-button
+    /// label, B confirms (and opens the aim sight), A goes back, X + direction uses Key Item 1-4 and
+    /// Y + direction Key Item 5-8. Shoulders and triggers are unused for now.
+    Android,
+};
+
 /// Cross-platform SDL3 two-player Gamepad hot-plug and polling manager (PC / WASM / Android).
 class SdlGamepadManager {
 public:
     static constexpr std::size_t kMaxPlayers = 2;
     static constexpr int kAxisDeadzone = 16000;
+
+    explicit SdlGamepadManager(PadLayout layout = PadLayout::Default) noexcept : layout_(layout) {}
 
     /// Initializes the SDL gamepad subsystem and attaches any already-connected controllers.
     bool init();
@@ -33,6 +45,7 @@ private:
     void attach(SDL_JoystickID id);
     void detach(SDL_JoystickID id) noexcept;
 
+    PadLayout layout_;
     std::array<SDL_Gamepad*, kMaxPlayers> gamepads_{nullptr, nullptr};
 };
 
