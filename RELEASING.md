@@ -30,7 +30,7 @@ itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 | Event | Pipeline | Result |
 | :--- | :--- | :--- |
 | Push / PR on any branch | CI (`ci-test` profile) | Release build + unit tests. Nothing published. |
-| Push to `master` | Web deploy (`ci-web` profile) | Multi-file WASM site published to GitHub Pages (**by design**: the web version is always cutting edge, desktop releases follow tags). |
+| Push to `master` | CI, then Deploy Web | When CI is green, Deploy Web publishes the site CI already built to GitHub Pages (**by design**: the web version is always cutting edge, desktop releases follow tags). Redeploy by hand: Actions -> Deploy Web -> Run workflow. |
 | Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free desktop packages: Windows zip (required); macOS best-effort until verified; Linux disabled while in alpha (commented out in `release.yml`). The web build is never released; it lives on GitHub Pages. |
 | Push of a tag `vX.Y.Z-rc.N`, or any `v*` tag on a commit not on `master` (e.g. a `dev` branch) | Release | Same packages, published as a GitHub **pre-release** (preview). |
 

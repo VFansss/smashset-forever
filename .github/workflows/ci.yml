@@ -1,6 +1,7 @@
 name: CI
 
-# Build + unit tests on every push and pull request. Nothing is published.
+# Build + unit tests on every push. Nothing is published here: on master the `web` job keeps its site as the
+# `web-site` artifact, which deploy-web.yml publishes once this whole run has succeeded.
 on:
   push:
     branches: ["**"]
@@ -65,3 +66,11 @@ jobs:
       - name: Verify asset-free site contents
         run: bash .github/scripts/verify-site.sh build/wasm-release/site
       - uses: ./.github/actions/finish-build
+      - name: Keep the site for the Deploy Web workflow (master only)
+        if: github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-site
+          path: build/wasm-release/site
+          retention-days: 7
+          if-no-files-found: error
