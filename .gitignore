@@ -39,3 +39,9 @@ __pycache__/
 Thumbs.db
 *.log
 *.dmp
+
+# Impeccable (design tooling for the web portal): keep only durable context, ignore runtime state.
+web/.impeccable/*
+!web/.impeccable/surfaces/
+!web/.impeccable/design.json
+!web/.impeccable/config.json
