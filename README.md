@@ -3,12 +3,17 @@
 </p>
 
 <p align="center">
+  <a href="https://vfansss.github.io/smashset-forever/"><img src="https://img.shields.io/badge/%E2%96%B6%20play-in%20your%20browser-F877C9?style=for-the-badge" alt="Play in your browser" /></a>
+  <a href="https://github.com/VFansss/smashset-forever/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20download-for%20Windows-6F6FF0?style=for-the-badge" alt="Download for Windows" /></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/VFansss/smashset-forever/actions/workflows/ci.yml"><img src="https://github.com/VFansss/smashset-forever/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI" /></a>
   <a href="https://github.com/VFansss/smashset-forever/releases"><img src="https://img.shields.io/github/v/release/VFansss/smashset-forever?include_prereleases&sort=semver&label=release" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/VFansss/smashset-forever?color=blue" alt="License: AGPL-3.0" /></a>
   <img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white" alt="C++20" />
   <img src="https://img.shields.io/badge/SDL-3-1D4F91" alt="SDL3" />
-  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Web-6F6FF0" alt="Platforms: Windows, Linux, macOS, Web" />
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Web%20%7C%20macOS%20(beta)-6F6FF0" alt="Platforms: Windows, Web, macOS (beta)" />
   <img src="https://img.shields.io/badge/original%20assets-0%20bytes-66F0A0" alt="Zero original assets" />
 </p>
 
@@ -37,8 +42,8 @@
 
 1. **Get the original game**: download your own copy of *SmashSet* v2.3 from the **⬇️ Download Original Game** link in the table above. Keep the `.zip` as-is or unpack it; both work.
 2. **Pick a version of SmashSet Forever**:
-   - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/> *(coming soon)*. Drag and drop your `SmashSet.zip` onto the page and press **Start Game**. Saves stay in your browser (see [Savedata](#savedata)).
-   - **🖥️ Desktop**: download the latest package from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases) *(first release coming soon)*, or [build it yourself](BUILDING.md).
+   - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/>. Drop your `SmashSet.zip` (or `smash23.zip`) onto the page and press **Play**. The web version always tracks the latest `master`. Saves stay in your browser (see [Savedata](#savedata)).
+   - **🖥️ Desktop**: download the latest Windows package from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases/latest) (a self-contained `smashset.exe`, no installer). A macOS package is published as a beta; Linux is not released yet, but you can [build it yourself](BUILDING.md).
 3. **Desktop**: put the original `.zip` (any name, e.g. `smash23.zip`) or its extracted folder **next to `smashset.exe`** and double-click it. If nothing is found, the game window explains what to do. To use game data stored elsewhere:
    ```powershell
    smashset.exe --data-dir C:\Downloads\smash23.zip
