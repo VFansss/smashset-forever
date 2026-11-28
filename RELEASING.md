@@ -55,11 +55,8 @@ Debug builds and the single-file HTML are never deployed to Pages; the single-fi
 | Release built but is broken | Don't move or reuse the tag. Fix on master, bump to the next patch (`v0.2.1`), release again. Optionally mark the broken GitHub Release as pre-release or delete it. |
 | Forgot to bump before tagging | Same as the first row. |
 
-## Repository protection (GitHub → Settings → Rules → Rulesets)
+## Repository protection
 
-The repo is public: only collaborators (currently just the owner) can push; everyone else contributes through
-forks + pull requests. Rulesets protect `master` and release tags from accidents (including our own):
-
-- **`master`**: block force pushes and deletion; require pull requests and passing CI status checks
-  (owner may bypass).
-- **Tags `v*`**: only the owner can create them; block updates (moving a tag) and deletion.
+Active GitHub rulesets are versioned in [`.github/rulesets/`](.github/rulesets/README.md):
+`master` cannot be force-pushed or deleted (by anyone), changes go through PRs (owner may bypass),
+and `v*` release tags can only be created by the owner and can never be moved or deleted.
