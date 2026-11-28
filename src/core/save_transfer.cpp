@@ -255,12 +255,13 @@ std::optional<SaveTransferManager::Payload> SaveTransferManager::decode(
     return written == payload.size() ? std::optional{payload} : std::nullopt;
 }
 
-std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload) {
+static std::vector<float> modulate(const SaveTransferManager::Payload& payload,
+                                  std::size_t symbol_samples) {
     const auto frame = SaveTransferManager::encode(payload);
     std::vector<float> pcm;
     auto emit_bit = [&](unsigned bit) {
         const double step = 2 * std::numbers::pi * kTones[bit] / kSaveModemSampleRate;
-        for (std::size_t i = 0; i < kSaveModemSymbolSamples; ++i) {
+        for (std::size_t i = 0; i < symbol_samples; ++i) {
             pcm.push_back(static_cast<float>(0.65 * std::sin(step * i)));
         }
     };
@@ -280,22 +281,48 @@ std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& pa
     return pcm;
 }
 
+std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload) {
+    return modulate(payload, kSaveModemSymbolSamples);
+}
+
+std::vector<float> modulate_legacy_save_transfer(const SaveTransferManager::Payload& payload) {
+    return modulate(payload, kSaveModemLegacySymbolSamples);
+}
+
 std::optional<SaveTransferManager::Payload> SaveModemReceiver::consume(std::span<const float> pcm) {
+    if (auto payload = slow_.consume(pcm)) {
+        return payload;
+    }
+    return legacy_.consume(pcm);
+}
+
+bool SaveModemReceiver::synchronized() const noexcept {
+    return slow_.synchronized() || legacy_.synchronized();
+}
+
+template <std::size_t SymbolSamples>
+bool SaveModemReceiver::Decoder<SymbolSamples>::synchronized() const noexcept {
+    return std::ranges::any_of(phases, &Phase::receiving);
+}
+
+template <std::size_t SymbolSamples>
+std::optional<SaveTransferManager::Payload> SaveModemReceiver::Decoder<SymbolSamples>::consume(
+    std::span<const float> pcm) {
     static const std::array coefficients{
         2 * std::cos(2 * std::numbers::pi * kTones[0] / kSaveModemSampleRate),
         2 * std::cos(2 * std::numbers::pi * kTones[1] / kSaveModemSampleRate),
     };
     for (const float sample : pcm) {
-        samples_[position_] = sample;
-        position_ = (position_ + 1) % samples_.size();
-        filled_ = std::min(filled_ + 1, samples_.size());
-        if (filled_ < samples_.size() || position_ % kPhaseStep != 0) {
+        samples[position] = sample;
+        position = (position + 1) % samples.size();
+        filled = std::min(filled + 1, samples.size());
+        if (filled < samples.size() || position % kPhaseStep != 0) {
             continue;
         }
 
         std::array<double, 2> previous{}, older{};
-        for (std::size_t i = 0; i < samples_.size(); ++i) {
-            const float value = samples_[(position_ + i) % samples_.size()];
+        for (std::size_t i = 0; i < samples.size(); ++i) {
+            const float value = samples[(position + i) % samples.size()];
             for (std::size_t tone = 0; tone < coefficients.size(); ++tone) {
                 const double next = value + coefficients[tone] * previous[tone] - older[tone];
                 older[tone] = previous[tone];
@@ -307,7 +334,7 @@ std::optional<SaveTransferManager::Payload> SaveModemReceiver::consume(std::span
                    coefficients[tone] * previous[tone] * older[tone];
         };
         const auto bit = static_cast<std::uint8_t>(energy(1) > energy(0));
-        auto& phase = phases_[position_ / kPhaseStep];
+        auto& phase = phases[position / kPhaseStep];
         phase.sync = (phase.sync << 1) | bit;
         if (phase.sync == kSyncWord) {
             phase.frame.clear();

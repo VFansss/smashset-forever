@@ -22,6 +22,9 @@ public:
     [[nodiscard]] State state() const noexcept { return state_; }
     [[nodiscard]] const std::string& message() const noexcept { return message_; }
     [[nodiscard]] std::optional<int> microphone_db() const noexcept { return microphone_db_; }
+    [[nodiscard]] bool signal_locked() const noexcept {
+        return receiver_ && receiver_->synchronized();
+    }
     [[nodiscard]] const std::optional<SaveTransferManager::Payload>& received() const noexcept {
         return received_;
     }

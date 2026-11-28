@@ -37,14 +37,18 @@ public:
 };
 
 inline constexpr int kSaveModemSampleRate = 48000;
-inline constexpr std::size_t kSaveModemSymbolSamples = 120;
+inline constexpr std::size_t kSaveModemSymbolSamples = 240;
+inline constexpr std::size_t kSaveModemLegacySymbolSamples = 120;
 
 [[nodiscard]] std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload);
+[[nodiscard]] std::vector<float> modulate_legacy_save_transfer(
+    const SaveTransferManager::Payload& payload);
 
 /// Accepts consecutive mono PCM chunks at kSaveModemSampleRate.
 class SaveModemReceiver {
 public:
     [[nodiscard]] std::optional<SaveTransferManager::Payload> consume(std::span<const float> pcm);
+    [[nodiscard]] bool synchronized() const noexcept;
 
 private:
     static constexpr std::size_t kPhaseStep = 10;
@@ -56,10 +60,17 @@ private:
         std::vector<std::uint8_t> frame;
     };
 
-    std::array<float, kSaveModemSymbolSamples> samples_{};
-    std::array<Phase, kSaveModemSymbolSamples / kPhaseStep> phases_{};
-    std::size_t position_ = 0;
-    std::size_t filled_ = 0;
+    template <std::size_t SymbolSamples>
+    struct Decoder {
+        std::array<float, SymbolSamples> samples{};
+        std::array<Phase, SymbolSamples / kPhaseStep> phases{};
+        std::size_t position = 0;
+        std::size_t filled = 0;
+        std::optional<SaveTransferManager::Payload> consume(std::span<const float> pcm);
+        bool synchronized() const noexcept;
+    };
+    Decoder<kSaveModemSymbolSamples> slow_;
+    Decoder<kSaveModemLegacySymbolSamples> legacy_;
 };
 
 }  // namespace smashset

@@ -9,7 +9,7 @@
 
 using namespace smashset;
 
-TEST_CASE("Memory Card preserves all save bytes over chunked PCM") {
+TEST_CASE("Memory Card preserves all save bytes over weak chunked PCM") {
     SaveTransferSnapshot snapshot{default_game_data(), default_key_item_set(), default_ranking_data()};
     snapshot.items.owned_counts[0] = 2;
     record_mode_ranking(snapshot.ranking.trial, 18, 30000, 400, true);
@@ -20,7 +20,7 @@ TEST_CASE("Memory Card preserves all save bytes over chunked PCM") {
     auto pcm = modulate_save_transfer(payload);
     pcm.insert(pcm.begin(), 1379, 0.0F);
     for (std::size_t i = 0; i < pcm.size(); ++i) {
-        pcm[i] = pcm[i] * 0.12F + static_cast<float>((i * 13) % 31) * 0.0005F;
+        pcm[i] = pcm[i] * 0.00865F + (static_cast<float>((i * 13) % 31) - 15) * 0.00018F;
     }
     SaveModemReceiver receiver;
     for (std::size_t i = 0; i < pcm.size(); i += 517) {
@@ -31,6 +31,18 @@ TEST_CASE("Memory Card preserves all save bytes over chunked PCM") {
         }
     }
     CHECK(false);
+}
+
+TEST_CASE("Memory Card recognizes synchronization and accepts legacy senders") {
+    const auto payload = SaveTransferManager::serialize(
+        {default_game_data(), default_key_item_set(), default_ranking_data()});
+    const auto pcm = modulate_legacy_save_transfer(payload);
+    SaveModemReceiver receiver;
+    CHECK(!receiver.synchronized());
+    constexpr std::size_t prefix = 200 * kSaveModemLegacySymbolSamples;
+    CHECK(!receiver.consume(std::span{pcm}.first(prefix)));
+    CHECK(receiver.synchronized());
+    CHECK(receiver.consume(std::span{pcm}.subspan(prefix)) == payload);
 }
 
 TEST_CASE("Memory Card bounds incompressible frames and rejects corruption") {

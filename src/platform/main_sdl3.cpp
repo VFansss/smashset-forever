@@ -601,6 +601,8 @@ void render_savedata(AppContext& ctx) {
             } else {
                 lines.emplace_back("Mic: waiting for audio samples...");
             }
+            lines.emplace_back(ctx.save_audio.signal_locked() ?
+                                   "Signal locked. Receiving data..." : "Searching for signal...");
         }
         lines.emplace_back("Back: cancel");
     } else {

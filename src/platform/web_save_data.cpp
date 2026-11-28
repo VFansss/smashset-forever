@@ -83,6 +83,10 @@ EMSCRIPTEN_KEEPALIVE float* smashset_web_save_microphone() {
     return microphone.data();
 }
 
+EMSCRIPTEN_KEEPALIVE int smashset_web_save_signal_locked() {
+    return receiver && receiver->synchronized();
+}
+
 EMSCRIPTEN_KEEPALIVE int smashset_web_submit_save_samples(unsigned count) {
     if (!receiver || count > microphone.size()) {
         return 0;

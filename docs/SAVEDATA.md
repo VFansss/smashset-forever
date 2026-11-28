@@ -168,7 +168,9 @@ Codec 1 uses literals and encodes repeated bytes or a literal `FF` as `FF count 
 The sender uses the smaller body. A little-endian CRC32 of the header and body closes the
 frame. The receiver requires exactly 362 decoded bytes and validates the original save formats.
 
-The modem uses 400 bit/s at 48 kHz with 1200 Hz for zero and 2400 Hz for one. It sends
+The modem sends at 200 bit/s at 48 kHz with 1200 Hz for zero and 2400 Hz for one. Receivers
+also accept 400 bit/s from earlier builds and indicate when they detect synchronization.
+The sender transmits
 160 alternating bits, starting with zero, then the MSB-first sync word `92E59A6C` and the
 frame, MSB first per byte. A restore keeps a pending journal until all three files have
 been replaced, so an interrupted restore can be completed when the save next opens.

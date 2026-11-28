@@ -47,6 +47,7 @@
     micMonitor: document.getElementById("mic-monitor"),
     micLevel: document.getElementById("mic-level"),
     micReading: document.getElementById("mic-reading"),
+    micLock: document.getElementById("mic-lock"),
     overlay: document.getElementById("onboarding-overlay"),
     exitOverlay: document.getElementById("exit-overlay"),
     btnReload: document.getElementById("btn-reload"),
@@ -925,6 +926,7 @@
       transfer = current;
       dom.micLevel.value = 0;
       dom.micReading.textContent = "Waiting for audio samples";
+      dom.micLock.textContent = "";
       saveBusy = true;
       refreshLaunchButtons();
       await current.context.resume();
@@ -963,6 +965,10 @@
         updateMicMonitor(current, pcm);
         if (submitMicrophonePcm(current, pcm)) {
           void confirmAudioSave(current);
+        } else {
+          const status = wasmModule._smashset_web_save_signal_locked()
+            ? "Signal locked. Receiving data…" : "Searching for signal…";
+          if (dom.micLock.textContent !== status) dom.micLock.textContent = status;
         }
       };
       current.source.connect(current.processor).connect(current.context.destination);
