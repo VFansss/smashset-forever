@@ -154,8 +154,11 @@ For development and playtesting, **SmashSet Forever** includes a one-way in-memo
 
 Open **SAVEDATA** on the title screen or **Memory Card** in the web portal before Play.
 Choose **Receive audio** on one device, then **Send audio** on the other. Keep the speaker
-and microphone close. The receiver checks the signal and shows changes to unlocks, records,
-and items before asking to overwrite the save. Audio transfers preserve the destination's
+and microphone close. The microphone meter shows whether audio is reaching the receiver.
+The sender repeats the signal until canceled, so the receiver can join after playback starts.
+Stop the sender when the receiving device shows the save preview. The receiver checks the
+signal and shows changes to unlocks, records, and items before asking to overwrite the save.
+Audio transfers preserve the destination's
 `KeyConf.sav` and `Forever.dat`. The web portal's **File** tab can back up or import both.
 
 The transfer contains the 362 original bytes of `GameData.sav`, `KeyItemSet.sav`, and

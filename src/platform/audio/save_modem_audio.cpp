@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 namespace smashset::platform {
@@ -43,14 +44,13 @@ bool SaveModemAudio::send(const SaveTransferManager::Payload& payload) {
     if (!open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, State::Sending)) {
         return false;
     }
-    const auto pcm = modulate_save_transfer(payload);
-    if (!SDL_PutAudioStreamData(stream_.get(), pcm.data(), static_cast<int>(
-            pcm.size() * sizeof(float))) ||
-        !SDL_FlushAudioStream(stream_.get()) || !SDL_ResumeAudioStreamDevice(stream_.get())) {
+    outgoing_ = modulate_save_transfer(payload);
+    if (!SDL_PutAudioStreamData(stream_.get(), outgoing_.data(), static_cast<int>(
+            outgoing_.size() * sizeof(float))) || !SDL_ResumeAudioStreamDevice(stream_.get())) {
         return fail("Could not play the Memory Card signal.");
     }
-    deadline_ = SDL_GetTicks() + pcm.size() * 1000 / kSaveModemSampleRate + 350;
-    message_ = "Sending Memory Card...";
+    deadline_ = SDL_GetTicks() + outgoing_.size() * 1000 / kSaveModemSampleRate + 3000;
+    message_ = "Repeating Memory Card signal.";
     return true;
 }
 
@@ -62,7 +62,7 @@ bool SaveModemAudio::listen() {
         return fail("Could not start the microphone.");
     }
     receiver_.emplace();
-    deadline_ = SDL_GetTicks() + 24000;
+    deadline_ = SDL_GetTicks() + 45000;
     message_ = "Listening. Choose Send on the other device.";
     return true;
 }
@@ -71,19 +71,24 @@ void SaveModemAudio::cancel() {
     stream_.reset();
     receiver_.reset();
     received_.reset();
+    outgoing_.clear();
+    microphone_db_.reset();
+    heard_input_ = false;
     state_ = State::Idle;
     message_.clear();
 }
 
 void SaveModemAudio::update() {
-    if (state_ == State::Sending && SDL_GetTicks() >= deadline_) {
-        if (SDL_GetAudioStreamQueued(stream_.get()) > 0) {
-            (void)fail("Audio output stalled. Check the playback device and try again.");
-            return;
+    if (state_ == State::Sending) {
+        const int queued = SDL_GetAudioStreamQueued(stream_.get());
+        constexpr int refill_threshold = kSaveModemSampleRate / 10 * sizeof(float);
+        if (queued >= 0 && queued <= refill_threshold &&
+            SDL_PutAudioStreamData(stream_.get(), outgoing_.data(),
+                                   static_cast<int>(outgoing_.size() * sizeof(float)))) {
+            deadline_ = SDL_GetTicks() + outgoing_.size() * 1000 / kSaveModemSampleRate + 3000;
+        } else if (queued < 0 || SDL_GetTicks() >= deadline_) {
+            (void)fail("Audio output stalled. Check the playback device.");
         }
-        stream_.reset();
-        state_ = State::Sent;
-        message_ = "Signal played. Check the receiving device.";
         return;
     }
     if (state_ != State::Listening) {
@@ -99,7 +104,15 @@ void SaveModemAudio::update() {
         if (bytes == 0) {
             break;
         }
-        auto payload = receiver_->consume(std::span{buffer}.first(bytes / sizeof(float)));
+        const auto pcm = std::span{buffer}.first(bytes / sizeof(float));
+        double energy = 0.0;
+        for (float sample : pcm) {
+            energy += static_cast<double>(sample) * sample;
+        }
+        microphone_db_ = static_cast<int>(10 * std::log10(
+            std::clamp(energy / pcm.size(), 1e-6, 1.0)));
+        heard_input_ = heard_input_ || *microphone_db_ > -60;
+        auto payload = receiver_->consume(pcm);
         if (payload && SaveTransferManager::parse(*payload)) {
             stream_.reset();
             receiver_.reset();
@@ -110,7 +123,13 @@ void SaveModemAudio::update() {
         }
     }
     if (SDL_GetTicks() >= deadline_) {
-        (void)fail("No valid signal. Check microphone access and volume, then retry.");
+        if (!microphone_db_) {
+            (void)fail("No microphone samples. Check input and permissions.");
+        } else if (!heard_input_) {
+            (void)fail("Microphone is silent. Check mute and input device.");
+        } else {
+            (void)fail("Sound detected, but no valid Memory Card signal.");
+        }
     }
 }
 

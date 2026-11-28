@@ -46,6 +46,15 @@ TEST_CASE("Memory Card bounds incompressible frames and rejects corruption") {
     CHECK(!SaveTransferManager::decode(std::span{frame}.first(7)));
 }
 
+TEST_CASE("Memory Card locks onto a repeated frame after joining mid-transmission") {
+    const auto payload = SaveTransferManager::serialize(
+        {default_game_data(), default_key_item_set(), default_ranking_data()});
+    const auto pcm = modulate_save_transfer(payload);
+    SaveModemReceiver receiver;
+    CHECK(!receiver.consume(std::span{pcm}.subspan(220 * kSaveModemSymbolSamples)));
+    CHECK(receiver.consume(pcm) == payload);
+}
+
 TEST_CASE("Memory Card receives a maximum-size frame with clock drift and a reflection") {
     SaveTransferManager::Payload payload{};
     for (std::size_t i = 0; i < payload.size(); ++i) {

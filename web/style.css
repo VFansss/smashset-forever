@@ -920,6 +920,28 @@ kbd {
   display: none;
 }
 
+.mic-monitor {
+  margin-top: 16px;
+  font-size: 0.9rem;
+}
+
+.mic-monitor label {
+  display: block;
+  font-weight: 700;
+}
+
+.mic-monitor progress {
+  width: min(100%, 320px);
+  height: 12px;
+  margin: 5px 8px 5px 0;
+  accent-color: var(--blue, #0879b7);
+  vertical-align: middle;
+}
+
+.mic-monitor span {
+  font-variant-numeric: tabular-nums;
+}
+
 .save-confirm {
   width: min(440px, calc(100% - 32px));
   max-height: calc(100% - 32px);

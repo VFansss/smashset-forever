@@ -13,7 +13,7 @@ namespace smashset::platform {
 
 class SaveModemAudio {
 public:
-    enum class State { Idle, Sending, Listening, Sent, Received, Failed };
+    enum class State { Idle, Sending, Listening, Received, Failed };
 
     bool send(const SaveTransferManager::Payload& payload);
     bool listen();
@@ -21,6 +21,7 @@ public:
     void update();
     [[nodiscard]] State state() const noexcept { return state_; }
     [[nodiscard]] const std::string& message() const noexcept { return message_; }
+    [[nodiscard]] std::optional<int> microphone_db() const noexcept { return microphone_db_; }
     [[nodiscard]] const std::optional<SaveTransferManager::Payload>& received() const noexcept {
         return received_;
     }
@@ -33,6 +34,9 @@ private:
         nullptr, SDL_DestroyAudioStream};
     std::optional<SaveModemReceiver> receiver_;
     std::optional<SaveTransferManager::Payload> received_;
+    std::vector<float> outgoing_;
+    std::optional<int> microphone_db_;
+    bool heard_input_ = false;
     std::uint64_t deadline_ = 0;
     State state_ = State::Idle;
     std::string message_;

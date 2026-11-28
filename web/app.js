@@ -44,6 +44,9 @@
     btnSendSave: document.getElementById("btn-send-save"),
     btnReceiveSave: document.getElementById("btn-receive-save"),
     btnCancelTransfer: document.getElementById("btn-cancel-transfer"),
+    micMonitor: document.getElementById("mic-monitor"),
+    micLevel: document.getElementById("mic-level"),
+    micReading: document.getElementById("mic-reading"),
     overlay: document.getElementById("onboarding-overlay"),
     exitOverlay: document.getElementById("exit-overlay"),
     btnReload: document.getElementById("btn-reload"),
@@ -573,6 +576,7 @@
       button.disabled = !ready;
     }
     dom.btnCancelTransfer.hidden = !transfer;
+    dom.micMonitor.hidden = !transfer?.listen;
     dom.playReason.textContent = !dom.btnStart.disabled
       ? ""
       : wasmModule === null
@@ -771,10 +775,26 @@
 
   function stopTransfer(current, closeContext = true) {
     clearTimeout(current.timer);
+    if (current.playing) {
+      current.source.stop();
+      current.playing = false;
+    }
     current.source?.disconnect();
     current.processor?.disconnect();
     current.microphone?.getTracks().forEach((track) => track.stop());
     if (closeContext) closeAudioContext(current.context);
+  }
+
+  function updateMicMonitor(current, pcm) {
+    let energy = 0;
+    for (const sample of pcm) {
+      energy += sample * sample;
+    }
+    const db = Math.round(10 * Math.log10(Math.min(1, Math.max(1e-6, energy / pcm.length))));
+    current.heardInput ||= db > -60;
+    current.receivedSamples = true;
+    dom.micLevel.value = db + 60;
+    dom.micReading.textContent = db > -60 ? db + " dBFS" : "Below −60 dBFS";
   }
 
   function submitMicrophonePcm(current, pcm) {
@@ -901,8 +921,10 @@
     if (!canManageSaves()) return;
     let current;
     try {
-      current = {context: new AudioContext()};
+      current = {context: new AudioContext(), listen};
       transfer = current;
+      dom.micLevel.value = 0;
+      dom.micReading.textContent = "Waiting for audio samples";
       saveBusy = true;
       refreshLaunchButtons();
       await current.context.resume();
@@ -915,13 +937,11 @@
         buffer.copyToChannel(wasmModule.HEAPF32.subarray(offset, offset + size), 0);
         current.source = current.context.createBufferSource();
         current.source.buffer = buffer;
+        current.source.loop = true;
         current.source.connect(current.context.destination);
-        current.source.onended = () => {
-          if (transfer !== current) return;
-          finishTransfer(current, "Signal played. Check the receiving device.", false, true);
-        };
-        showSaveNotice("Sending Memory Card…");
+        showSaveNotice("Repeating Memory Card signal. Cancel to stop sending.");
         current.source.start();
+        current.playing = true;
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -940,14 +960,18 @@
       current.processor.onaudioprocess = (event) => {
         if (transfer !== current) return;
         const pcm = event.inputBuffer.getChannelData(0);
+        updateMicMonitor(current, pcm);
         if (submitMicrophonePcm(current, pcm)) {
           void confirmAudioSave(current);
         }
       };
       current.source.connect(current.processor).connect(current.context.destination);
       current.timer = setTimeout(() => {
-        finishTransfer(current, "No valid signal. Move the devices closer, check volume, then retry.", true, false);
-      }, 24000);
+        const message = !current.receivedSamples ? "No microphone samples. Check input and permissions."
+          : !current.heardInput ? "Microphone is silent. Check mute and the selected input."
+          : "Sound detected, but no valid Memory Card signal. Move the devices closer and retry.";
+        finishTransfer(current, message, true, false);
+      }, 45000);
       showSaveNotice("Listening. Choose Send on the other device.");
     } catch (error) {
       if (current && transfer !== current) return;

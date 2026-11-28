@@ -512,8 +512,6 @@ void update_savedata(AppContext& ctx) {
         ctx.savedata_page = 0;
     } else if (state == AudioState::Failed && previous != state) {
         ctx.sound_player->play(smashset::SfxId::Cat2);
-    } else if (state == AudioState::Sent && previous != state) {
-        ctx.sound_player->play(smashset::SfxId::Pi);
     }
 
     if (pressed(3)) {
@@ -594,6 +592,16 @@ void render_savedata(AppContext& ctx) {
         lines.emplace_back("Confirm: overwrite save     Back: cancel");
     } else if (state == AudioState::Sending || state == AudioState::Listening) {
         lines.push_back(ctx.save_audio.message());
+        if (state == AudioState::Listening) {
+            const auto level = ctx.save_audio.microphone_db();
+            if (level) {
+                const auto bars = static_cast<std::size_t>((*level + 60) / 5);
+                lines.push_back("Mic [" + std::string(bars, '#') + std::string(12 - bars, '-') +
+                                "] " + std::to_string(*level) + " dBFS");
+            } else {
+                lines.emplace_back("Mic: waiting for audio samples...");
+            }
+        }
         lines.emplace_back("Back: cancel");
     } else {
         constexpr std::array labels{"Send audio", "Receive audio", "Back"};

@@ -260,6 +260,11 @@
               <button id="btn-send-save" type="button" class="btn-blue" disabled>Send audio</button>
               <button id="btn-cancel-transfer" type="button" class="btn-quiet" hidden>Cancel transfer</button>
             </div>
+            <div id="mic-monitor" class="mic-monitor" hidden>
+              <label for="mic-level">Microphone level</label>
+              <progress id="mic-level" max="60" value="0"></progress>
+              <span id="mic-reading">Waiting for audio samples</span>
+            </div>
           </div>
         </div>
 

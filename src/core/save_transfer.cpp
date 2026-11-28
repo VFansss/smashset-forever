@@ -275,7 +275,8 @@ std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& pa
             emit_bit((byte >> (bit - 1)) & 1U);
         }
     }
-    pcm.resize(pcm.size() + kSaveModemSymbolSamples, 0);
+    // Leave time for the acoustic tail to decay before a sender repeats the frame.
+    pcm.resize(pcm.size() + kSaveModemSampleRate / 2, 0);
     return pcm;
 }
 
