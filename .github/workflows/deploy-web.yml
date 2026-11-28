@@ -1,0 +1,69 @@
+name: Deploy Web
+
+# Publishes the web build to GitHub Pages after CI succeeds on master, reusing the site CI already built and
+# checked (artifact `web-site`): no second web build. Started by hand, it builds the site itself.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Automatic runs: only for green CI runs triggered by a push to master.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download the site built by CI
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: web-site
+          path: site
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Manual runs: build the site from master (same steps as the CI web job).
+      - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          fetch-tags: true  # version label: plain X.Y.Z only on the tagged release commit
+      - uses: ./.github/actions/setup-build
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          emsdk: "true"
+      - name: WASM release build (profile ci-web)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python build.py build --profile ci-web
+          mv build/wasm-release/site site
+      - name: Verify asset-free site contents
+        if: github.event_name == 'workflow_dispatch'
+        run: bash .github/scripts/verify-site.sh site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

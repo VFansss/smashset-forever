@@ -59,7 +59,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The web build is NOT released: it is deployed to GitHub Pages by the CI workflow (ci.yml, job deploy-web). Linux is experimental until its test failure is fixed (ROADMAP).
+          # The web build is NOT released: it is deployed to GitHub Pages by deploy-web.yml after CI succeeds. Linux is experimental until its test failure is fixed (ROADMAP).
           # Linux is alpha: no Linux release package for now. Re-enable when its test failure is fixed (ROADMAP).
           # - { name: Linux, os: ubuntu-24.04, emsdk: "false", experimental: true }
           - { name: Windows, os: windows-2022, emsdk: "false", experimental: false }
