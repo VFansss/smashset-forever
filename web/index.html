@@ -36,7 +36,13 @@
           Import Saves
         </button>
         <input id="import-saves-input" type="file" multiple accept=".sav,.dat" hidden />
-        <button id="btn-fullscreen" type="button" disabled>Fullscreen</button>
+        <div class="fullscreen-group">
+          <button id="btn-fullscreen" type="button" disabled>Fullscreen</button>
+          <small id="fullscreen-note" class="fullscreen-note hidden">
+            In this browser ESC always exits fullscreen and never reaches the game. Use Chrome or Edge
+            (tap ESC for the game, hold ESC to exit) or a gamepad's B button.
+          </small>
+        </div>
       </div>
     </header>
 

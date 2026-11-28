@@ -30,6 +30,7 @@
     midiPill: document.getElementById("midi-pill"),
     saveNotice: document.getElementById("save-notice"),
     btnFullscreen: document.getElementById("btn-fullscreen"),
+    fullscreenNote: document.getElementById("fullscreen-note"),
     btnExportSaves: document.getElementById("btn-export-saves"),
     btnImportSaves: document.getElementById("btn-import-saves"),
     importSavesInput: document.getElementById("import-saves-input"),
@@ -633,6 +634,25 @@
         document.exitFullscreen().catch(() => {});
       } else if (dom.canvas.requestFullscreen) {
         dom.canvas.requestFullscreen().catch(() => {});
+      }
+    });
+
+    // While fullscreen (shell button or in-game OPTION -> Full Screen), reserve ESC for the game via the
+    // Keyboard Lock API: a short ESC press reaches the game, holding ESC exits fullscreen (the browser shows
+    // its own "press and hold Esc" hint). Supported in Chromium browsers; elsewhere this is a no-op.
+    // Browsers without Keyboard Lock (Firefox, Safari) cannot pass ESC to the game while fullscreen: say so.
+    const canLockEscape = !!(navigator.keyboard && typeof navigator.keyboard.lock === "function");
+    if (!canLockEscape && dom.fullscreenNote) {
+      dom.fullscreenNote.classList.remove("hidden");
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      const kb = navigator.keyboard;
+      if (!kb || typeof kb.lock !== "function") return;
+      if (document.fullscreenElement) {
+        kb.lock(["Escape"]).catch(() => {});
+      } else {
+        kb.unlock();
       }
     });
 
