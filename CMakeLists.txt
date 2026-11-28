@@ -232,6 +232,11 @@ if(SMASHSET_BUILD_APP)
         SDL3::SDL3
     )
     smashset_apply_warnings(smashset)
+    if(MINGW)
+        # Self-contained smashset.exe: link libgcc, libstdc++ and winpthread statically. Some MinGW
+        # distributions (e.g. MSYS2, used by CI) default to the DLLs, which players do not have.
+        target_link_options(smashset PRIVATE -static)
+    endif()
     if(WIN32)
         # Embed the application icon (packaging/windows/smashset.ico, generated from media/logo.svg).
         # GUI subsystem: no console window on double-click (use --console, or launch from a terminal).

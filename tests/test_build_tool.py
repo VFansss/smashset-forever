@@ -16,6 +16,8 @@ if str(REPO_ROOT) not in sys.path:
 
 import build as build_tool  # noqa: E402
 
+REPO_ROOT_FOR_TESTS = pathlib.Path(build_tool.__file__).resolve().parent
+
 
 class ReleaseTagTests(unittest.TestCase):
     def test_tag_must_match_project_version(self) -> None:
@@ -52,6 +54,16 @@ class BuildProfileTests(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 with self.assertRaises(build_tool.BuildToolError, msg=text):
                     build_tool.load_build_profiles(path)
+
+
+class WindowsExeDependencyTests(unittest.TestCase):
+    def test_built_exe_is_self_contained_when_present(self) -> None:
+        exe = REPO_ROOT_FOR_TESTS / "build" / "win-mingw-release" / "smashset.exe"
+        if not exe.is_file():
+            self.skipTest("no local Windows release build")
+        names = [n.lower() for n in build_tool.windows_exe_imported_dlls(exe)]
+        self.assertIn("kernel32.dll", names)
+        build_tool.check_windows_exe_is_self_contained(exe)
 
 
 class BuildToolTests(unittest.TestCase):

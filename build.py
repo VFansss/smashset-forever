@@ -717,6 +717,77 @@ def stage_wasm_site(
     return site_dir
 
 
+# DLLs a player's Windows always has; anything else (libgcc_s_seh-1.dll, libstdc++-6.dll,
+# libwinpthread-1.dll, SDL3.dll, ...) would make the packaged smashset.exe fail to start.
+WINDOWS_SYSTEM_DLLS = {
+    "advapi32.dll", "gdi32.dll", "imm32.dll", "kernel32.dll", "msvcrt.dll", "ole32.dll", "oleaut32.dll",
+    "setupapi.dll", "shell32.dll", "user32.dll", "version.dll", "winmm.dll", "dwmapi.dll", "uxtheme.dll",
+    "hid.dll", "cfgmgr32.dll", "dinput8.dll", "xinput1_4.dll", "dxgi.dll", "d3d11.dll", "d3d12.dll",
+    "opengl32.dll", "comdlg32.dll", "ws2_32.dll", "bcrypt.dll", "shlwapi.dll", "winhttp.dll", "ntdll.dll",
+}
+
+
+def windows_exe_imported_dlls(exe_path: pathlib.Path) -> list[str]:
+    """Lists the DLL names a PE executable imports (stdlib-only PE import table reader)."""
+    data = exe_path.read_bytes()
+
+    def u16(off: int) -> int:
+        return int.from_bytes(data[off:off + 2], "little")
+
+    def u32(off: int) -> int:
+        return int.from_bytes(data[off:off + 4], "little")
+
+    pe = u32(0x3C)
+    if data[pe:pe + 4] != b"PE\0\0":
+        raise BuildToolError(f"Not a PE executable: {exe_path}")
+    num_sections = u16(pe + 6)
+    opt = pe + 24
+    magic = u16(opt)
+    data_dir = opt + (112 if magic == 0x20B else 96)
+    import_rva = u32(data_dir + 8)
+    sections = []
+    sec = opt + u16(pe + 20)
+    for i in range(num_sections):
+        base = sec + i * 40
+        sections.append((u32(base + 12), max(u32(base + 8), u32(base + 16)), u32(base + 20)))
+
+    def rva_to_off(rva: int) -> int:
+        for va, size, raw in sections:
+            if va <= rva < va + size:
+                return rva - va + raw
+        raise BuildToolError(f"Invalid RVA 0x{rva:x} in {exe_path}")
+
+    names: list[str] = []
+    if import_rva == 0:
+        return names
+    desc = rva_to_off(import_rva)
+    while True:
+        name_rva = u32(desc + 12)
+        if name_rva == 0:
+            break
+        start = rva_to_off(name_rva)
+        names.append(data[start:data.index(b"\0", start)].decode("ascii", "replace"))
+        desc += 20
+    return names
+
+
+def check_windows_exe_is_self_contained(exe_path: pathlib.Path) -> None:
+    if exe_path.read_bytes()[:2] != b"MZ":
+        return  # not a real PE (e.g. a placeholder in tests)
+    extra = [
+        n
+        for n in windows_exe_imported_dlls(exe_path)
+        # UCRT toolchains (MSYS2 UCRT64, used by CI) import the Universal CRT, built into Windows 10+.
+        if n.lower() not in WINDOWS_SYSTEM_DLLS and n.lower() != "ucrtbase.dll"
+        and not n.lower().startswith("api-ms-win-")
+    ]
+    if extra:
+        raise BuildToolError(
+            f"{exe_path.name} depends on non-system DLLs that players do not have: {', '.join(sorted(extra))}. "
+            "Link the MinGW runtime statically (CMake adds -static for MINGW)."
+        )
+
+
 def package_public_release(
     info: ProjectInfo,
     target: str,
@@ -744,6 +815,8 @@ def package_public_release(
         bin_path = binary_dir / spec.binary_name
         if not bin_path.is_file():
             raise BuildToolError(f"Expected built binary missing for packaging: {bin_path}")
+        if target == "win":
+            check_windows_exe_is_self_contained(bin_path)
         staged_files.append((bin_path, spec.binary_name, True))
 
     staged_files.extend(
