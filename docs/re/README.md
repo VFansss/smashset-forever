@@ -26,3 +26,7 @@ This directory stores independent behavioral and file-format specifications deri
 - [gameplay_bosses.md](gameplay_bosses.md) — Trial bosses (`BigEye1/2`, `Ryman1/2`, `UFO1/2`, `Gray1/2`)
 - [keyconf_and_modes.md](keyconf_and_modes.md) — `CKeyConfScene`, `FontM3.bmp` audit, `SPEED`/`PANIC`/`GUN` modes & remaining bosses
 - [vs_mode.md](vs_mode.md) — 2-player `VS` scenes, `CVsHud`, P2 mechanics, and all 5 VS rule variants
+
+## Local RE Cache
+
+For fast lookups, a gitignored `_re_scratch/` cache (Ghidra project, indexes, decompiled pseudocode) can be generated and queried with the versioned tools in [`tools/re/`](../../tools/re/README.md). The cache is local-only: never commit it or copy its pseudocode into the repository.
