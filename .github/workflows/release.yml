@@ -1,15 +1,25 @@
 name: Release
 
 # Runs automatically when a tag vX.Y.Z (stable) or vX.Y.Z-<pre> (preview) is pushed. See RELEASING.md.
+# Can also be started by hand (Actions -> Release -> Run workflow, from master) for an EXISTING tag, e.g. to
+# retry a failed release: the workflow file comes from master, the code from the tag.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to (re)build and publish, e.g. v1.0.0
+        required: true
 
 permissions:
   contents: read
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -22,18 +32,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - name: Tag must match config/project_info.json
         id: gate
-        run: python build.py check-version "${GITHUB_REF_NAME}"
+        run: python build.py check-version "${RELEASE_TAG}"
       - name: Preview if tag has a suffix or the commit is not on master
         id: prerelease
         run: |
           pre="${{ steps.gate.outputs.prerelease }}"
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+          if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/master; then
             echo "Tagged commit is not on master -> preview release"
             pre=true
           fi
@@ -54,9 +65,11 @@ jobs:
           - { name: Windows, os: windows-2022, emsdk: "false", experimental: false }
           - { name: macOS, os: macos-15, emsdk: "false", experimental: true }
     steps:
+      # Checking out the tag ref also fetches the tag, so the version label shows plain X.Y.Z. Do NOT add
+      # `fetch-tags: true` here: with a tag ref, actions/checkout fails ("Cannot fetch both <sha> and refs/tags/...").
       - uses: actions/checkout@v4
         with:
-          fetch-tags: true  # version label: plain X.Y.Z only on the tagged release commit
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: ./.github/actions/setup-build
         with:
           emsdk: ${{ matrix.emsdk }}
@@ -95,9 +108,9 @@ jobs:
         run: |
           flags=()
           if [[ "${{ needs.check.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" packages/*.zip \
+          gh release create "$RELEASE_TAG" packages/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "SmashSet Forever $GITHUB_REF_NAME" \
+            --title "SmashSet Forever $RELEASE_TAG" \
             --generate-notes \
             "${flags[@]}"
