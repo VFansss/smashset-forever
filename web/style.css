@@ -415,8 +415,9 @@ kbd {
   margin: 0;
   outline: none;
   background: #000;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  /* SDL already upscales the 640x480 frame to the canvas size; only the small devicePixelRatio step is
+     left to the browser, so let it smooth instead of duplicating rows unevenly. */
+  image-rendering: auto;
 }
 
 .stage:not([data-state="running"]) #canvas {

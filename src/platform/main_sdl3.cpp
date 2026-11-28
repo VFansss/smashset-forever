@@ -576,9 +576,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     }
 
 #ifdef __EMSCRIPTEN__
-    // Follow the canvas CSS size at the display's real pixel density, so SDL upscales the 640x480 frame
-    // once to the final resolution (like desktop) instead of the browser stretching a 640x480 canvas.
-    constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    // Follow the canvas CSS size, so SDL upscales the 640x480 frame to the displayed size (like desktop)
+    // instead of the browser stretching a 640x480 canvas. No SDL_WINDOW_HIGH_PIXEL_DENSITY: with a
+    // devicePixelRatio > 1 SDL kept drawing at CSS size into the larger backing store (frame stuck in the
+    // top-left corner); the small remaining DPR step is smoothed by the browser instead.
+    constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
 #else
     constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
 #endif
