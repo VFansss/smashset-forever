@@ -51,7 +51,7 @@ Debug builds and the single-file HTML are never deployed to Pages; the single-fi
 
 | Problem | Fix |
 | :--- | :--- |
-| Pushed a tag that doesn't match the version | Pipeline already refused it. Delete the tag: `git tag -d v0.2.0` + `git push origin :refs/tags/v0.2.0`, then bump/commit/tag correctly. |
+| Pushed a tag that doesn't match the version | Pipeline already refused it, nothing was published. Release tags are immutable, so: temporarily disable the `release-tags-immutable` ruleset (Settings → Rules → Rulesets), delete the tag (`git tag -d v0.2.0` + `git push origin :refs/tags/v0.2.0`), re-enable the ruleset, then bump/commit/tag correctly. Avoid this by running `py build.py check-version v0.2.0` before pushing the tag. |
 | Release built but is broken | Don't move or reuse the tag. Fix on master, bump to the next patch (`v0.2.1`), release again. Optionally mark the broken GitHub Release as pre-release or delete it. |
 | Forgot to bump before tagging | Same as the first row. |
 
