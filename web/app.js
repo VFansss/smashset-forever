@@ -30,6 +30,7 @@
     midiPill: document.getElementById("midi-pill"),
     saveNotice: document.getElementById("save-notice"),
     btnFullscreen: document.getElementById("btn-fullscreen"),
+    fullscreenNote: document.getElementById("fullscreen-note"),
     btnExportSaves: document.getElementById("btn-export-saves"),
     btnImportSaves: document.getElementById("btn-import-saves"),
     importSavesInput: document.getElementById("import-saves-input"),
@@ -720,8 +721,8 @@
 
     dom.btnStart.addEventListener("click", () => {
       // Must run inside the click: browsers only grant full screen during a user gesture.
-      if (dom.startFullscreen.checked && dom.canvas.requestFullscreen) {
-        dom.canvas.requestFullscreen().catch(() => {});
+      if (dom.startFullscreen.checked && dom.stage.requestFullscreen) {
+        dom.stage.requestFullscreen().catch(() => {});
       }
       startRuntime(selectedZipBytes !== null || !isPrivateBundle());
     });
@@ -730,8 +731,47 @@
     dom.btnFullscreen.addEventListener("click", () => {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
-      } else if (dom.canvas.requestFullscreen) {
-        dom.canvas.requestFullscreen().catch(() => {});
+      } else {
+        // Fullscreen the canvas container (not the bare canvas) so CSS sizes the stage to the whole screen and
+        // SDL letterboxes the 640x480 image inside it.
+        const stage = dom.stage || dom.canvas;
+        if (stage.requestFullscreen) {
+          stage
+            .requestFullscreen()
+            .then(() => dom.canvas.focus({ preventScroll: true }))
+            .catch(() => {});
+        }
+      }
+    });
+
+    // Browsers (notably Firefox) may fire the viewport resize before the fullscreen layout settles, so SDL can
+    // size its drawing buffer from stale dimensions and show a cropped/zoomed frame. Re-announce the final
+    // size once layout is stable so SDL recomputes the canvas and letterbox.
+    function nudgeSdlResize() {
+      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))));
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 250);
+    }
+
+    // While fullscreen (shell button or in-game OPTION -> Full Screen), reserve ESC for the game via the
+    // Keyboard Lock API: a short ESC press reaches the game, holding ESC exits fullscreen (the browser shows
+    // its own "press and hold Esc" hint). Supported in Chromium browsers; elsewhere this is a no-op.
+    // Browsers without Keyboard Lock (Firefox, Safari) cannot pass ESC to the game while fullscreen: say so.
+    const canLockEscape = !!(navigator.keyboard && typeof navigator.keyboard.lock === "function");
+    if (!canLockEscape && dom.fullscreenNote) {
+      dom.fullscreenNote.classList.remove("hidden");
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      nudgeSdlResize();
+      // Clicking the toolbar button moves keyboard focus to it; hand it back to the game canvas
+      // (SDL listens for keys on #canvas) so no extra click is needed after entering/leaving fullscreen.
+      if (gameRunning) dom.canvas.focus({ preventScroll: true });
+      const kb = navigator.keyboard;
+      if (!kb || typeof kb.lock !== "function") return;
+      if (document.fullscreenElement) {
+        kb.lock(["Escape"]).catch(() => {});
+      } else {
+        kb.unlock();
       }
     });
 

@@ -10,10 +10,9 @@
     content="Play SmashSet, the 2000–2003 Japanese freeware block-smasher, in your browser. Bring the original freeware zip; nothing is uploaded."
   />
   <title>SmashSet Forever — play in your browser</title>
-  <link
-    rel="icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff8fc4' d='M16 3 29 10.5 16 18 3 10.5z'/%3E%3Cpath fill='%237bdcae' d='M3 10.5 16 18v14L3 24.5z'/%3E%3Cpath fill='%2388c2ff' d='M29 10.5 16 18v14l13-7.5z'/%3E%3C/svg%3E"
-  />
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" type="image/png" href="./icon-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -217,6 +216,10 @@
             </button>
             <input id="import-saves-input" type="file" multiple accept=".sav,.dat" hidden />
           </div>
+          <p id="fullscreen-note" class="fullscreen-note hidden">
+            In this browser Esc always leaves full screen and never reaches the game. Use Chrome or Edge
+            (tap Esc for the game, hold Esc to leave full screen) or a gamepad's B button.
+          </p>
         </div>
         <div id="save-notice" class="notice hidden" role="status" aria-live="polite"></div>
       </section>

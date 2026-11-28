@@ -1201,3 +1201,34 @@ body:has(.stage:is([data-state="ready"], [data-state="running"])) .lede {
     order: -1;
   }
 }
+
+/* ---------- Full screen (from feature/poc-recomp, adapted to #stage) ----------
+   The shell fullscreens the whole stage; SDL letterboxes the 640x480 game inside it, kept 4:3. */
+.stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  place-items: center;
+}
+
+.stage:fullscreen #canvas {
+  width: min(100vw, calc(100vh * 4 / 3));
+  height: min(100vh, calc(100vw * 3 / 4));
+  align-self: center;
+}
+
+.fullscreen-note {
+  width: 100%;
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.stage-area:not(:has(.stage[data-state="running"])) .fullscreen-note {
+  display: none;
+}

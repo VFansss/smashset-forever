@@ -489,6 +489,10 @@ void MenuSession::push_option_description(std::size_t cursor, const Localization
         line0 = TextKey::DescOptionDraw0;
         line1 = TextKey::DescOptionDraw1;
         line2 = TextKey::DescOptionDraw2;
+    } else if (cursor == 3U && !fullscreen_option_available_) {
+        line0 = TextKey::DescOptionFullscreenUnavailable0;
+        line1 = TextKey::DescOptionFullscreenUnavailable1;
+        line2 = TextKey::DescOptionFullscreenUnavailable2;
     } else if (cursor == 3U) {
         line0 = TextKey::DescOptionFullscreen0;
         line1 = TextKey::DescOptionFullscreen1;
@@ -742,7 +746,10 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
     const bool confirm = keys.just_pressed(key_config.p1.action[0]) ||
                          keys.just_pressed(key_config.p2.action[0]) ||
                          keys.just_pressed(dik::kReturn);
-    if (confirm || (option_cursor_ == 4U && (left_just || right_just))) {
+    const bool fullscreen_locked = option_cursor_ == 3U && !fullscreen_option_available_;
+    if (confirm && fullscreen_locked) {
+        audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
+    } else if (confirm || (option_cursor_ == 4U && (left_just || right_just))) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat1));
         if (option_cursor_ == 0U) {
             game_data.toggle_sight_type();
@@ -1307,7 +1314,9 @@ void MenuSession::render_option(Framebuffer& fb,
                  kOriginX,
                  kOriginY + 75,
                  localization.get(TextKey::OptionLabelFullscreen),
-                 option_cursor_ == 3U ? TextColor::Red : TextColor::White);
+                 option_cursor_ == 3U                 ? TextColor::Red
+                 : fullscreen_option_available_ ? TextColor::White
+                                                : TextColor::Gray);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,
@@ -1344,9 +1353,10 @@ void MenuSession::render_option(Framebuffer& fb,
                  text_renderer,
                  kOriginX + 100,
                  kOriginY + 75,
-                 localization.get(forever_config.fullscreen ? TextKey::OptionFullscreenOn
-                                                            : TextKey::OptionFullscreenOff),
-                 TextColor::White);
+                 localization.get(!fullscreen_option_available_ ? TextKey::OptionFullscreenUnavailable
+                                  : forever_config.fullscreen   ? TextKey::OptionFullscreenOn
+                                                                : TextKey::OptionFullscreenOff),
+                 fullscreen_option_available_ ? TextColor::White : TextColor::Gray);
     draw_ui_text(fb,
                  assets.mini_font,
                  text_renderer,

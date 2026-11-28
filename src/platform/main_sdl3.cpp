@@ -688,6 +688,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->text_renderer = opts.software_text ? std::make_unique<smashset::SoftwareTextRenderer>()
                                             : smashset::platform::create_platform_text_renderer();
     ctx->engine.set_text_renderer(ctx->text_renderer.get());
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+    // Fullscreen is owned by the host here (Web shell button / Android system UI): gray out OPTION -> Full Screen.
+    ctx->engine.set_fullscreen_option_available(false);
+#endif
     if (requested_lang.has_value()) {
         (void)ctx->engine.set_language_by_code(*requested_lang);
     }

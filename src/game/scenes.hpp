@@ -135,6 +135,14 @@ public:
     [[nodiscard]] SceneId current_scene() const noexcept { return scene_; }
     [[nodiscard]] std::size_t current_cursor() const noexcept { return menu_.cursor(); }
     [[nodiscard]] std::size_t option_cursor() const noexcept { return option_cursor_; }
+
+    /// Platforms where fullscreen is owned by the host (Web shell, Android) gray out OPTION -> Full Screen.
+    void set_fullscreen_option_available(bool available) noexcept {
+        fullscreen_option_available_ = available;
+    }
+    [[nodiscard]] bool fullscreen_option_available() const noexcept {
+        return fullscreen_option_available_;
+    }
     [[nodiscard]] std::size_t key_item_cursor() const noexcept { return key_item_cursor_; }
     [[nodiscard]] std::size_t key_conf_step() const noexcept { return key_conf_step_; }
     [[nodiscard]] bool is_capturing_key_conf() const noexcept {
@@ -331,6 +339,7 @@ private:
     WindowRect saved_window_rect_{320, 240, 0, 0};
     std::optional<MusicTrack> active_music_;
     std::size_t option_cursor_ = 0;
+    bool fullscreen_option_available_ = true;
     std::size_t key_item_cursor_ = 0;
     std::int32_t key_item_repeat_timer_ = 0;
     std::uint32_t key_item_cursor_anim_ = 0;

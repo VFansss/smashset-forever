@@ -1,4 +1,16 @@
-# SmashSet Forever
+<p align="center">
+  <img src="media/banner.svg" alt="SmashSet Forever" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/VFansss/smashset-forever/actions/workflows/ci.yml"><img src="https://github.com/VFansss/smashset-forever/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI" /></a>
+  <a href="https://github.com/VFansss/smashset-forever/releases"><img src="https://img.shields.io/github/v/release/VFansss/smashset-forever?include_prereleases&sort=semver&label=release" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/VFansss/smashset-forever?color=blue" alt="License: AGPL-3.0" /></a>
+  <img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white" alt="C++20" />
+  <img src="https://img.shields.io/badge/SDL-3-1D4F91" alt="SDL3" />
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Web-6F6FF0" alt="Platforms: Windows, Linux, macOS, Web" />
+  <img src="https://img.shields.io/badge/original%20assets-0%20bytes-66F0A0" alt="Zero original assets" />
+</p>
 
 **SmashSet Forever** is an open-source, legal, asset-free, **independent C++20 engine reimplementation** of the 2000–2003 Japanese freeware PC game *SmashSet* (`SmashSet.exe`), licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**.
 

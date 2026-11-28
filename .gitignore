@@ -45,3 +45,6 @@ web/.impeccable/*
 !web/.impeccable/surfaces/
 !web/.impeccable/design.json
 !web/.impeccable/config.json
+
+# Local tool caches (repo root only; web/.impeccable is handled above)
+/.impeccable/

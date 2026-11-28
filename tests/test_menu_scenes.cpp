@@ -425,6 +425,19 @@ TEST_CASE("OptionScene toggles Sight, BGM live, and Draw Type cleanly, and ESC r
     CHECK(eng.fullscreen_enabled());
     eng.render();
 
+    // Host-owned fullscreen (Web/Android): the option is locked, Enter does not toggle it, and the engine
+    // never asks the platform for fullscreen even if the saved preference is ON.
+    eng.set_fullscreen_option_available(false);
+    CHECK(!eng.fullscreen_enabled());
+    CHECK(eng.forever_config().fullscreen);
+    audio.clear();
+    tap_key(eng, smashset::dik::kReturn, &audio);
+    CHECK(eng.forever_config().fullscreen);
+    CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
+    eng.render();
+    eng.set_fullscreen_option_available(true);
+    CHECK(eng.fullscreen_enabled());
+
     // Down moves to Language (4), cycles EN -> JA -> IT -> EN, and Left steps backwards.
     tap_key(eng, smashset::dik::kDown);
     CHECK(eng.option_cursor() == 4U);

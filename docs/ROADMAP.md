@@ -91,3 +91,5 @@
 - [x] Make the repository public after the pre-publication audit items are resolved.
 - [ ] Fix Linux-only unit test failure (`tests/test_singleplay_modes.cpp:197`, SPEED BigEye3 stage never reaches `GameClear`; suspected cross-platform `std::sin`/`std::cos` libm divergence in physics) and make Linux a required CI/release job again.
 - [ ] After CI is green on `master`, add a `required_status_checks` rule to `.github/rulesets/master-require-pr.json`.
+- [x] Generate platform icons from [`media/logo.svg`](../media/logo.svg) with `py build.py icons` (Windows `.ico` embedded in `smashset.exe`, Linux hicolor PNGs, macOS `.icns`, Android legacy `mipmap` launcher icons, web favicon/touch icons).
+- [ ] Icons follow-ups: Linux `.desktop` entry, macOS `.app` bundle, Android adaptive/monochrome icon.
