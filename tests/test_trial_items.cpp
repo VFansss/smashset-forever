@@ -341,6 +341,22 @@ TEST_CASE("Hotbar keys 1-8 and passive KeyItems BigBall, 2ndBall, SlowBall, Ball
     CHECK(ball_miss_hits > 0);
 }
 
+TEST_CASE("BallBomb KeyItem detonates around the ball and plays the Bomb1 explosion sound") {
+    ItemsFixture fix;
+    fix.key_items.owned_counts[18] = 1;  // BallBomb
+    fix.key_items.equipped_slots = {18, -1, -1, -1, -1, -1, -1, -1};
+    fix.init();
+    fix.freeze_ball();
+
+    std::vector<smashset::AudioCommand> audio;
+    smashset::InputState press;
+    press.keys[smashset::dik::k1] = true;
+    fix.step(press, &audio);
+    const auto bomb1 = std::count(audio.begin(), audio.end(), smashset::AudioCommand::play_sfx(smashset::SfxId::Bomb1));
+    CHECK(bomb1 == 1);
+    CHECK(!has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Baw)));
+}
+
 TEST_CASE("Hidden KeyItem milestones 500k, 1M, Goki clear, and TIME OVER -1800 work") {
     ItemsFixture fix;
     fix.init();

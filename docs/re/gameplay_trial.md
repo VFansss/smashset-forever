@@ -123,7 +123,7 @@ This document records verified behavioral specifications for **TRIAL mode** in `
   - `F1..F8` in original is mapped in *SmashSet Forever* to `1..8` hotbar keys (keeps `F2` free for live language toggle).
   - Charges refill once at game start (`remaining = owned_count`). Empty/passive/0-charge slots emit `SfxId::Baw` (`16`).
   - `StagePass` (`15`) decrements 1 charge unconditionally and fails on boss stages (`stage % 10 == 0`). On normal stages, destroys all `Marble`s and sets a 2-stage random block KeyItem drop lockout.
-  - `BallBomb` (`18`) detonates `5 × 5` blasts around every active ball.
+  - `BallBomb` (`18`) detonates `5 × 5` blasts around every active ball, then plays `SfxId::Bomb1` (`12`) once (`0x00410657`).
 - **Secret Key Item Flags**:
   - Score `>= 500,000` -> `KeyItem_Barrier` (flag `barrier_extra[2]`)
   - Score `>= 1,000,000` -> `KeyItem_Recover3` (flag `recover3_extra[2]`)

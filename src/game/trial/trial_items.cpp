@@ -811,6 +811,8 @@ void TrialSession::tick_hotbar_keys(const KeyStateTracker& keys,
                         std::clamp<std::int32_t>(static_cast<std::int32_t>(ball.y) / 12, 0, kFieldRows - 1);
                     explode_at(gc, gr, key_items, localization, audio_out);
                 }
+                // Original plays Bomb1 once after detonating around every ball (0x00410657).
+                audio_out.push_back(AudioCommand::play_sfx(SfxId::Bomb1));
                 break;
             default:
                 audio_out.push_back(AudioCommand::play_sfx(SfxId::Baw));
