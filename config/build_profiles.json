@@ -19,6 +19,24 @@
         { "target": "host", "config": "release", "test": true }
       ]
     },
+    "dev-android": {
+      "description": "Local Android iteration: debug APK for the x86_64 emulator (install with adb, see android/README.md).",
+      "steps": [
+        { "target": "android", "config": "debug", "abis": "x86_64" }
+      ]
+    },
+    "ci-android": {
+      "description": "CI gate for Android: debug APK (phones/handhelds and emulator ABIs) + Android lint.",
+      "steps": [
+        { "target": "android", "config": "debug", "test": true, "abis": "arm64-v8a,x86_64" }
+      ]
+    },
+    "release-android": {
+      "description": "Tagged release: signed, asset-free release APK for all ABIs (needs the signing secrets, see android/README.md).",
+      "steps": [
+        { "target": "android", "config": "release", "test": true, "package": true }
+      ]
+    },
     "ci-web": {
       "description": "CI GitHub Pages deploy: multi-file WASM release only (no debug, no single-file).",
       "steps": [

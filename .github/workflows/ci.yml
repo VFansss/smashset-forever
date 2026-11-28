@@ -51,6 +51,27 @@ jobs:
         run: python build.py sync --check
       - uses: ./.github/actions/finish-build
 
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    # New target (ROADMAP Phase A-3): report, but do not block the web deploy until it has been green on
+    # master; then drop this line so Android is a required job like Windows.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-tags: true  # version label: plain X.Y.Z only on the tagged release commit
+      - uses: ./.github/actions/setup-android
+      - name: Debug APK + Android lint (profile ci-android)
+        run: python build.py build --profile ci-android
+      # Installable debug build (arm64 phones/handhelds + x86_64 emulator), handy for testing a branch.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smashset-forever-android-debug
+          path: build/android-debug/SmashSetForever.apk
+          retention-days: 14
+          if-no-files-found: error
+
   web:
     name: Web (WASM)
     runs-on: ubuntu-24.04

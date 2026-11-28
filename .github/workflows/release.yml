@@ -82,10 +82,51 @@ jobs:
           path: dist/${{ needs.check.outputs.version }}/*.zip
           if-no-files-found: error
 
+  android:
+    name: Build Android
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-android
+      # The release key lives only in repository secrets (see android/README.md). Without them the release
+      # is published without an APK instead of shipping one that could never be updated.
+      - name: Release signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SMASHSET_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::warning::Android signing secrets are not set: this release has no APK (see android/README.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "SMASHSET_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - name: Signed release APK (profile release-android)
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          SMASHSET_KEYSTORE_PASSWORD: ${{ secrets.SMASHSET_KEYSTORE_PASSWORD }}
+          SMASHSET_KEY_ALIAS: ${{ secrets.SMASHSET_KEY_ALIAS }}
+          SMASHSET_KEY_PASSWORD: ${{ secrets.SMASHSET_KEY_PASSWORD }}
+        run: python build.py build --profile release-android
+      - name: Remove the decoded key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          name: packages-Android
+          path: dist/${{ needs.check.outputs.version }}/*.apk
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: [check, build]
-    # Publish even if experimental jobs (Linux, macOS) failed; required packages are checked below.
+    needs: [check, build, android]
+    # Publish even if experimental jobs (Linux, macOS) or Android failed; required packages are checked below.
     if: ${{ !cancelled() && needs.check.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
@@ -119,7 +160,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$RELEASE_TAG" --jq .body > notes.md
           direct="$(python build.py release-notes "$RELEASE_TAG")"
           if [[ -n "$direct" ]]; then printf '\n\n%s\n' "$direct" >> notes.md; fi
-          gh release create "$RELEASE_TAG" packages/*.zip \
+          shopt -s nullglob
+          assets=(packages/*.zip packages/*.apk)
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "$RELEASE_TAG" \

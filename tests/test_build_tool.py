@@ -425,5 +425,61 @@ class BuildToolTests(unittest.TestCase):
 
 
 
+class AndroidBuildToolTests(unittest.TestCase):
+    def _make_apk(self, path: pathlib.Path, extra: dict[str, bytes] | None = None) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("AndroidManifest.xml", b"<manifest/>")
+            zf.writestr("classes.dex", b"dex")
+            zf.writestr("lib/arm64-v8a/libmain.so", b"ELF")
+            zf.writestr("assets/project_info.json", b"{}")
+            for name, data in (extra or {}).items():
+                zf.writestr(name, data)
+
+    def test_jdk_feature_version_reads_release_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            jdk = pathlib.Path(tmp)
+            self.assertIsNone(build_tool.jdk_feature_version(jdk))
+            (jdk / "release").write_text(
+                'IMPLEMENTOR="Microsoft"\nJAVA_VERSION="21.0.13"\n', encoding="utf-8"
+            )
+            self.assertEqual(build_tool.jdk_feature_version(jdk), 21)
+
+    def test_android_apk_output_prefers_signed_release(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            out = root / "android" / "app" / "build" / "outputs" / "apk" / "release"
+            out.mkdir(parents=True)
+            (out / "app-release-unsigned.apk").write_bytes(b"x")
+            self.assertEqual(build_tool.android_apk_output("release", root).name, "app-release-unsigned.apk")
+            (out / "app-release.apk").write_bytes(b"x")
+            self.assertEqual(build_tool.android_apk_output("release", root).name, "app-release.apk")
+            self.assertEqual(build_tool.android_apk_output("debug", root).name, "app-debug.apk")
+
+    def test_android_packaging_is_asset_free_and_signed(self) -> None:
+        info = build_tool.load_project_info()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bin_dir = root / "build" / "android-release"
+            apk = bin_dir / "SmashSetForever.apk"
+            self._make_apk(apk)
+
+            with mock.patch.dict("os.environ", {}, clear=True):
+                with self.assertRaises(build_tool.BuildToolError):
+                    build_tool.package_public_release(info, "android", "release", bin_dir, root=root)
+
+            signing = {name: "x" for name in build_tool.ANDROID_SIGNING_ENV}
+            with mock.patch.dict("os.environ", signing, clear=True):
+                out = build_tool.package_public_release(info, "android", "release", bin_dir, root=root)
+            self.assertEqual(out.name, f"{info.slug}-{info.version}-android-release.apk")
+            self.assertTrue(out.is_file())
+
+            for bad in ("assets/Data/BMP/Palette", "assets/SmashSet.zip", "assets/Title.mid"):
+                self._make_apk(apk, {bad: b"orig"})
+                with mock.patch.dict("os.environ", signing, clear=True):
+                    with self.assertRaises(build_tool.BuildToolError, msg=bad):
+                        build_tool.package_public_release(info, "android", "release", bin_dir, root=root)
+
+
 if __name__ == "__main__":
     unittest.main()

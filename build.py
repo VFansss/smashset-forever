@@ -149,11 +149,21 @@ TARGET_SPECS: dict[str, TargetSpec] = {
         name="android",
         debug_preset="android-debug",
         release_preset="android-release",
-        binary_name="smashset-android.apk",
-        implemented=False,
-        pending_note="Android Gradle/SDL3 packaging is scheduled in docs/ROADMAP.md Phase A -> 3.",
+        binary_name="SmashSetForever.apk",
     ),
 }
+
+# Android (Gradle project in android/, see android/README.md).
+ANDROID_DIR = REPO_ROOT / "android"
+ANDROID_DEFAULT_ABIS = "arm64-v8a,armeabi-v7a,x86_64"
+# JDK feature releases the Android Gradle Plugin is known to work with; JDK 21 is the tested one.
+ANDROID_JDK_SUPPORTED = (17, 21)
+ANDROID_SIGNING_ENV = (
+    "SMASHSET_KEYSTORE_PATH",
+    "SMASHSET_KEYSTORE_PASSWORD",
+    "SMASHSET_KEY_ALIAS",
+    "SMASHSET_KEY_PASSWORD",
+)
 
 
 def load_project_info(path: pathlib.Path = PROJECT_INFO_PATH) -> ProjectInfo:
@@ -409,6 +419,75 @@ def find_emcc_executable() -> str | None:
     return None
 
 
+def find_android_sdk() -> pathlib.Path | None:
+    """Android SDK: ANDROID_HOME / ANDROID_SDK_ROOT, then the usual install locations."""
+    candidates: list[pathlib.Path] = []
+    for var in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        value = os.environ.get(var)
+        if value:
+            candidates.append(pathlib.Path(value))
+    home = pathlib.Path.home()
+    candidates.append(home / "tools" / "android-sdk")
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidates.append(pathlib.Path(local_app_data) / "Android" / "Sdk")
+    candidates.append(home / "Android" / "Sdk")
+    candidates.append(home / "Library" / "Android" / "sdk")
+    for candidate in candidates:
+        if (candidate / "platform-tools").is_dir() or (candidate / "cmdline-tools").is_dir():
+            return candidate
+    return None
+
+
+def jdk_feature_version(jdk_home: pathlib.Path) -> int | None:
+    """Feature release (e.g. 21) from a JDK's `release` file, or None when it is not a JDK."""
+    release = jdk_home / "release"
+    if not release.is_file():
+        return None
+    match = re.search(r'^JAVA_VERSION="(\d+)', release.read_text(encoding="utf-8", errors="replace"), re.M)
+    return int(match.group(1)) if match else None
+
+
+def find_android_jdk() -> pathlib.Path | None:
+    """JDK for Gradle: SMASHSET_ANDROID_JAVA_HOME, else JAVA_HOME or a common install of a supported JDK."""
+    explicit = os.environ.get("SMASHSET_ANDROID_JAVA_HOME")
+    if explicit:
+        return pathlib.Path(explicit)
+    candidates: list[pathlib.Path] = []
+    if os.environ.get("JAVA_HOME"):
+        candidates.append(pathlib.Path(os.environ["JAVA_HOME"]))
+    for parent in (
+        pathlib.Path("C:/Program Files/Microsoft"),
+        pathlib.Path("C:/Program Files/Eclipse Adoptium"),
+        pathlib.Path("C:/Program Files/Java"),
+        pathlib.Path("/usr/lib/jvm"),
+        pathlib.Path("/Library/Java/JavaVirtualMachines"),
+    ):
+        if parent.is_dir():
+            for child in sorted(parent.iterdir(), reverse=True):
+                candidates.append(child / "Contents" / "Home" if (child / "Contents" / "Home").is_dir() else child)
+    lo, hi = ANDROID_JDK_SUPPORTED
+    for candidate in candidates:
+        version = jdk_feature_version(candidate)
+        if version is not None and lo <= version <= hi:
+            return candidate
+    return None
+
+
+def android_apk_output(config: str, root: pathlib.Path = REPO_ROOT) -> pathlib.Path:
+    """APK written by Gradle for `config` (release is `-unsigned` without signing secrets)."""
+    out_dir = root / "android" / "app" / "build" / "outputs" / "apk" / config
+    signed = out_dir / f"app-{config}.apk"
+    unsigned = out_dir / f"app-{config}-unsigned.apk"
+    if config == "release" and not signed.is_file() and unsigned.is_file():
+        return unsigned
+    return signed
+
+
+def android_signing_configured() -> bool:
+    return all(os.environ.get(name) for name in ANDROID_SIGNING_ENV)
+
+
 def emsdk_toolchain_file(emsdk_root: pathlib.Path) -> pathlib.Path:
     return (
         emsdk_root
@@ -456,6 +535,15 @@ def check_target_host_compatibility(target: str) -> str | None:
     spec = TARGET_SPECS[target]
     if not spec.implemented:
         return spec.pending_note
+    if target == "android":
+        if find_android_sdk() is None:
+            return "Android SDK not found; install it per android/README.md or set ANDROID_HOME."
+        if find_android_jdk() is None:
+            return (
+                "No JDK 17-21 found for Gradle; install JDK 21 or set SMASHSET_ANDROID_JAVA_HOME "
+                "(see android/README.md)."
+            )
+        return None
     if target == "wasm":
         if find_emsdk_root() is None:
             return "Emscripten SDK (emsdk) not found; install per docs/WASM.md or set EMSDK."
@@ -804,6 +892,24 @@ def package_public_release(
     dist_dir.mkdir(parents=True, exist_ok=True)
 
     staged_files: list[tuple[pathlib.Path, str, bool]] = []
+    if target == "android":
+        # The APK is what players install, so it is published as-is (not zipped), next to the zips.
+        apk = binary_dir / spec.binary_name
+        if not apk.is_file():
+            raise BuildToolError(f"Expected built APK missing for packaging: {apk}")
+        if config == "release" and not android_signing_configured():
+            raise BuildToolError(
+                "Refusing to package an unsigned release APK (it cannot be installed); set "
+                + ", ".join(ANDROID_SIGNING_ENV)
+                + "."
+            )
+        assert_apk_is_asset_free(apk)
+        apk_out = root / "dist" / info.version / f"{info.slug}-{info.version}-android-{config}.apk"
+        apk_out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(apk, apk_out)
+        shutil.rmtree(dist_dir, ignore_errors=True)
+        print(f"[build.py] Packaged asset-free public release: {apk_out}")
+        return apk_out
     if target == "wasm":
         site_dir = binary_dir / "site"
         if not site_dir.is_dir():
@@ -854,6 +960,55 @@ def package_public_release(
     return zip_out
 
 
+def assert_apk_is_asset_free(apk: pathlib.Path) -> None:
+    """An APK is a zip: refuse to publish one that carries any original game file."""
+    with zipfile.ZipFile(apk) as zf:
+        for name in zf.namelist():
+            lower = pathlib.PurePosixPath(name.lower())
+            if lower.name in FORBIDDEN_PUBLIC_PACKAGE_NAMES or lower.suffix in FORBIDDEN_PUBLIC_PACKAGE_EXTS:
+                raise BuildToolError(f"Refusing to package APK containing non-public file: {name}")
+            if lower.suffix == ".zip" or "data/bmp" in lower.as_posix():
+                raise BuildToolError(f"Refusing to package APK containing game data: {name}")
+
+
+def run_android_build(
+    info: ProjectInfo,
+    config: str,
+    run_tests: bool,
+    abis: str | None = None,
+    root: pathlib.Path = REPO_ROOT,
+) -> pathlib.Path:
+    """Builds the APK with the Gradle wrapper and copies it to build/android-<config>/."""
+    sdk = find_android_sdk()
+    jdk = find_android_jdk()
+    assert sdk is not None and jdk is not None
+    env = os.environ.copy()
+    env["ANDROID_HOME"] = str(sdk)
+    env["JAVA_HOME"] = str(jdk)
+    variant = "Debug" if config == "debug" else "Release"
+    tasks = [f"assemble{variant}"]
+    if run_tests:
+        tasks.append(f"lint{variant}")
+    gradlew = root / "android" / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    cmd = [str(gradlew), *tasks, "--console=plain", f"-Psmashset.abis={abis or ANDROID_DEFAULT_ABIS}"]
+    if config == "release" and not android_signing_configured():
+        print(
+            "[build.py] Note: release signing secrets are not set; the release APK will be unsigned "
+            "(see android/README.md)."
+        )
+    run_cmd(cmd, cwd=root / "android", env=env)
+
+    built = android_apk_output(config, root)
+    if not built.is_file():
+        raise BuildToolError(f"Gradle finished but the APK is missing: {built}")
+    out_dir = root / "build" / f"android-{config}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_apk = out_dir / TARGET_SPECS["android"].binary_name
+    shutil.copy2(built, out_apk)
+    print(f"[build.py] Android APK ({info.version}, {config}): {out_apk.relative_to(root)}")
+    return out_dir
+
+
 def resolve_smoke_data_source(explicit: str | None, root: pathlib.Path = REPO_ROOT) -> pathlib.Path | None:
     if explicit is not None:
         candidate = pathlib.Path(explicit).resolve()
@@ -875,8 +1030,12 @@ def cmd_info(args: argparse.Namespace) -> int:
     emsdk_root = find_emsdk_root()
     tools_status = {
         name: shutil.which(name) or "<missing>"
-        for name in ("cmake", "ninja", "g++", "clang++", "emcc", "gradle")
+        for name in ("cmake", "ninja", "g++", "clang++", "emcc")
     }
+    android_sdk = find_android_sdk()
+    android_jdk = find_android_jdk()
+    tools_status["android-sdk"] = str(android_sdk) if android_sdk is not None else "<missing>"
+    tools_status["android-jdk"] = str(android_jdk) if android_jdk is not None else "<missing>"
     if tools_status["emcc"] == "<missing>":
         emcc_found = find_emcc_executable()
         if emcc_found is not None:
@@ -1082,6 +1241,7 @@ def build_single_target(
     do_package: bool,
     private_bundle: str | None,
     single_file: bool = False,
+    android_abis: str | None = None,
 ) -> None:
     if single_file and target != "wasm":
         raise BuildToolError("--single-file is only supported with '--target wasm'.")
@@ -1095,6 +1255,16 @@ def build_single_target(
             "--private-bundle cannot be combined with public --package; "
             f"{PRIVATE_BUILD_BANNER}."
         )
+
+    if target == "android":
+        if private_bundle:
+            raise BuildToolError("--private-bundle is not supported for the Android target.")
+        binary_dir = run_android_build(info, config, run_tests, abis=android_abis)
+        if run_smoke:
+            print("[build.py] Note: --smoke is skipped for android; run the APK on a device or emulator.")
+        if do_package:
+            package_public_release(info, target, config, binary_dir)
+        return
 
     emsdk_root = find_emsdk_root() if target == "wasm" else None
     cmd_env = emsdk_subprocess_env(emsdk_root) if emsdk_root is not None else None
@@ -1257,7 +1427,7 @@ def run_smoke_check(
     run_cmd(cmd)
 
 
-PROFILE_STEP_KEYS = {"target", "config", "test", "smoke", "package", "single_file"}
+PROFILE_STEP_KEYS = {"target", "config", "test", "smoke", "package", "single_file", "abis"}
 
 
 @dataclass(frozen=True)
@@ -1268,6 +1438,7 @@ class ProfileStep:
     smoke: bool = False
     package: bool = False
     single_file: bool = False
+    abis: str | None = None
 
 
 def load_build_profiles(path: pathlib.Path = BUILD_PROFILES_PATH) -> dict[str, tuple[str, list[ProfileStep]]]:
@@ -1301,6 +1472,9 @@ def load_build_profiles(path: pathlib.Path = BUILD_PROFILES_PATH) -> dict[str, t
             single_file = bool(step.get("single_file", False))
             if single_file and target != "wasm":
                 raise BuildToolError(f"Profile '{name}' step {idx}: single_file requires target 'wasm'.")
+            abis = step.get("abis")
+            if abis is not None and target != "android":
+                raise BuildToolError(f"Profile '{name}' step {idx}: abis requires target 'android'.")
             steps.append(
                 ProfileStep(
                     target=target,
@@ -1309,6 +1483,7 @@ def load_build_profiles(path: pathlib.Path = BUILD_PROFILES_PATH) -> dict[str, t
                     smoke=bool(step.get("smoke", False)),
                     package=bool(step.get("package", False)),
                     single_file=single_file,
+                    abis=str(abis) if abis is not None else None,
                 )
             )
         result[name] = (str(body.get("description", "")), steps)
@@ -1335,6 +1510,7 @@ def run_build_profile(info: ProjectInfo, name: str, path: pathlib.Path = BUILD_P
             do_package=step.package,
             private_bundle=None,
             single_file=step.single_file,
+            android_abis=step.abis,
         )
         built += 1
     if built == 0:
@@ -1344,10 +1520,12 @@ def run_build_profile(info: ProjectInfo, name: str, path: pathlib.Path = BUILD_P
 
 def cmd_profiles(_args: argparse.Namespace) -> int:
     for name, (desc, steps) in load_build_profiles().items():
-        print(f"{name:<10} {desc}")
+        print(f"{name:<15} {desc}")
         for step in steps:
             flags = [k for k in ("test", "smoke", "package", "single_file") if getattr(step, k)]
-            print(f"           - {step.target}-{step.config}" + (f" [{', '.join(flags)}]" if flags else ""))
+            if step.abis:
+                flags.append(f"abis={step.abis}")
+            print(f"{'':<15} - {step.target}-{step.config}" + (f" [{', '.join(flags)}]" if flags else ""))
     return 0
 
 
@@ -1386,6 +1564,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                 do_package=args.package,
                 private_bundle=args.private_bundle,
                 single_file=use_single_file,
+                android_abis=getattr(args, "android_abis", None),
             )
             built_count += 1
     if is_all and built_count == 0:
@@ -1760,6 +1939,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--single-file",
         action="store_true",
         help="For wasm only: bundle WASM/JS/CSS into a single offline HTML file (-sSINGLE_FILE=1).",
+    )
+    p_build.add_argument(
+        "--android-abis",
+        metavar="ABIS",
+        help=f"For android only: comma-separated ABIs (default: {ANDROID_DEFAULT_ABIS}; e.g. x86_64 for the emulator).",
     )
     p_build.add_argument(
         "--profile",
