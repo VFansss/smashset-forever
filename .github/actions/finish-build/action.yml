@@ -1,0 +1,42 @@
+name: Finish SmashSet Forever build
+description: Saves the ccache and dependency-source caches restored by ./.github/actions/setup-build. Run it as the last step of a successful job.
+
+runs:
+  using: composite
+  steps:
+    - name: ccache statistics
+      shell: bash
+      run: ccache --show-stats || true
+
+    - name: Save ccache
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ runner.os }}-${{ env.SMASHSET_CACHE_FLAVOUR }}-${{ github.sha }}
+
+    # Seed the dependency cache from what FetchContent cloned in this job (only the *-src trees).
+    - name: Collect dependency sources
+      id: collect-deps
+      shell: bash
+      run: |
+        dest="$RUNNER_TEMP/deps-src"
+        if [[ -f "$dest/sdl3-src/CMakeLists.txt" && -f "$dest/tinysoundfont-src/tsf.h" ]]; then
+          echo "fresh=false" >> "$GITHUB_OUTPUT"; exit 0
+        fi
+        mkdir -p "$dest"
+        for dep in sdl3 tinysoundfont; do
+          src="$(ls -d build/*/_deps/${dep}-src 2>/dev/null | head -n 1 || true)"
+          if [[ -n "$src" && ! -e "$dest/${dep}-src" ]]; then
+            cp -R "$src" "$dest/${dep}-src"
+            rm -rf "$dest/${dep}-src/.git"
+          fi
+        done
+        echo "fresh=true" >> "$GITHUB_OUTPUT"
+
+    - name: Save dependency sources
+      if: steps.collect-deps.outputs.fresh == 'true'
+      uses: actions/cache/save@v4
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/deps-src
+        key: deps-src-${{ hashFiles('CMakeLists.txt') }}

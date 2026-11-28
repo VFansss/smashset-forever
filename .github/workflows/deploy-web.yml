@@ -27,6 +27,7 @@ jobs:
         run: python build.py build --profile ci-web
       - name: Verify asset-free site contents
         run: bash .github/scripts/verify-site.sh build/wasm-release/site
+      - uses: ./.github/actions/finish-build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/wasm-release/site

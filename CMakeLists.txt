@@ -91,6 +91,18 @@ endfunction()
 
 include(FetchContent)
 
+# CI build cache: when SMASHSET_DEPS_SRC_DIR points at already-downloaded dependency sources (restored from
+# the GitHub Actions cache), use them instead of cloning. Unset locally, so local builds are unchanged.
+if(DEFINED ENV{SMASHSET_DEPS_SRC_DIR})
+    file(TO_CMAKE_PATH "$ENV{SMASHSET_DEPS_SRC_DIR}" _smashset_deps)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_SDL3 AND EXISTS "${_smashset_deps}/sdl3-src/CMakeLists.txt")
+        set(FETCHCONTENT_SOURCE_DIR_SDL3 "${_smashset_deps}/sdl3-src")
+    endif()
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_TINYSOUNDFONT AND EXISTS "${_smashset_deps}/tinysoundfont-src/tsf.h")
+        set(FETCHCONTENT_SOURCE_DIR_TINYSOUNDFONT "${_smashset_deps}/tinysoundfont-src")
+    endif()
+endif()
+
 FetchContent_Declare(
     TinySoundFont
     GIT_REPOSITORY https://github.com/schellingb/TinySoundFont.git

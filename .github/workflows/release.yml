@@ -60,6 +60,7 @@ jobs:
           emsdk: ${{ matrix.emsdk }}
       - name: Build asset-free packages (profile release)
         run: python build.py build --profile release
+      - uses: ./.github/actions/finish-build
       - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ runner.os }}
