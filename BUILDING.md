@@ -13,6 +13,8 @@ Everything below is for developers. Players only need the [How to Play](README.m
   package list used by CI is in [`.github/actions/setup-build/action.yml`](.github/actions/setup-build/action.yml).
 - **macOS**: Xcode command-line tools (Apple Clang) + `brew install cmake ninja`.
 - **Web (WASM)**: Emscripten SDK; see [`docs/WASM.md`](docs/WASM.md). CI pins Emscripten `7.0.1`.
+- **Android**: JDK 21 + Android SDK command-line tools, NDK `29.0.14206865`, CMake `4.1.2`, all installable
+  from the command line (no Android Studio); see [`android/README.md`](android/README.md).
 
 ## Build orchestrator (`build.py`) — recommended
 
@@ -33,6 +35,9 @@ and only build what they need:
 | `dev-web` | Local browser testing | Multi-file WASM release |
 | `ci-test` | CI on every push/PR | Host release + unit tests |
 | `ci-web` | CI GitHub Pages deploy | Multi-file WASM release |
+| `dev-android` | Local Android loop | Debug APK for the x86_64 emulator |
+| `ci-android` | CI on every push/PR | Debug APK (arm64-v8a, x86_64) + Android lint |
+| `release-android` | Tagged releases | Signed release APK, all ABIs (needs the signing secrets) |
 | `release` | Tagged releases | Asset-free packages for every target buildable on the host |
 
 Steps whose target cannot be built on the current host are skipped with a notice. Add or edit profiles in the JSON file.
@@ -41,7 +46,7 @@ Steps whose target cannot be built on the current host are skipped with a notice
 
 ```powershell
 py build.py info                                  # version, links, toolchain detection
-py build.py build -t win -c both --test           # target: win|linux|macos|wasm|all, config: debug|release|both
+py build.py build -t win -c both --test           # target: win|linux|macos|wasm|android|all, config: debug|release|both
 py build.py build -t win -c release --test --smoke --package
 py build.py test                                  # build + CTest
 py build.py smoke                                 # 30-frame SDL3 smoke run (needs local original assets)
@@ -57,9 +62,20 @@ py build.py serve -c release --port 8080          # http://127.0.0.1:8080/
 py build.py build -t wasm -c release --single-file   # -> build\wasm-release-singlefile\site\index.html
 ```
 
+### Android
+
+```powershell
+py build.py build --profile dev-android                       # -> build\android-debug\SmashSetForever.apk (x86_64)
+py build.py build -t android -c debug --android-abis arm64-v8a  # phones and handhelds
+py build.py build -t android -c release --test                # release APK + Android lint
+```
+
+Toolchain setup, the emulator, installing on a device and release signing: [`android/README.md`](android/README.md).
+
 ### Packaging & private builds
 
-- `--package` writes **asset-free** distributable zips to `dist/<version>/`.
+- `--package` writes **asset-free** distributable zips to `dist/<version>/` (Android: the signed `.apk` itself;
+  unsigned release APKs and APKs containing original game files are refused).
 - `--private-bundle <dir|zip>` creates a personal build with your own game data embedded, strictly inside gitignored
   `build/private/` (marked `PRIVATE BUILD — DO NOT REDISTRIBUTE`; refused by `--package`). See [`docs/ASSETS.md`](docs/ASSETS.md).
 

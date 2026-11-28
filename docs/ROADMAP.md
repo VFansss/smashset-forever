@@ -80,7 +80,15 @@
 
 ### 3 - Android
 
-- [ ] Add Android SDL3 packaging (`android/`), `SAF` file picker / first-run `.zip` import with info links, and touch/controller mapping.
+- [x] Android SDL3 packaging in `android/` (Gradle wrapper + AGP, minSdk 29 / Android 10, `libmain.so` with SDL3
+  linked statically, 16 KB page aligned), version and links from `config/project_info.json`.
+- [x] First-run `.zip` import through the system file picker (no storage permission), with the download links
+  and a "Change game files" launcher shortcut.
+- [x] Touch controls in the 16:9 side bands and the Android controller layout (B confirm, A back, X/Y + direction
+  for Key Items 1-8), hidden VS and Full Screen, saves flushed when the app goes to the background.
+- [x] `build.py -t android`, CI job (debug APK artifact + lint), signed release APK attached to tagged releases.
+- [ ] Verify on the emulator and on real devices (phone, Retroid Pocket), then make the CI job required.
+- [ ] Two-player VS on Android; shoulder buttons / triggers; adaptive launcher icon.
 
 ## Phase B — CI/CD, Web Hosting & Releases
 

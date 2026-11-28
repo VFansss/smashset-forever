@@ -1,9 +1,125 @@
-# Android Packaging & Shell (Phase A-3)
+# SmashSet Forever — Android
 
-This directory is reserved for the **Android** SDL3 build and Kotlin/Java launcher of **SmashSet Forever**.
+The Android app (ROADMAP Phase A-3): the shared C++20 engine and SDL3, packaged with Gradle. It needs
+Android 10 (API 29) or newer and runs on phones, tablets and Android handhelds (e.g. Retroid Pocket).
 
-Planned responsibilities (`docs/ROADMAP.md` Phase A -> `3 - Android`):
-- Gradle / NDK bridge wrapping the shared CMake core (`smashset_core` + `smashset_platform` + SDL3)
-- Metadata synchronization from `config/project_info.json` (`versionName`, `versionCode`, curated original-archive links)
-- Storage Access Framework (SAF) folder or `SmashSet.zip` importer on first run
-- Touch overlay + hardware gamepad routing
+| Piece | Where |
+| :--- | :--- |
+| Native engine (`libmain.so`, SDL3 linked statically) | the repository's [`CMakeLists.txt`](../CMakeLists.txt), built by the Android Gradle Plugin |
+| SDL3 Java glue (`org.libsdl.app`, vendored from SDL `release-3.4.20`) | `app/src/main/java/org/libsdl/app/` |
+| First-run screen, game activity | `app/src/main/java/io/github/vfansss/smashsetforever/` |
+| Version, download links | [`config/project_info.json`](../config/project_info.json) (read at build time) |
+
+## What players see
+
+1. **First run**: a screen asks for the original game `.zip` (system file picker, no storage permission) and
+   lists the download links from `project_info.json`; tapping one opens the browser. The archive is checked
+   (`Data/BMP/Palette` at its root or in one top-level folder) and copied into app storage
+   (`files/game/SmashSet.zip`). Nothing is extracted or uploaded.
+2. **Later runs** go straight to the game. To pick another archive, long-press the app icon and choose
+   **Change game files**.
+3. **Saves** use the original formats in app storage (`files/Save/`), are flushed whenever the app goes to the
+   background, and are included in Android backup (the game archive is not).
+4. **Not on Android (yet)**: VS mode and `OPTION -> Full Screen` are hidden (the app is always full screen).
+
+### Controls
+
+The 4:3 picture is letterboxed; on wide screens the side bands hold the touch controls. They hide while a
+physical controller or keyboard is used and come back on the next touch.
+
+| Action | Touch | Controller (by button label) |
+| :--- | :--- | :--- |
+| Move paddle / menu cursor | Left band: **▲** / **▼** (slide between them) | D-pad / left stick |
+| Forward: confirm, open the aim sight | Right band, bottom: **▶** | **B** |
+| Back: menus back, pause menu | Right band, middle: **✕** (or the system Back) | **A** (or the system Back) |
+| Key Items 1–4 | Left band, top: hold **1-4** and drag Up/Right/Down/Left | Hold **X** + Up/Right/Down/Left |
+| Key Items 5–8 | Right band, top: hold **5-8** and drag Up/Right/Down/Left | Hold **Y** + Up/Right/Down/Left |
+| Pause / language | — | **START** / **SELECT** |
+
+In KEY-ITEM the same item gestures assign the selected item to slots 1–8. Shoulder buttons and triggers are
+not used yet.
+
+## Development setup (command line only, no Android Studio)
+
+Everything installs per user, without administrator rights. Sizes are approximate.
+
+| Component | Version | Install | Size |
+| :--- | :--- | :--- | :--- |
+| JDK | 21 (17–21 work) | e.g. Microsoft Build of OpenJDK 21 / Temurin 21. JDK 25 is too new for this Gradle setup | 300 MB |
+| Android command-line tools | latest | zip from <https://developer.android.com/studio#command-line-tools-only>, unpacked to `<sdk>/cmdline-tools/latest/` | 150 MB |
+| Platform tools (`adb`) | latest | `sdkmanager --install platform-tools` | 15 MB |
+| SDK platform | `android-37.0` | `sdkmanager --install platforms/android-37.0` | 70 MB |
+| NDK | `29.0.14206865` | `sdkmanager --install ndk/29.0.14206865` | 2.5 GB |
+| CMake | `4.1.2` | `sdkmanager --install cmake/4.1.2` | 70 MB |
+| Gradle | `9.8.2` | nothing: the committed wrapper downloads it (checksum-pinned) | 150 MB + caches |
+| Emulator + Android 10 image (optional) | latest / `android-29;default;x86_64` | `sdkmanager --install emulator system-images/android-29/default/x86_64` | 2 GB + AVD |
+
+Recent `sdkmanager` versions take package paths with `/` (older ones with `;`). The Android Gradle Plugin also
+installs a missing NDK, CMake or platform by itself when the licenses are accepted.
+
+On Windows (PowerShell), with the SDK in `%USERPROFILE%\tools\android-sdk` (where `build.py` looks first):
+
+```powershell
+$sdk = "$env:USERPROFILE\tools\android-sdk"
+# 1. unpack commandlinetools-win-*_latest.zip so that $sdk\cmdline-tools\latest\bin\sdkmanager.bat exists
+# 2. use JDK 21 for the SDK tools in this shell and install the packages
+$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot"
+& "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" --licenses
+& "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" --install platform-tools platforms/android-37.0 ndk/29.0.14206865 cmake/4.1.2
+[Environment]::SetEnvironmentVariable("ANDROID_HOME", $sdk, "User")
+```
+
+`build.py` finds the SDK through `ANDROID_HOME` / `ANDROID_SDK_ROOT` or the usual locations, and a JDK 17–21
+through `SMASHSET_ANDROID_JAVA_HOME`, `JAVA_HOME` or the usual install folders, so a different default
+`JAVA_HOME` (e.g. JDK 25 for Ghidra) can stay as it is. Check with `py build.py info`.
+
+## Building
+
+```powershell
+py build.py build --profile dev-android                 # debug APK for the x86_64 emulator
+py build.py build -t android -c debug                   # debug APK, all ABIs (arm64-v8a, armeabi-v7a, x86_64)
+py build.py build -t android -c debug --android-abis arm64-v8a   # phones/handhelds only (faster)
+py build.py build -t android -c release --test          # release APK + Android lint
+```
+
+The APK is copied to `build/android-<config>/SmashSetForever.apk`. Debug builds install next to release
+builds (`io.github.vfansss.smashsetforever.debug`). Gradle can also be used directly from `android/`
+(`.\gradlew.bat assembleDebug -Psmashset.abis=x86_64`).
+
+## Running
+
+On a phone or handheld, enable **Developer options -> USB debugging** (or **Wireless debugging** on
+Android 11+, then `adb pair <ip>:<port>`), and:
+
+```powershell
+adb install -r build\android-debug\SmashSetForever.apk
+adb logcat -s SmashSet SDL   # engine log ([smashset] ...) and SDL messages
+```
+
+The emulator needs CPU virtualization: on Windows enable the **Windows Hypervisor Platform** feature (admin,
+then reboot):
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform   # elevated PowerShell
+```
+
+```powershell
+avdmanager create avd -n smashset-api29 -k "system-images;android-29;default;x86_64" -d pixel_6
+emulator -avd smashset-api29
+```
+
+## Release signing
+
+Release APKs must always be signed with the same key, or installed copies can no longer be updated. The key
+is never in Git. Gradle reads it from the environment (or the same names as Gradle properties):
+
+| Variable | Gradle property |
+| :--- | :--- |
+| `SMASHSET_KEYSTORE_PATH` | `smashset.keystore.path` |
+| `SMASHSET_KEYSTORE_PASSWORD` | `smashset.keystore.password` |
+| `SMASHSET_KEY_ALIAS` | `smashset.key.alias` |
+| `SMASHSET_KEY_PASSWORD` | `smashset.key.password` |
+
+Without them, release builds are unsigned and `--package` refuses them. The tag-driven release workflow uses
+the repository secrets `SMASHSET_KEYSTORE_BASE64` (the keystore, base64), `SMASHSET_KEYSTORE_PASSWORD`,
+`SMASHSET_KEY_ALIAS` and `SMASHSET_KEY_PASSWORD`; until they exist, releases are published without an APK.
