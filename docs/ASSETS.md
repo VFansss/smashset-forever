@@ -9,7 +9,7 @@
 <!-- BEGIN:AUTO_PROJECT_META -->
 | Field | Value |
 | :--- | :--- |
-| **Version** | `1.0.0` |
+| **Version** | `1.0.1` |
 | **License** | `AGPL-3.0-only` |
 | **Target Original** | *SmashSet* v2.3 (2000-2003, 2ndGAME) |
 | **Repository** | <https://github.com/VFansss/smashset-forever> |
