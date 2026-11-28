@@ -127,7 +127,16 @@ Useful CLI options:
 - **[GNU Unifont JP](https://ftp.gnu.org/gnu/unifont/unifont-16.0.04/)** (`16.0.04`, Roman Czyborra, Paul Hardy, GNU Project / Unifoundry, **SIL OFL 1.1** / **GPL-2.0-or-later** w/ Font Embedding Exception) — Cross-platform JIS X 0208, Latin, and Italian bitmap glyph coverage for non-Windows targets.
 - **[GeneralUser GS](https://www.schristiancollins.com/generaluser)** (`v2.0.3`, S. Christian Collins, **GeneralUser GS License v2.0**) — Free Roland GS-compatible SoundFont bank matching *SmashSet*'s Roland Sound Canvas SC-88VL MIDI arrangement, fetched automatically on demand and cached in browser IndexedDB on WebAssembly (never bundled in Git or public `dist/` releases).
 
+
+### Development tools
+
+These tools are not part of the game, but SmashSet Forever owes them a lot:
+
+- **[REA](https://github.com/morluto/rea)** (`rea-agents`, **MIT License**) — Reverse engineering CLI and MCP server used, alongside Ghidra, to study `SmashSet.exe` and write the behavioral specifications in [`docs/re/`](docs/re/).
+- **[Impeccable](https://github.com/pbakaus/impeccable)** (Paul Bakaus, **Apache License 2.0**) — Design skill and anti-"AI slop" detector used to design and review the web portal ([`web/PRODUCT.md`](web/PRODUCT.md), [`web/DESIGN.md`](web/DESIGN.md)).
+
 ---
+
 
 ## Documentation
 

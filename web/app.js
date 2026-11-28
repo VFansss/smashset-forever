@@ -49,27 +49,98 @@
     consoleLog: document.getElementById("console-log"),
     tickCounter: document.getElementById("tick-counter"),
     canvas: document.getElementById("canvas"),
+    stage: document.getElementById("stage"),
+    readyOverlay: document.getElementById("ready-overlay"),
+    readyArchive: document.getElementById("ready-archive"),
+    playControl: document.getElementById("play-control"),
+    btnStartLabel: document.getElementById("btn-start-label"),
+    playReason: document.getElementById("play-reason"),
+    savesHint: document.getElementById("saves-hint"),
+    tabs: Array.from(document.querySelectorAll('.tabs [role="tab"]')),
+    startFullscreen: document.getElementById("start-fullscreen"),
+    repoLink: document.getElementById("repo-link"),
+    stepDrop: document.getElementById("step-drop"),
+    setupSlot: document.querySelector('[data-slot="setup"]'),
+    readySlot: document.querySelector('[data-slot="ready"]'),
   };
+
+  const PREF_FULLSCREEN = "smashset-forever.startFullscreen";
 
   let wasmModule = null;
   let gameRunning = false;
   let gameExited = false;
   let selectedZipName = "";
   let selectedZipBytes = null;
+  let zipFromCache = false;
   let cachedSoundfontBytes = null;
   let soundfontState = "fallback";
   let telemetryTimer = null;
 
-  function setStatus(text, ready = false) {
+  // Engine status is shown only while loading or when something is wrong; "ready" stays quiet.
+  function setStatus(text, tone = "neutral") {
     dom.statusPill.textContent = text;
-    dom.statusPill.classList.toggle("pill-ready", ready);
+    dom.statusPill.classList.toggle("hidden", tone === "ready");
+    dom.statusPill.classList.toggle("is-error", tone === "error");
   }
 
-  function setMidiPill(text, ready = false) {
+  function setMidiPill(text) {
     if (!dom.midiPill) return;
     dom.midiPill.textContent = text;
-    dom.midiPill.classList.toggle("pill-ready", ready);
-    dom.midiPill.classList.toggle("pill-muted", !ready);
+  }
+
+  function readPref(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function writePref(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Storage can be blocked (private mode); the checkbox still works for this visit.
+    }
+  }
+
+  function formatSize(bytes) {
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function isPrivateBundle() {
+    return wasmModule !== null && wasmModule._smashset_web_is_private_bundle() === 1;
+  }
+
+  // Picks which stage panel is visible: first-visit steps, returning "just play", running, or exited.
+  function renderStage() {
+    let state;
+    if (gameExited) state = "exited";
+    else if (gameRunning) state = "running";
+    else if ((selectedZipBytes !== null && zipFromCache) || (isPrivateBundle() && selectedZipBytes === null))
+      state = "ready";
+    else state = "setup";
+
+    dom.stage.dataset.state = state;
+    dom.overlay.classList.toggle("hidden", state !== "setup");
+    dom.readyOverlay.classList.toggle("hidden", state !== "ready");
+    dom.exitOverlay.classList.toggle("hidden", state !== "exited");
+
+    const slot = state === "ready" ? dom.readySlot : dom.setupSlot;
+    if (dom.playControl.parentElement !== slot) slot.appendChild(dom.playControl);
+
+    const hasZip = selectedZipBytes !== null;
+    dom.stepDrop.classList.toggle("is-done", hasZip);
+    dom.dropzone.classList.toggle("has-file", hasZip);
+    dom.btnClearZip.classList.toggle("hidden", !(hasZip && zipFromCache));
+    // Save export/import reads the game's storage, which only exists while it runs.
+    if (dom.savesHint) dom.savesHint.classList.toggle("hidden", state === "running");
+    if (state === "ready") {
+      dom.readyArchive.textContent = hasZip
+        ? `${selectedZipName} · ${formatSize(selectedZipBytes.byteLength)} · stored in this browser`
+        : "Built-in private bundle";
+    }
   }
 
   function isValidSf2Bytes(rawBytes) {
@@ -262,7 +333,7 @@
       if (rc === 1) {
         soundfontState = "loaded";
         cachedSoundfontBytes = null;
-        setMidiPill("MIDI: Roland GS (SF2)", true);
+        setMidiPill("Music: Roland GS SoundFont");
         return true;
       }
     } catch (err) {
@@ -296,7 +367,7 @@
         const pct = Math.min(99, Math.floor((received * 100) / totalBytes));
         if (pct !== lastPct) {
           lastPct = pct;
-          setMidiPill(`MIDI: GS SF2 ${pct}%`, false);
+          setMidiPill(`Music: downloading SoundFont ${pct}%`);
         }
       }
     }
@@ -315,7 +386,7 @@
     if (cached) {
       cachedSoundfontBytes = cached;
       soundfontState = "cached";
-      setMidiPill("MIDI: GS SF2 (cached)", true);
+      setMidiPill("Music: Roland GS SoundFont (cached)");
       if (gameRunning && wasmModule && !gameExited) {
         stageAndApplySoundfontToWasm(cached);
       }
@@ -324,14 +395,14 @@
 
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       soundfontState = "fallback";
-      setMidiPill("MIDI: Built-in", false);
+      setMidiPill("Music: built-in synth");
       appendLog("[web] Browser offline; using built-in 64-voice synth.");
       return;
     }
 
     try {
       soundfontState = "fetching";
-      setMidiPill("MIDI: GS SF2 0%", false);
+      setMidiPill("Music: downloading SoundFont 0%");
       const bytes = await fetchSoundfontWithProgress(DEFAULT_SOUNDFONT_URL);
       if (!isValidSf2Bytes(bytes)) {
         throw new Error("Invalid SoundFont header");
@@ -342,11 +413,11 @@
       } else if (!gameExited) {
         cachedSoundfontBytes = bytes;
         soundfontState = "ready";
-        setMidiPill("MIDI: GS SF2 (ready)", true);
+        setMidiPill("Music: Roland GS SoundFont");
       }
     } catch {
       soundfontState = "fallback";
-      setMidiPill("MIDI: Built-in", false);
+      setMidiPill("Music: built-in synth");
       appendLog("[web] Roland GS SoundFont fetch skipped/offline; using built-in 64-voice synth.");
     }
   }
@@ -424,45 +495,53 @@
         if (!resp.ok) return;
         meta = await resp.json();
       }
-      if (meta.name) dom.title.textContent = meta.name;
-      if (meta.version) dom.versionBadge.textContent = `v${meta.version}`;
+      if (meta.version) dom.versionBadge.textContent = meta.version;
       if (meta.license) dom.licenseBadge.textContent = meta.license;
 
       const links = Array.isArray(meta.links) ? meta.links : [];
       const downloads = links.filter((l) => l.type === "download");
-      const others = links.filter((l) => l.type !== "download");
+      const repo = links.find((l) => l.type === "repository");
+      const others = links.filter((l) => l.type !== "download" && l.type !== "repository");
+      if (repo && repo.url) dom.repoLink.href = repo.url;
 
-      dom.downloadLinksList.innerHTML = "";
-      for (const link of downloads) {
-        const li = document.createElement("li");
+      const makeLink = (link) => {
         const a = document.createElement("a");
         a.href = link.url;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
-        a.textContent = link.name;
-        li.appendChild(a);
+        return a;
+      };
+
+      dom.downloadLinksList.replaceChildren();
+      for (const link of downloads) {
+        const li = document.createElement("li");
+        const a = makeLink(link);
+        a.className = "download-link";
+        a.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>';
+        const label = document.createElement("span");
+        label.textContent = link.name;
         if (link.note) {
-          li.appendChild(document.createTextNode(` — ${link.note}`));
+          const note = document.createElement("small");
+          note.textContent = link.note;
+          label.appendChild(note);
         }
+        a.appendChild(label);
+        li.appendChild(a);
         dom.downloadLinksList.appendChild(li);
       }
       if (downloads.length === 0) {
-        dom.downloadLinksList.innerHTML = "<li>No download links configured.</li>";
+        const li = document.createElement("li");
+        li.className = "muted";
+        li.textContent = "No download link is configured for this build.";
+        dom.downloadLinksList.appendChild(li);
       }
 
-      dom.projectLinksList.innerHTML = "";
+      dom.projectLinksList.replaceChildren();
       for (const link of others) {
-        const span = document.createElement("span");
-        const tag = document.createElement("strong");
-        tag.textContent = `[${link.type}] `;
-        const a = document.createElement("a");
-        a.href = link.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
+        const a = makeLink(link);
         a.textContent = link.name;
-        span.appendChild(tag);
-        span.appendChild(a);
-        dom.projectLinksList.appendChild(span);
+        if (link.note) a.title = link.note;
+        dom.projectLinksList.appendChild(a);
       }
     } catch (err) {
       appendLog(`[web] Failed to load project_info.json: ${err}`);
@@ -471,33 +550,50 @@
 
   function refreshLaunchButtons() {
     const ready = wasmModule !== null && !gameRunning;
-    const isPrivate = wasmModule !== null && wasmModule._smashset_web_is_private_bundle() === 1;
+    const isPrivate = isPrivateBundle();
     dom.btnStart.disabled = !ready || (!isPrivate && selectedZipBytes === null);
-    dom.btnStart.textContent =
-      isPrivate && selectedZipBytes === null ? "Start Built-in Private Bundle" : "Start Game";
+    dom.btnStartLabel.textContent =
+      wasmModule === null ? "Loading…" : isPrivate && selectedZipBytes === null ? "Play private bundle" : "Play";
     dom.btnStartDiagnostic.disabled = !ready;
+    dom.playReason.textContent = !dom.btnStart.disabled
+      ? ""
+      : wasmModule === null
+        ? "Loading the game engine…"
+        : selectedZipBytes === null && !isPrivate
+          ? "Drop the zip in step 2 first."
+          : "";
+    renderStage();
   }
 
   async function acceptZipFile(file) {
     if (!file) return;
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
+    if (!/\.zip$/i.test(file.name)) {
+      dom.zipStatus.textContent = `"${file.name}" is not a .zip file. Drop the SmashSet zip you downloaded.`;
+      return;
+    }
+    let bytes;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch (err) {
+      dom.zipStatus.textContent = `Could not read "${file.name}". Try choosing it again.`;
+      appendLog(`[web] Failed to read ZIP: ${err}`);
+      return;
+    }
     selectedZipName = file.name;
     selectedZipBytes = bytes;
-    const kb = (bytes.byteLength / 1024).toFixed(1);
-    dom.zipStatus.textContent = `Ready: ${file.name} (${kb} KB)`;
+    zipFromCache = false;
+    dom.zipStatus.textContent = `${file.name} · ${formatSize(bytes.byteLength)} · ready`;
     if (dom.rememberZip.checked) {
       await saveCachedZip(file.name, bytes);
-      dom.btnClearZip.classList.remove("hidden");
     }
     refreshLaunchButtons();
+    if (!dom.btnStart.disabled) dom.btnStart.focus();
   }
 
   function startRuntime(useZipBytes) {
     if (!wasmModule || gameRunning || gameExited) return;
     gameRunning = true;
-    dom.overlay.classList.add("hidden");
-    if (dom.exitOverlay) dom.exitOverlay.classList.add("hidden");
+    renderStage();
     dom.btnFullscreen.disabled = false;
     dom.btnExportSaves.disabled = false;
     dom.btnImportSaves.disabled = false;
@@ -524,18 +620,18 @@
       }
     }
 
-    setStatus("Running", true);
+    setStatus("Playing", "ready");
     dom.canvas.focus();
     try {
       wasmModule.callMain(argv);
     } catch (err) {
       appendLog(`[web] callMain exception: ${err}`);
-      setStatus("Stopped", false);
+      setStatus("The game stopped with an error. See the runtime log below.", "error");
     } finally {
       if (wasmModule._smashset_web_has_soundfont() === 1) {
         soundfontState = "loaded";
         cachedSoundfontBytes = null;
-        setMidiPill("MIDI: Roland GS (SF2)", true);
+        setMidiPill("Music: Roland GS SoundFont");
       }
     }
 
@@ -573,21 +669,50 @@
       // Ignore sync errors after runtime teardown.
     }
 
-    setStatus("Exited", false);
-    dom.overlay.classList.add("hidden");
-    if (dom.exitOverlay) {
-      dom.exitOverlay.classList.remove("hidden");
-    }
+    setStatus("Game closed, progress saved");
+    renderStage();
+    dom.btnReload.focus();
     appendLog("[web] Game exited cleanly.");
   }
 
   function updateGamepadPill() {
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
-    dom.gamepadPill.textContent = pads.length > 0 ? `Gamepad: ${pads.length} connected` : "Gamepad: None";
-    dom.gamepadPill.classList.toggle("pill-ready", pads.length > 0);
+    dom.gamepadPill.textContent =
+      pads.length === 0 ? "No gamepad" : pads.length === 1 ? "1 gamepad connected" : `${pads.length} gamepads connected`;
+  }
+
+  // Saves section tabs (WAI-ARIA tabs pattern: click, Left/Right/Home/End, automatic activation).
+  function selectTab(tab, focus = false) {
+    for (const t of dom.tabs) {
+      const selected = t === tab;
+      t.setAttribute("aria-selected", selected ? "true" : "false");
+      t.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !selected;
+    }
+    if (focus) tab.focus();
+  }
+
+  function bindTabs() {
+    dom.tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (ev) => {
+        const last = dom.tabs.length - 1;
+        let next = null;
+        if (ev.key === "ArrowRight") next = i === last ? 0 : i + 1;
+        else if (ev.key === "ArrowLeft") next = i === 0 ? last : i - 1;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = last;
+        if (next !== null) {
+          ev.preventDefault();
+          selectTab(dom.tabs[next], true);
+        }
+      });
+    });
   }
 
   function bindUiEvents() {
+    bindTabs();
     dom.dropzone.addEventListener("click", () => dom.zipInput.click());
     dom.dropzone.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" || ev.key === " ") {
@@ -617,15 +742,24 @@
       await clearCachedZip();
       selectedZipName = "";
       selectedZipBytes = null;
+      zipFromCache = false;
       dom.zipInput.value = "";
-      dom.zipStatus.textContent = "Saved browser archive cleared.";
-      dom.btnClearZip.classList.add("hidden");
+      dom.zipStatus.textContent = "Removed from this browser. Your saves are kept.";
       refreshLaunchButtons();
+      dom.dropzone.focus();
+    });
+
+    dom.startFullscreen.checked = readPref(PREF_FULLSCREEN) === "1";
+    dom.startFullscreen.addEventListener("change", () => {
+      writePref(PREF_FULLSCREEN, dom.startFullscreen.checked ? "1" : "0");
     });
 
     dom.btnStart.addEventListener("click", () => {
-      const isPrivate = wasmModule && wasmModule._smashset_web_is_private_bundle() === 1;
-      startRuntime(selectedZipBytes !== null || !isPrivate);
+      // Must run inside the click: browsers only grant full screen during a user gesture.
+      if (dom.startFullscreen.checked && dom.stage.requestFullscreen) {
+        dom.stage.requestFullscreen().catch(() => {});
+      }
+      startRuntime(selectedZipBytes !== null || !isPrivateBundle());
     });
     dom.btnStartDiagnostic.addEventListener("click", () => startRuntime(false));
 
@@ -635,7 +769,7 @@
       } else {
         // Fullscreen the canvas container (not the bare canvas) so CSS sizes the stage to the whole screen and
         // SDL letterboxes the 640x480 image inside it.
-        const stage = dom.canvas.closest(".canvas-stage") || dom.canvas;
+        const stage = dom.stage || dom.canvas;
         if (stage.requestFullscreen) {
           stage
             .requestFullscreen()
@@ -782,13 +916,13 @@
     if (cached && cached.bytes instanceof Uint8Array) {
       selectedZipName = cached.name || "SmashSet.zip";
       selectedZipBytes = cached.bytes;
-      const kb = (cached.bytes.byteLength / 1024).toFixed(1);
-      dom.zipStatus.textContent = `Cached in browser: ${selectedZipName} (${kb} KB)`;
-      dom.btnClearZip.classList.remove("hidden");
+      zipFromCache = true;
+      dom.zipStatus.textContent = `${selectedZipName} · ${formatSize(cached.bytes.byteLength)} · stored in this browser`;
     }
+    refreshLaunchButtons();
 
     if (typeof window.createSmashSetModule !== "function") {
-      setStatus("WASM Missing", false);
+      setStatus("The game engine files are missing from this site.", "error");
       appendLog("[web] smashset.js module loader not found.");
       return;
     }
@@ -802,13 +936,13 @@
         printErr: (txt) => appendLog(`[err] ${txt}`),
       });
 
-      const isPrivate = wasmModule._smashset_web_is_private_bundle() === 1;
+      const isPrivate = isPrivateBundle();
       dom.privateBadge.classList.toggle("hidden", !isPrivate);
-      setStatus(isPrivate ? "Private Ready" : "Ready", true);
+      setStatus("Engine ready", "ready");
       refreshLaunchButtons();
       void prepareSoundfontInBackground();
     } catch (err) {
-      setStatus("Load Failed", false);
+      setStatus("The game engine failed to load. Try reloading the page.", "error");
       appendLog(`[web] Failed to initialize WASM module: ${err}`);
     }
   }
@@ -821,7 +955,7 @@
       if (hasSoundfont) {
         soundfontState = "loaded";
         cachedSoundfontBytes = null;
-        setMidiPill("MIDI: Roland GS (SF2)", true);
+        setMidiPill("Music: Roland GS SoundFont");
       }
     },
     onExit: () => handleRuntimeExit(),
@@ -848,7 +982,7 @@
       }
       cachedSoundfontBytes = bytes;
       soundfontState = "ready";
-      setMidiPill("MIDI: GS SF2 (ready)", true);
+      setMidiPill("Music: Roland GS SoundFont");
       return true;
     },
     startDiagnostic: () => startRuntime(false),

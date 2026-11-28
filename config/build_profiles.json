@@ -26,12 +26,11 @@
       ]
     },
     "release": {
-      "description": "Tagged release: asset-free packages for every target buildable on this host (no debug, no single-file).",
+      "description": "Tagged release: asset-free desktop packages (Windows, Linux, macOS) for every target buildable on this host. The web build is deployed to GitHub Pages, never released.",
       "steps": [
         { "target": "win", "config": "release", "test": true, "package": true },
         { "target": "linux", "config": "release", "test": true, "package": true },
-        { "target": "macos", "config": "release", "test": true, "package": true },
-        { "target": "wasm", "config": "release", "package": true }
+        { "target": "macos", "config": "release", "test": true, "package": true }
       ]
     }
   }

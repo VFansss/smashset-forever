@@ -7,6 +7,7 @@ artwork or our own screenshots — never original game assets.
 | :--- | :--- |
 | [`banner.svg`](banner.svg) | README header banner (logo + wordmark). Text uses system fonts (`Segoe UI` / `Helvetica Neue` / Arial). |
 | [`logo.svg`](logo.svg) | **Build source**: master logo (three isometric blocks + one floor tile). After editing it, run `py build.py icons` to regenerate every platform icon. |
+| [`social-preview.svg`](social-preview.svg) → [`social-preview.png`](social-preview.png) | GitHub social preview (1280×640, upload the PNG in **Settings → Social preview**). The README banner centred on its background. After editing it or `banner.svg`, re-render the PNG with a headless browser at 1280×640, e.g. `msedge --headless=new --window-size=1280,640 --screenshot=social-preview.png social-preview.svg`. |
 
 Generated icons (committed, do not edit by hand):
 
