@@ -165,7 +165,7 @@ All scenes share the 4-slot vtable layout `[dtor, Init, Update, Draw]`:
 - When `ChangeScene(nullptr)` (`0x0044298b`) exits the game, it flushes `GameData.sav`, `Ranking.sav`, and `KeyConf.sav` in sequence before closing the main window.
 
 ### Built-In Global Hotkeys, Debug Overlays & Easter Egg (`0x0044245a` – `0x00442f18`)
-- `Right Alt` (`0xB8` held) + `F9` (`0x43` just pressed): toggles windowed vs. fullscreen mode via `0x0044a51a` -> `0x0044a5a4` + `ShowCursor`. *(Intentionally omitted in SmashSet Forever in favor of the `OPTION -> Full Screen` toggle stored in `Save/forever.dat`.)*
+- `Right Alt` (`0xB8` held) + `F9` (`0x43` just pressed): toggles windowed vs. fullscreen mode via `0x0044a51a` -> `0x0044a5a4` + `ShowCursor`. *(Intentionally omitted in SmashSet Forever in favor of the `OPTION -> Full Screen` toggle stored in `Save/Forever.dat`.)*
 - `Right Ctrl` (`0x9D` held) + `F11` (`0x57` just pressed): swaps/reinitializes DirectMusic/MCI audio (`0x0044a548` -> `0x0044ec1c`). *(Omitted in SmashSet Forever.)*
 - `Right Alt` (`0xB8` held) + `F10` (`0x44` just pressed): toggles frame-step pause mode (`0x00442dea`); while paused, holding `Tab` (`0x0F`) or pressing `Left Alt` (`0x38`) steps one frame and `Right Alt + F10` resumes. *(Omitted in SmashSet Forever.)*
 - `Right Alt` (`0xB8` held) + `Numpad 1` (`0x4F` just pressed): toggles `"FPS : %d"` (`0x0048FC8C`) drawn at `(550, 20)` (`0x00442aa7`–`0x00442b2d`). *(Implemented in SmashSet Forever.)*

@@ -140,7 +140,7 @@ TEST_CASE("Typing smashdebug activates one-way debug mode, unlocks content, and 
     const auto save_dir = tmp.path / "Save";
     const auto gd_path = save_dir / "GameData.sav";
     const auto ki_path = save_dir / "KeyItemSet.sav";
-    const auto forever_path = save_dir / "forever.dat";
+    const auto forever_path = save_dir / "Forever.dat";
 
     smashset::GameData initial_gd = smashset::default_game_data();
     smashset::KeyItemSet initial_ki = smashset::default_key_item_set();
@@ -241,7 +241,7 @@ TEST_CASE("Non-debug Option, KeyItem, and F2 persist cleanly without polluting o
     const auto save_dir = tmp.path / "Save";
     const auto gd_path = save_dir / "GameData.sav";
     const auto ki_path = save_dir / "KeyItemSet.sav";
-    const auto forever_path = save_dir / "forever.dat";
+    const auto forever_path = save_dir / "Forever.dat";
 
     smashset::KeyItemSet owned = smashset::default_key_item_set();
     owned.owned_counts[2] = 2;
@@ -258,7 +258,7 @@ TEST_CASE("Non-debug Option, KeyItem, and F2 persist cleanly without polluting o
     (void)eng.take_audio_commands();
     advance_idle(eng, 12);
 
-    // F2 writes forever.dat only (neither .sav exists yet).
+    // F2 writes Forever.dat only (neither .sav exists yet).
     tap_key(eng, smashset::dik::kF2);
     CHECK(std::filesystem::exists(forever_path));
     CHECK(!std::filesystem::exists(gd_path));

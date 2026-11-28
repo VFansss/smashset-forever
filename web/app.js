@@ -16,9 +16,9 @@
     "keyconf.sav": { canonical: "KeyConf.sav", exactBytes: 16 },
     "keyitemset.sav": { canonical: "KeyItemSet.sav", exactBytes: 169 },
     "ranking.sav": { canonical: "Ranking.sav", exactBytes: 180 },
-    "forever.dat": { canonical: "forever.dat", minBytes: 1, maxBytes: 65536, isText: true },
+    "forever.dat": { canonical: "Forever.dat", minBytes: 1, maxBytes: 65536, isText: true },
   });
-  const KNOWN_SAVE_LIST = "GameData.sav, KeyConf.sav, KeyItemSet.sav, Ranking.sav, forever.dat";
+  const KNOWN_SAVE_LIST = "GameData.sav, KeyConf.sav, KeyItemSet.sav, Ranking.sav, Forever.dat";
 
   const dom = {
     title: document.getElementById("app-title"),

@@ -12,7 +12,7 @@ namespace smashset {
 
 inline constexpr std::int32_t kDefaultForeverConfigVersion = 1;
 
-/// Engine-only settings persisted to Save/forever.dat without altering original .sav files.
+/// Engine-only settings persisted to Save/Forever.dat without altering original .sav files.
 struct ForeverConfig {
     std::int32_t format_version = kDefaultForeverConfigVersion;
     Language language = Language::English;

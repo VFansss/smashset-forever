@@ -99,4 +99,4 @@ Private bundles stay strictly inside gitignored `build/private/`, carry the `PRI
   - `SoftwareTextRenderer` (`src/core/software_text_renderer.cpp`) renders outlined (`RGB(50,50,50)`) English, Italian, Japanese (249/249 original strings via portable CP932 decoder), and external `Lang/` UI text via compressed GNU Unifont JP `16.0.04`.
 - **Persistent Saves (`IDBFS`)**:
   - SDL3 is configured with `SDL_EMSCRIPTEN_PERSISTENT_PATH=/storage`, automatically mounting IndexedDB (`autoPersist: true`) before `SDL_AppInit()`.
-  - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import Saves** to restore only recognized save files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`, `forever.dat`) into IndexedDB.
+  - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import Saves** to restore only recognized save files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`, `Forever.dat`) into IndexedDB.

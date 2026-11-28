@@ -78,7 +78,7 @@ TEST_CASE("ForeverConfig handles comments, whitespace, case-insensitivity, and u
 TEST_CASE("ForeverConfig file save and load round-trip cleanly") {
     const TempDirGuard tmp(std::filesystem::temp_directory_path() /
                            "smashset_forever_config_test");
-    const auto cfg_path = tmp.path / "Save" / "forever.dat";
+    const auto cfg_path = tmp.path / "Save" / "Forever.dat";
 
     smashset::ForeverConfig cfg;
     cfg.language = smashset::Language::Japanese;

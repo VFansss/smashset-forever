@@ -128,7 +128,7 @@ Result<ForeverConfig> parse_forever_config(std::string_view raw_text) {
             const std::size_t eq = line.find('=');
             if (eq == std::string_view::npos) {
                 return Result<ForeverConfig>::failure(
-                    "Malformed forever.dat line missing '=': " + std::string(line));
+                    "Malformed Forever.dat line missing '=': " + std::string(line));
             }
             const std::string_view key = trim_ascii(line.substr(0, eq));
             const std::string_view val = trim_ascii(line.substr(eq + 1U));
@@ -137,7 +137,7 @@ Result<ForeverConfig> parse_forever_config(std::string_view raw_text) {
                 std::int32_t parsed = 0;
                 const auto [ptr, ec] = std::from_chars(val.data(), val.data() + val.size(), parsed);
                 if (ec != std::errc{} || ptr != val.data() + val.size() || parsed < 1) {
-                    return Result<ForeverConfig>::failure("Invalid forever.dat version: " +
+                    return Result<ForeverConfig>::failure("Invalid Forever.dat version: " +
                                                           std::string(val));
                 }
                 out.format_version = parsed;
@@ -179,7 +179,7 @@ std::string serialize_forever_config(const ForeverConfig& cfg) {
 }
 
 Result<ForeverConfig> load_forever_config_from_file(const std::filesystem::path& path) {
-    auto bytes = detail::read_binary_file(path, "forever.dat");
+    auto bytes = detail::read_binary_file(path, "Forever.dat");
     if (!bytes.ok()) {
         return Result<ForeverConfig>::failure(bytes.error());
     }
@@ -193,7 +193,7 @@ Result<bool> save_forever_config_to_file(const std::filesystem::path& path,
     const std::string serialized = serialize_forever_config(cfg);
     const std::span<const std::uint8_t> bytes(
         reinterpret_cast<const std::uint8_t*>(serialized.data()), serialized.size());
-    return detail::write_binary_file(path, bytes, "forever.dat");
+    return detail::write_binary_file(path, bytes, "Forever.dat");
 }
 
 }  // namespace smashset

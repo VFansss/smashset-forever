@@ -68,7 +68,7 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 ## Project Goals
 
 - **Pixel- & Gameplay-Exact**: Reproduce original rendering, physics, timing, audio triggers, and menu behavior from reverse-engineered specifications.
-- **Original Save Compatibility**: Read and write original *SmashSet* `Save/*.sav` files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`) cleanly without polluting their binary formats; store SmashSet Forever additions separately in `Save/forever.dat`.
+- **Original Save Compatibility**: Read and write original *SmashSet* `Save/*.sav` files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`) cleanly without polluting their binary formats; store SmashSet Forever additions separately in `Save/Forever.dat`.
 - **Cross-Platform by Design**: Pure C++20 core (`src/core/`, `src/game/`, `src/translations/`) decoupled from an **SDL3** callback host (`src/platform/`), targeting **Windows**, **Linux**, **macOS**, and prepared for **Browser (WebAssembly/Emscripten)** and **Android**.
 - **Independent & Testable**: Headless software framebuffer and deterministic fixed-timestep tests run without graphics hardware or original assets.
 
@@ -110,7 +110,7 @@ Useful CLI options:
   - **LB / RB (Left / Right Shoulder)**: Cycle selected Key Item hotbar slot `1`–`8` (renders a yellow highlight frame around the active slot when a gamepad is connected).
   - **X / RT (West / Right Trigger)**: Use the highlighted hotbar Key Item in Trial mode (or assign/toggle slot in `KEY-ITEM`).
   - **SELECT / BACK**: Toggle live `EN` / `JA` language (equivalent to `F2`).
-- **Full Screen Mode**: Toggle `OPTION -> Full Screen` in-game (saved in `Save/forever.dat` without touching original `.sav` files); fullscreen automatically hides the mouse cursor.
+- **Full Screen Mode**: Toggle `OPTION -> Full Screen` in-game (saved in `Save/Forever.dat` without touching original `.sav` files); fullscreen automatically hides the mouse cursor.
 - **Global Diagnostic Overlays & Easter Egg** (matching `SmashSet.exe`):
   - `Right Alt + Numpad 1`: Toggle live `FPS : <N>` counter at `(550, 20)`.
   - `Right Alt + F11`: Toggle the 4-frame colored corner spinner at `(624, 464)`.
@@ -138,7 +138,7 @@ Useful CLI options:
 - [`docs/ASSETS.md`](docs/ASSETS.md) — User-supplied assets, archive links, `.zip` loading, and private-build policy
 - [`docs/WASM.md`](docs/WASM.md) — Emscripten (`emsdk`) setup, WebAssembly build, and local browser serving
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
-- [`docs/SAVEDATA.md`](docs/SAVEDATA.md) — Original `Save/*.sav` formats, `Save/forever.dat`, and Debug Unlock Mode
+- [`docs/SAVEDATA.md`](docs/SAVEDATA.md) — Original `Save/*.sav` formats, `Save/Forever.dat`, and Debug Unlock Mode
 - [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — Phased reimplementation plan
 - [`docs/re/binary_overview.md`](docs/re/binary_overview.md) — Reverse-engineering baseline for `SmashSet.exe`

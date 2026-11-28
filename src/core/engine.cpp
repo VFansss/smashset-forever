@@ -114,6 +114,32 @@ void load_optional_font(const IAssetSource& source, std::string_view rel_path, B
     return locator.data_root() / "Save" / filename;
 }
 
+/// Write path for SmashSet Forever's own settings file. A legacy differently-cased file (e.g. the old
+/// "forever.dat") is renamed to the canonical "Forever.dat" first, so only one copy ever exists.
+[[nodiscard]] std::filesystem::path forever_config_write_path(const AssetLocator& locator) {
+    constexpr std::string_view kCanonical = "Forever.dat";
+    const std::filesystem::path path =
+        resolve_save_write_path(locator, kCanonical).parent_path() / std::string(kCanonical);
+    // Case-insensitive filesystems report the requested spelling, so look at the real on-disk name.
+    const auto lower = [](std::string text) {
+        for (char& ch : text) {
+            if (ch >= 'A' && ch <= 'Z') {
+                ch = static_cast<char>(ch - 'A' + 'a');
+            }
+        }
+        return text;
+    };
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(path.parent_path(), ec)) {
+        const std::string name = entry.path().filename().string();
+        if (name != kCanonical && lower(name) == lower(std::string(kCanonical))) {
+            std::filesystem::rename(entry.path(), path, ec);
+            break;
+        }
+    }
+    return path;
+}
+
 }  // namespace
 
 Engine::Engine() : framebuffer_(kDefaultScreenWidth, kDefaultScreenHeight) {}
@@ -171,7 +197,7 @@ void Engine::init_from_configured_sources(std::uint32_t rng_seed,
         if (const auto lang_dir = save_locator_->resolve("Lang"); lang_dir.has_value()) {
             (void)localization_.load_external_languages_from_directory(*lang_dir);
         }
-        if (const auto path = save_locator_->resolve("Save/forever.dat"); path.has_value()) {
+        if (const auto path = save_locator_->resolve("Save/Forever.dat"); path.has_value()) {
             if (auto res = load_forever_config_from_file(*path); res.ok()) {
                 forever_config_ = res.value();
                 (void)localization_.set_language_by_code(forever_config_.effective_language_code());
@@ -287,7 +313,7 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
     }
     if (requests.save_forever_config) {
         forever_config_.set_language_from_code(localization_.language_code());
-        (void)save_forever_config_to_file(resolve_save_write_path(*save_locator_, "forever.dat"),
+        (void)save_forever_config_to_file(forever_config_write_path(*save_locator_),
                                           forever_config_);
     }
     if (requests.save_ranking) {
@@ -313,7 +339,7 @@ void Engine::flush_persistent_saves() {
     (void)save_key_item_set_to_file(resolve_save_write_path(*save_locator_, "KeyItemSet.sav"),
                                     key_item_set_);
     forever_config_.set_language_from_code(localization_.language_code());
-    (void)save_forever_config_to_file(resolve_save_write_path(*save_locator_, "forever.dat"),
+    (void)save_forever_config_to_file(forever_config_write_path(*save_locator_),
                                       forever_config_);
 }
 

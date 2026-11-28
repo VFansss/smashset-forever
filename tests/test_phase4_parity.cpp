@@ -248,9 +248,9 @@ TEST_CASE("Engine increments play_time_frames each tick and flushes saves on shu
     CHECK(!std::filesystem::exists(dbg_tmp.path / "Save" / "KeyConf.sav"));
 }
 
-TEST_CASE("OptionScene Full Screen row persists to forever.dat cleanly without altering GameData.sav") {
+TEST_CASE("OptionScene Full Screen row persists to Forever.dat cleanly without altering GameData.sav") {
     const TempDirGuard tmp(std::filesystem::temp_directory_path() / "smashset_phase4_fullscreen");
-    const auto forever_path = tmp.path / "Save" / "forever.dat";
+    const auto forever_path = tmp.path / "Save" / "Forever.dat";
     const auto gd_path = tmp.path / "Save" / "GameData.sav";
 
     smashset::Engine eng;
@@ -286,7 +286,7 @@ TEST_CASE("OptionScene Full Screen row persists to forever.dat cleanly without a
     CHECK(cfg_on.value().fullscreen == true);
     CHECK(!std::filesystem::exists(gd_path));
 
-    // Also switch Language to Italian from Option row 4 and confirm persistence in forever.dat.
+    // Also switch Language to Italian from Option row 4 and confirm persistence in Forever.dat.
     tap_key(eng, smashset::dik::kDown);
     CHECK(eng.option_cursor() == 4U);
     tap_key(eng, smashset::dik::kRight);
@@ -314,11 +314,32 @@ TEST_CASE("OptionScene Full Screen row persists to forever.dat cleanly without a
     REQUIRE(std::filesystem::exists(gd_path));
     CHECK(std::filesystem::file_size(gd_path) == smashset::kGameDataByteSize);
 
-    // Reload via Save/forever.dat into a fresh Engine instance.
+    // Reload via Save/Forever.dat into a fresh Engine instance.
     smashset::Engine reloaded;
     reloaded.init(tmp.path);
     CHECK(reloaded.fullscreen_enabled());
     CHECK(reloaded.language() == smashset::Language::Italian);
+}
+
+TEST_CASE("Legacy lowercase forever.dat is loaded and renamed to Forever.dat on the next settings save") {
+    const TempDirGuard tmp(std::filesystem::temp_directory_path() / "smashset_forever_dat_rename");
+    std::filesystem::create_directories(tmp.path / "Save");
+    const auto legacy = tmp.path / "Save" / "forever.dat";
+    smashset::ForeverConfig legacy_cfg;
+    legacy_cfg.fullscreen = true;
+    REQUIRE(smashset::save_forever_config_to_file(legacy, legacy_cfg).ok());
+
+    smashset::Engine eng;
+    eng.init(tmp.path);
+    CHECK(eng.fullscreen_enabled());  // read back through the case-insensitive save locator
+    eng.flush_persistent_saves();
+
+    std::vector<std::string> names;
+    for (const auto& entry : std::filesystem::directory_iterator(tmp.path / "Save")) {
+        names.push_back(entry.path().filename().string());
+    }
+    CHECK(std::count(names.begin(), names.end(), std::string("Forever.dat")) == 1);
+    CHECK(std::count(names.begin(), names.end(), std::string("forever.dat")) == 0);
 }
 
 TEST_CASE("2-player Gamepad input navigates menus, drives P1 Trial & 2P VS, and is ignored during KeyConf capture") {

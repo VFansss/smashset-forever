@@ -146,7 +146,7 @@ void tap_p1_pad(smashset::Engine& engine,
 
 TEST_CASE("Gamepad START confirms menus without quitting, toggles pause in Trial/VS, and BACK toggles language") {
     const TempDirGuard tmp(std::filesystem::temp_directory_path() / "smashset_gamepad_start_lang");
-    const auto forever_path = tmp.path / "Save" / "forever.dat";
+    const auto forever_path = tmp.path / "Save" / "Forever.dat";
 
     smashset::Engine eng;
     eng.init_synthetic(make_menu_assets(),
@@ -160,7 +160,7 @@ TEST_CASE("Gamepad START confirms menus without quitting, toggles pause in Trial
     (void)eng.take_audio_commands();
     advance_idle(eng, 12, true);
 
-    // BACK (lang_toggle) switches EN <-> JA live, emits Pi SFX, and writes Save/forever.dat.
+    // BACK (lang_toggle) switches EN <-> JA live, emits Pi SFX, and writes Save/Forever.dat.
     std::vector<smashset::AudioCommand> audio;
     tap_p1_pad(eng, [](auto& p) { p.lang_toggle = true; }, true, &audio);
     CHECK(eng.language() == smashset::Language::Japanese);

@@ -1,6 +1,6 @@
 # Save Data & Configuration Specification — SmashSet Forever
 
-This document specifies the binary layout of the original *SmashSet* (`SmashSet.exe`, v2.3) save files under `Save/`, the separate **SmashSet Forever** configuration file (`Save/forever.dat`), and how Debug Unlock Mode protects user save files.
+This document specifies the binary layout of the original *SmashSet* (`SmashSet.exe`, v2.3) save files under `Save/`, the separate **SmashSet Forever** configuration file (`Save/Forever.dat`), and how Debug Unlock Mode protects user save files.
 
 ---
 
@@ -9,7 +9,7 @@ This document specifies the binary layout of the original *SmashSet* (`SmashSet.
 > [!IMPORTANT]
 > **Project Goal & Invariant**: **SmashSet Forever** MUST remain **100% read/write compatible** with original *SmashSet* `Save/*.sav` files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, and `Ranking.sav`).
 >
-> **Never extend, add custom fields to, or alter the binary format of original `.sav` files.** Any new or engine-specific persistent settings added by SmashSet Forever (such as UI language selection or future platform/emulator preferences) MUST live in `Save/forever.dat`.
+> **Never extend, add custom fields to, or alter the binary format of original `.sav` files.** Any new or engine-specific persistent settings added by SmashSet Forever (such as UI language selection or future platform/emulator preferences) MUST live in `Save/Forever.dat`.
 
 All multi-byte integers in original `.sav` files use **little-endian** byte order.
 
@@ -115,9 +115,9 @@ Layout of each 45-byte (`0x2D`) entry:
 
 ---
 
-## 3. SmashSet Forever Extension File (`Save/forever.dat`)
+## 3. SmashSet Forever Extension File (`Save/Forever.dat`)
 
-All persistent settings introduced by **SmashSet Forever** live exclusively in **`Save/forever.dat`**, leaving all `.sav` files untouched on disk.
+All persistent settings introduced by **SmashSet Forever** live exclusively in **`Save/Forever.dat`**, leaving all `.sav` files untouched on disk.
 
 Format: plain UTF-8 `key=value` lines (`#` comments, forward-compatible unknown-key ignoring):
 
@@ -148,4 +148,4 @@ For development and playtesting, **SmashSet Forever** includes a one-way in-memo
 - **Behavior**:
   - Unlocks all single-player modes (`SPEED`, `PANIC`, `GUN`) in `PlayModeSelectScene` and grants maximum stack counts for all 30 Key Items in memory (`KeyItemSet::unlock_all_max()`).
   - **One-way for the session**: once enabled, debug mode cannot be deactivated until exiting the application.
-  - **Disk Save Protection**: while debug mode is active, **all writes to `Save/GameData.sav`, `Save/KeyItemSet.sav`, and `Save/forever.dat` are suppressed**, ensuring real player save files are never overwritten with unlocked debug state.
+  - **Disk Save Protection**: while debug mode is active, **all writes to `Save/GameData.sav`, `Save/KeyItemSet.sav`, and `Save/Forever.dat` are suppressed**, ensuring real player save files are never overwritten with unlocked debug state.
