@@ -13,6 +13,7 @@
 | **License** | `AGPL-3.0-only` |
 | **Target Original** | *SmashSet* v2.3 (2000-2003, 2ndGAME) |
 | **Repository** | <https://github.com/VFansss/smashset-forever> |
+| **⬇️ Download Original Game** | [Internet Archive (SmashSet ver.2.3)](https://archive.org/details/smash-set) — Historical community-preserved copy of the original SmashSet ver.2.3 freeware package |
 <!-- END:AUTO_PROJECT_META -->
 
 ---

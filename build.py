@@ -227,18 +227,20 @@ def resolve_configs(config: str) -> list[str]:
 
 def render_meta_block(info: ProjectInfo) -> str:
     repo_url = info.primary_url("repository")
-    return "\n".join(
-        [
-            AUTO_META_BEGIN,
-            "| Field | Value |",
-            "| :--- | :--- |",
-            f"| **Version** | `{info.version}` |",
-            f"| **License** | `{info.license}` |",
-            f"| **Target Original** | *{info.original_game.title}* v{info.original_game.version} ({info.original_game.years}, {info.original_game.developer}) |",
-            f"| **Repository** | <{repo_url}> |",
-            AUTO_META_END,
-        ]
-    )
+    lines = [
+        AUTO_META_BEGIN,
+        "| Field | Value |",
+        "| :--- | :--- |",
+        f"| **Version** | `{info.version}` |",
+        f"| **License** | `{info.license}` |",
+        f"| **Target Original** | *{info.original_game.title}* v{info.original_game.version} ({info.original_game.years}, {info.original_game.developer}) |",
+        f"| **Repository** | <{repo_url}> |",
+    ]
+    # Surface where to obtain the original game right in the top table.
+    for link in info.links_by_type("download"):
+        lines.append(f"| **⬇️ Download Original Game** | [{link.name}]({link.url}) — {link.note} |")
+    lines.append(AUTO_META_END)
+    return "\n".join(lines)
 
 
 def render_download_links_block(info: ProjectInfo) -> str:
