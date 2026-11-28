@@ -1,0 +1,86 @@
+# Building SmashSet Forever
+
+Everything below is for developers. Players only need the [How to Play](README.md#how-to-play) section of the README.
+
+## Prerequisites
+
+- **CMake** >= 3.24, **Ninja**, a **C++20** compiler, **Python 3** (standard library only).
+- Network access on the first configure: CMake `FetchContent` downloads **SDL3** (`release-3.4.20`) and
+  **TinySoundFont** (`a3621a1`).
+- **Windows**: MinGW-w64 GCC (tested with w64devkit GCC 16.2.0). MinGW is the GNU compiler for Windows; it builds
+  native `.exe` files without Visual Studio.
+- **Linux**: system `gcc`/`g++` plus the SDL3 development headers (X11/Wayland, ALSA/PulseAudio, udev, ...). The exact
+  package list used by CI is in [`.github/actions/setup-build/action.yml`](.github/actions/setup-build/action.yml).
+- **macOS**: Xcode command-line tools (Apple Clang) + `brew install cmake ninja`.
+- **Web (WASM)**: Emscripten SDK; see [`docs/WASM.md`](docs/WASM.md). CI pins Emscripten `7.0.1`.
+
+## Build orchestrator (`build.py`) — recommended
+
+```powershell
+py build.py                   # interactive menu (build profiles, tests, serve, sync, bump, ...)
+py build.py profiles          # list named build profiles
+py build.py build --profile dev
+```
+
+### Build profiles
+
+Named step lists live in [`config/build_profiles.json`](config/build_profiles.json), so local work and CI stay explicit
+and only build what they need:
+
+| Profile | Use | Builds |
+| :--- | :--- | :--- |
+| `dev` | Everyday local loop | Host debug + unit tests |
+| `dev-web` | Local browser testing | Multi-file WASM release |
+| `ci-test` | CI on every push/PR | Host release + unit tests |
+| `ci-web` | CI GitHub Pages deploy | Multi-file WASM release |
+| `release` | Tagged releases | Asset-free packages for every target buildable on the host |
+
+Steps whose target cannot be built on the current host are skipped with a notice. Add or edit profiles in the JSON file.
+
+### Ad-hoc builds
+
+```powershell
+py build.py info                                  # version, links, toolchain detection
+py build.py build -t win -c both --test           # target: win|linux|macos|wasm|all, config: debug|release|both
+py build.py build -t win -c release --test --smoke --package
+py build.py test                                  # build + CTest
+py build.py smoke                                 # 30-frame SDL3 smoke run (needs local original assets)
+```
+
+### Web (WASM)
+
+```powershell
+py build.py build -t wasm -c release              # -> build\wasm-release\site\
+py build.py serve -c release --port 8080          # http://127.0.0.1:8080/
+
+# Local-only offline single-file HTML (open via file://, never built by CI or shipped in releases):
+py build.py build -t wasm -c release --single-file   # -> build\wasm-release-singlefile\site\index.html
+```
+
+### Packaging & private builds
+
+- `--package` writes **asset-free** distributable zips to `dist/<version>/`.
+- `--private-bundle <dir|zip>` creates a personal build with your own game data embedded, strictly inside gitignored
+  `build/private/` (marked `PRIVATE BUILD — DO NOT REDISTRIBUTE`; refused by `--package`). See [`docs/ASSETS.md`](docs/ASSETS.md).
+
+### Metadata & versioning
+
+- `py build.py sync` propagates [`config/project_info.json`](config/project_info.json) (version, links) into README,
+  docs, CMake, and the web shell; `--check` fails if anything is stale.
+- `py build.py bump patch|minor|major` / `--set X.Y.Z` bumps the version. Release flow: [`RELEASING.md`](RELEASING.md).
+
+## Plain CMake (without `build.py`)
+
+```powershell
+# Windows / MinGW
+cmake --preset win-mingw-debug
+cmake --build --preset win-mingw-debug
+ctest --preset win-mingw-debug --output-on-failure
+
+# Optimized executable -> build\win-mingw-release\smashset.exe
+cmake --preset win-mingw-release
+cmake --build --preset win-mingw-release --target smashset
+```
+
+On Linux/macOS use the `default-debug` / `default-release` presets. `smashset.exe` is statically linked against SDL3
+(no extra DLLs required).

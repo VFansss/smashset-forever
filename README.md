@@ -21,6 +21,22 @@
 
 ---
 
+## How to Play
+
+1. **Get the original game**: download your own copy of *SmashSet* v2.3 from the **⬇️ Download Original Game** link in the table above. Keep the `.zip` as-is or unpack it; both work.
+2. **Pick a version of SmashSet Forever**:
+   - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/> *(coming soon)*. Drag and drop your `SmashSet.zip` onto the page and press **Start Game**. Saves stay in your browser; use **Export Saves** / **Import Saves** to back them up or move them to the desktop version.
+   - **🖥️ Desktop**: download the latest package from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases) *(first release coming soon)*, or [build it yourself](BUILDING.md).
+3. **Start the desktop version** pointing it at your game folder or `.zip` (or launch it from inside the original game folder, where `Data/` lives):
+   ```powershell
+   smashset.exe --data-dir C:\path\to\SmashSet
+   smashset.exe --data-dir C:\Downloads\SmashSet.zip
+   ```
+
+Your original `Save/*.sav` files are read and written in the original format, so existing *SmashSet* progress carries over. Controls, gamepads, and all command-line options are listed in [Command-Line Options & Controls](#command-line-options--controls).
+
+---
+
 ## Original Asset Links & Project Resources
 
 Managed centrally in [`config/project_info.json`](config/project_info.json) (validated by [`config/project_info.schema.json`](config/project_info.schema.json)) and synced via `py build.py sync` (see [`docs/ASSETS.md`](docs/ASSETS.md)):
@@ -47,65 +63,17 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 
 ---
 
-## Building & Testing (Windows / MinGW)
+## Building from Source
 
-Prerequisites: CMake >= 3.24, Ninja, C++20 compiler (tested with w64devkit GCC 16.2.0), and network access on initial configure for CMake `FetchContent` to download **SDL3** (`release-3.4.20`) and **TinySoundFont** (`a3621a1`).
-
-```powershell
-cmake --preset win-mingw-debug
-cmake --build --preset win-mingw-debug
-ctest --preset win-mingw-debug --output-on-failure
-```
-
-### Building the executable (`smashset.exe`)
+Run the build orchestrator and pick a profile from the interactive menu:
 
 ```powershell
-# Optimized Release build (recommended for playing):
-cmake --preset win-mingw-release
-cmake --build --preset win-mingw-release --target smashset
-# Output: build\win-mingw-release\smashset.exe
-
-# Debug build (with debug symbols, larger exe):
-cmake --preset win-mingw-debug
-cmake --build --preset win-mingw-debug --target smashset
-# Output: build\win-mingw-debug\smashset.exe
-```
-
-### Using the Build Orchestrator (`build.py`)
-
-For convenience across targets, interactive menus, version bumps, doc syncs, and packaging (pure Python 3 standard library):
-
-```powershell
-# Launch interactive menu (when running on a TTY with no subcommand):
 py build.py
-
-# Or invoke declarative CLI subcommands directly:
-py build.py info
-py build.py info --link-type download
-py build.py build -t win -c both --test
-py build.py build -t win -c release --test --smoke --package
-
-# Build & serve WebAssembly (Browser) version locally (requires emsdk, see docs/WASM.md):
-py build.py build -t wasm -c release
-py build.py serve -c release --port 8080
-
-# Run a named build profile from config/build_profiles.json (list them with `py build.py profiles`):
-py build.py build --profile dev
-
-# Or build a standalone offline HTML file (openable directly via file:// without a server):
-py build.py build -t wasm -c release --single-file
 ```
 
-`smashset.exe` is statically linked against SDL3 (no extra DLLs required). Public builds never contain original game assets: place it anywhere and pass `--data-dir` pointing to either an unpacked *SmashSet* folder OR a user-supplied `.zip` archive (`SmashSet.zip`), or set `SMASHSET_DATA_DIR`.
+Prerequisites, presets, build profiles, WebAssembly, packaging, and private builds are documented in [`BUILDING.md`](BUILDING.md). Releases are covered in [`RELEASING.md`](RELEASING.md).
 
-## Running the game
-
-Point the executable at an existing *SmashSet* directory or `.zip` archive:
-
-```powershell
-.\build\win-mingw-debug\smashset.exe --data-dir C:\path\to\SmashSet
-.\build\win-mingw-debug\smashset.exe --data-dir C:\Downloads\SmashSet.zip
-```
+## Command-Line Options & Controls
 
 Useful CLI options:
 - `--data-dir <dir|zip>`: Explicit directory containing `Data/` or a `SmashSet.zip` archive (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data`, `./_original_gamefiles`, or `./SmashSet.zip`).
@@ -121,6 +89,7 @@ Useful CLI options:
 - `--soundfont <path.sf2>`: Load a Roland GS/GM SoundFont (`.sf2`) via **TinySoundFont** (also configurable via `SMASHSET_SOUNDFONT`; on WebAssembly, **GeneralUser GS** is fetched and cached automatically in IndexedDB with zero user action).
 
 ### Controls, Gamepads & Debug Overlays
+- **Keyboard** (remappable in `KEY CONF`): `↑` / `↓` move the paddle and menu cursor, `SPACE` toggles the aim sight (move it with `↑` / `↓` while ON), `ENTER` confirms, `ESC` goes back / pauses, `1`–`8` use Key Items, `F2` toggles the UI language.
 - **Keyboard-Free 2-Player Gamepad Support**: Plug in up to two controllers via `SdlGamepadManager` (`src/platform/input/sdl_gamepad_manager.cpp`, powered by SDL3's cross-platform Gamepad API for **Windows, Linux, macOS, Browser/WASM, and Android** with hot-plug and automatic focus-loss input clearing):
   - **D-Pad / Left Stick**: Move menu cursor, aim sight, or paddle (and cycle slots `1`–`8` inside `KEY-ITEM` left/right).
   - **A / Y (South / North)**: Confirm menu option, toggle Aim Sight / launch serve, or assign Key Item in `KEY-ITEM`.
@@ -150,6 +119,7 @@ Useful CLI options:
 
 ## Documentation
 
+- [`BUILDING.md`](BUILDING.md) — Prerequisites, CMake presets, `build.py` profiles, WASM, packaging, and private builds
 - [`RELEASING.md`](RELEASING.md) — How to cut a release (version bump, `vX.Y.Z` tag, automatic pipeline)
 - [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
 - [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) — Complete third-party library inventory, copyright notices, and licenses
