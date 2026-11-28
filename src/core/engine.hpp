@@ -59,6 +59,12 @@ public:
                         std::optional<std::filesystem::path> writable_save_root = std::nullopt);
 
     void set_text_renderer(ITextRenderer* renderer) noexcept { text_renderer_ = renderer; }
+
+    /// Platform-provided help text shown instead of the diagnostic pattern when game data is missing
+    /// (first line is the title). Empty keeps the plain diagnostic pattern.
+    void set_missing_assets_message(std::vector<std::string> lines) {
+        missing_assets_message_ = std::move(lines);
+    }
     void set_gameplay_assets(GameplayAssets assets) { gameplay_assets_ = std::move(assets); }
     void set_stage_config(std::vector<StageStyle> styles, StagePatterns patterns) {
         stage_styles_ = std::move(styles);
@@ -196,6 +202,7 @@ private:
     ForeverConfig forever_config_;
     Localization localization_;
     ITextRenderer* text_renderer_ = nullptr;
+    std::vector<std::string> missing_assets_message_;
     KeyStateTracker key_tracker_;
     MenuSession session_;
     std::vector<AudioCommand> pending_audio_;

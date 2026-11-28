@@ -182,8 +182,11 @@ if(SMASHSET_BUILD_APP)
         target_sources(smashset_platform PRIVATE
             src/platform/audio/win32_midi_music_player.cpp
             src/platform/text/win32_gdi_text_renderer.cpp
+            src/platform/console/win32_console.cpp
         )
         target_link_libraries(smashset_platform PRIVATE winmm gdi32)
+    else()
+        target_sources(smashset_platform PRIVATE src/platform/console/null_console.cpp)
     endif()
     target_link_libraries(smashset_platform
         PUBLIC smashset_core
@@ -202,6 +205,8 @@ if(SMASHSET_BUILD_APP)
     smashset_apply_warnings(smashset)
     if(WIN32)
         # Embed the application icon (packaging/windows/smashset.ico, generated from media/logo.svg).
+        # GUI subsystem: no console window on double-click (use --console, or launch from a terminal).
+        set_target_properties(smashset PROPERTIES WIN32_EXECUTABLE ON)
         enable_language(RC)
         set(SMASHSET_WINDOWS_ICON "${CMAKE_SOURCE_DIR}/packaging/windows/smashset.ico")
         configure_file(packaging/windows/smashset.rc.in "${CMAKE_BINARY_DIR}/smashset.rc" @ONLY)

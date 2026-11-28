@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #include "core/asset_locator.hpp"
 #include "core/asset_source.hpp"
@@ -35,6 +36,7 @@
 #include "core/zip_archive.hpp"
 #include "platform/audio/music_player.hpp"
 #include "platform/audio/sound_player.hpp"
+#include "platform/console/console.hpp"
 #include "platform/input/sdl_gamepad_manager.hpp"
 #include "platform/text/text_renderer_factory.hpp"
 #include "translations/original_text_map.hpp"
@@ -59,6 +61,7 @@ struct CliOptions {
     bool synth_midi = false;
     bool show_version = false;
     bool show_help = false;
+    bool console = false;
 };
 
 struct AppContext {
@@ -119,6 +122,8 @@ AppContext* g_emscripten_ctx = nullptr;
             opts.debug_mode = true;
         } else if (arg == "--infinite-items") {
             opts.infinite_items = true;
+        } else if (arg == "--console") {
+            opts.console = true;
         } else if (arg == "--software-text") {
             opts.software_text = true;
         } else if (arg == "--synth-midi") {
@@ -147,6 +152,7 @@ void print_help_info() {
               << "  --lang <code>          Initial language (en, ja, it, or Lang/<code>.txt)\n"
               << "  --debug                Enable one-way Debug Unlock Mode\n"
               << "  --infinite-items       Enable infinite hotbar & shield charges\n"
+              << "  --console              Windows: open a console window for log output\n"
               << "  --software-text        Force portable GNU Unifont JP software text renderer\n"
               << "  --synth-midi           Force portable in-memory General MIDI synthesizer\n"
               << "  --soundfont <path.sf2> Load Roland GS/GM SoundFont (forces in-memory synth)\n"
@@ -295,10 +301,52 @@ struct DiscoveredAssetConfig {
     return std::nullopt;
 }
 
+[[nodiscard]] bool source_has_game_data(const smashset::IAssetSource& source) {
+    return source.exists("Data/BMP/Palette");
+}
+
+/// Looks in `base` for: SmashSet.zip, any other .zip holding the game, or an extracted folder (base itself or
+/// one subfolder level, e.g. smash23/Data). Candidates are tried in a stable, sorted order.
+[[nodiscard]] std::optional<DiscoveredAssetConfig> find_assets_near(const std::filesystem::path& base) {
+    std::error_code ec;
+    if (base.empty() || !std::filesystem::is_directory(base, ec)) {
+        return std::nullopt;
+    }
+    if (auto match = try_open_path_source(base)) {
+        return match;
+    }
+    std::vector<std::filesystem::path> zips;
+    std::vector<std::filesystem::path> dirs;
+    for (const auto& entry : std::filesystem::directory_iterator(base, ec)) {
+        if (entry.is_directory(ec)) {
+            dirs.push_back(entry.path());
+        } else if (smashset::is_zip_archive_path(entry.path())) {
+            zips.push_back(entry.path());
+        }
+    }
+    std::sort(zips.begin(), zips.end());
+    std::sort(dirs.begin(), dirs.end());
+    std::stable_partition(zips.begin(), zips.end(), [](const std::filesystem::path& p) {
+        return SDL_strcasecmp(p.filename().string().c_str(), "SmashSet.zip") == 0;
+    });
+    for (const auto& zip : zips) {
+        if (auto match = try_open_path_source(zip); match && source_has_game_data(*match->source)) {
+            return match;
+        }
+    }
+    for (const auto& dir : dirs) {
+        if (auto match = try_open_path_source(dir)) {
+            return match;
+        }
+    }
+    return std::nullopt;
+}
+
 [[nodiscard]] DiscoveredAssetConfig discover_asset_config(
     const CliOptions& opts,
     const std::optional<std::filesystem::path>& env_dir,
-    const std::filesystem::path& cwd) {
+    const std::filesystem::path& cwd,
+    const std::filesystem::path& exe_dir) {
     if (opts.data_dir.has_value()) {
         if (auto match = try_open_path_source(*opts.data_dir)) {
             return std::move(*match);
@@ -318,9 +366,10 @@ struct DiscoveredAssetConfig {
         cfg.source = std::make_unique<smashset::DirectoryAssetSource>(*cwd_dir);
         return cfg;
     }
-    if (!cwd.empty()) {
-        const std::filesystem::path local_zip = cwd / "SmashSet.zip";
-        if (auto match = try_open_path_source(local_zip)) {
+    // Friendly lookup next to the executable (and in the working directory): any extracted game folder or
+    // any original .zip (e.g. smash23.zip from archive.org), so players can just drop it beside smashset.exe.
+    for (const auto& base : {cwd, exe_dir}) {
+        if (auto match = find_assets_near(base)) {
             return std::move(*match);
         }
     }
@@ -497,6 +546,7 @@ EM_JS(void, smashset_notify_web_exit, (), {
 
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const CliOptions opts = parse_cli(argc, argv);
+    smashset::platform::setup_console(opts.console);
     if (opts.show_help) {
         print_help_info();
         return SDL_APP_SUCCESS;
@@ -593,8 +643,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         }
     }
 
+    std::filesystem::path exe_dir;
+    if (const char* base = SDL_GetBasePath(); base != nullptr) {
+        exe_dir = std::filesystem::path(reinterpret_cast<const char8_t*>(base));
+    }
     DiscoveredAssetConfig discovered =
-        discover_asset_config(opts, env_dir, std::filesystem::current_path());
+        discover_asset_config(opts, env_dir, std::filesystem::current_path(), exe_dir);
     if (!discovered.writable_save_root.has_value() && discovered.source != nullptr &&
         !opts.smoke_frames.has_value()) {
         if (char* pref = SDL_GetPrefPath("smashset-forever", "SmashSetForever"); pref != nullptr) {
@@ -688,6 +742,25 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->text_renderer = opts.software_text ? std::make_unique<smashset::SoftwareTextRenderer>()
                                             : smashset::platform::create_platform_text_renderer();
     ctx->engine.set_text_renderer(ctx->text_renderer.get());
+#ifndef __EMSCRIPTEN__
+    if (!ctx->engine.assets_loaded()) {
+        // The web shell has its own onboarding; desktop builds explain where the game data goes.
+        std::vector<std::string> help{
+            "SmashSet game data not found",
+            "SmashSet Forever needs your own copy of the original game.",
+            "",
+            "Put the original SmashSet .zip (e.g. smash23.zip) in the",
+            "same folder as this program, or extract it there.",
+            "",
+            "Download: " + std::string(smashset::build_info::kOriginalArchiveUrl),
+            "Then close this window and start the game again.",
+        };
+        for (const auto& line : help) {
+            std::cout << "[smashset] " << line << '\n';
+        }
+        ctx->engine.set_missing_assets_message(std::move(help));
+    }
+#endif
 #if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
     // Fullscreen is owned by the host here (Web shell button / Android system UI): gray out OPTION -> Full Screen.
     ctx->engine.set_fullscreen_option_available(false);

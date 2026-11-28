@@ -536,6 +536,18 @@ void Engine::render_diagnostic_fallback() noexcept {
             framebuffer_.fill_rect(Rect{x, y, cell, cell}, color);
         }
     }
+
+    if (text_renderer_ != nullptr && !missing_assets_message_.empty()) {
+        // Player-facing help panel over the diagnostic pattern: where to put the original game data.
+        framebuffer_.fill_rect(Rect{24, 128, framebuffer_.width() - 48, 224}, Color32{230, 234, 242, 255});
+        framebuffer_.fill_rect(Rect{26, 130, framebuffer_.width() - 52, 220}, Color32{12, 16, 24, 255});
+        std::int32_t y = 148;
+        for (std::size_t i = 0; i < missing_assets_message_.size(); ++i) {
+            const Color32 color = (i == 0U) ? Color32{255, 220, 80, 255} : Color32{230, 234, 242, 255};
+            text_renderer_->draw_outlined_text(framebuffer_, 44, y, missing_assets_message_[i], color);
+            y += (i == 0U) ? 32 : 22;
+        }
+    }
 }
 
 std::vector<AudioCommand> Engine::take_audio_commands() {
