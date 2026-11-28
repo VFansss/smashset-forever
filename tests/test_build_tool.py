@@ -19,9 +19,11 @@ import build as build_tool  # noqa: E402
 class ReleaseTagTests(unittest.TestCase):
     def test_tag_must_match_project_version(self) -> None:
         info = build_tool.load_project_info()
-        self.assertEqual(build_tool.check_release_tag(f"v{info.version}", info), info.version)
-        self.assertEqual(build_tool.check_release_tag(f"refs/tags/v{info.version}", info), info.version)
-        for bad in (info.version, "v999.0.0", "vfoo", "release-1"):
+        v = info.version
+        self.assertEqual(build_tool.check_release_tag(f"v{v}", info), (v, None))
+        self.assertEqual(build_tool.check_release_tag(f"refs/tags/v{v}", info), (v, None))
+        self.assertEqual(build_tool.check_release_tag(f"v{v}-rc.1", info), (v, "rc.1"))
+        for bad in (v, "v999.0.0", "v999.0.0-rc.1", f"v{v}-", f"v{v}-rc..1", "vfoo", "release-1"):
             with self.assertRaises(build_tool.BuildToolError, msg=bad):
                 build_tool.check_release_tag(bad, info)
 

@@ -885,29 +885,43 @@ def cmd_bump(args: argparse.Namespace) -> int:
     return 0
 
 
-def check_release_tag(tag: str, info: ProjectInfo) -> str:
-    """Returns the version if `tag` is exactly 'v' + config/project_info.json version, else raises."""
+RELEASE_TAG_RE = re.compile(
+    r"v(?P<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:-(?P<pre>[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?"
+)
+
+
+def check_release_tag(tag: str, info: ProjectInfo) -> tuple[str, str | None]:
+    """Validates a release tag against config/project_info.json.
+
+    Accepts `vX.Y.Z` (stable) or `vX.Y.Z-<pre>` (preview, e.g. v0.2.0-rc.1); X.Y.Z must equal the
+    project version. Returns (version, prerelease_suffix_or_None).
+    """
     tag = tag.strip()
     if tag.startswith("refs/tags/"):
         tag = tag[len("refs/tags/"):]
-    if not tag.startswith("v"):
-        raise BuildToolError(f"Release tag '{tag}' must look like vX.Y.Z.")
-    tag_version = tag[1:]
-    parse_semver(tag_version)
+    match = RELEASE_TAG_RE.fullmatch(tag)
+    if not match:
+        raise BuildToolError(f"Release tag '{tag}' must look like vX.Y.Z or vX.Y.Z-rc.N.")
+    tag_version = match.group("version")
     if tag_version != info.version:
         raise BuildToolError(
             f"Release tag '{tag}' does not match config/project_info.json version '{info.version}'. "
             "Run 'py build.py bump ...', commit, and tag that commit instead."
         )
-    return tag_version
+    return tag_version, match.group("pre")
 
 
 def cmd_check_version(args: argparse.Namespace) -> int:
     info = load_project_info()
-    version = check_release_tag(args.tag, info)
+    version, pre = check_release_tag(args.tag, info)
     if sync_markdown_files(info, check_only=True):
         raise BuildToolError("Synced docs are out of date; run 'py build.py sync' and commit before releasing.")
-    print(f"[build.py] Release tag OK: v{version} matches config/project_info.json.")
+    kind = f"preview '-{pre}'" if pre else "stable"
+    print(f"[build.py] Release tag OK ({kind}): matches config/project_info.json version {version}.")
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as fh:
+            fh.write(f"version={version}\nprerelease={'true' if pre else 'false'}\n")
     return 0
 
 

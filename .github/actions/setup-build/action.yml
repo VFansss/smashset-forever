@@ -1,0 +1,74 @@
+name: Setup SmashSet Forever build host
+description: Installs the native toolchain for the runner OS and, optionally, a pinned Emscripten SDK.
+
+inputs:
+  emsdk:
+    description: Install the Emscripten SDK and export EMSDK ("true"/"false").
+    default: "false"
+  emsdk-version:
+    description: Pinned Emscripten version (keep in sync with docs/WASM.md).
+    default: "7.0.1"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+
+    - name: Linux toolchain + SDL3 build dependencies
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential g++-14 cmake ninja-build pkg-config \
+          libasound2-dev libpulse-dev libpipewire-0.3-dev \
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+          libxkbcommon-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev \
+          libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev
+        echo "CC=gcc-14" >> "$GITHUB_ENV"
+        echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+    - name: Windows MinGW-w64 (MSYS2 UCRT64) toolchain
+      if: runner.os == 'Windows'
+      id: msys2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: false
+        install: >-
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+
+    - name: Put MinGW-w64 on PATH
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: Add-Content $env:GITHUB_PATH "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"
+
+    - name: macOS Ninja
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install ninja
+
+    - name: Cache Emscripten SDK
+      if: inputs.emsdk == 'true'
+      id: emsdk-cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/emsdk
+        key: emsdk-${{ runner.os }}-${{ inputs.emsdk-version }}
+
+    - name: Install Emscripten SDK
+      if: inputs.emsdk == 'true' && steps.emsdk-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "${{ inputs.emsdk-version }}"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "${{ inputs.emsdk-version }}"
+
+    - name: Export EMSDK
+      if: inputs.emsdk == 'true'
+      shell: bash
+      run: echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"

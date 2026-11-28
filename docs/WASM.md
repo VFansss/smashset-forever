@@ -41,6 +41,9 @@ To reinstall or update `emsdk` cleanly later, delete `%USERPROFILE%\tools\emsdk`
 
 ---
 
+> [!NOTE]
+> CI pins Emscripten **7.0.1** (`.github/actions/setup-build/action.yml`). Use the same version locally (`emsdk install 7.0.1` + `emsdk activate 7.0.1`) to reproduce CI builds exactly.
+
 ## 2. Building & Running in Browser
 
 ### Asset-free Public WASM Build

@@ -22,7 +22,8 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-That's it. No buttons to press on GitHub.
+That's it. No buttons to press on GitHub: the `Release` workflow (`.github/workflows/release.yml`) starts by
+itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 
 ## What triggers what
 
@@ -30,7 +31,8 @@ That's it. No buttons to press on GitHub.
 | :--- | :--- | :--- |
 | Push / PR on any branch | CI (`ci-test` profile) | Release build + unit tests. Nothing published. |
 | Push to `master` | Web deploy (`ci-web` profile) | Multi-file WASM site published to GitHub Pages. |
-| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free packages (Windows, Linux, macOS, Web zip, offline single-file HTML). |
+| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free packages (Windows, Linux, Web zip, offline single-file HTML; macOS best-effort until verified). |
+| Push of a tag `vX.Y.Z-rc.N`, or any `v*` tag on a commit not on `master` (e.g. a `dev` branch) | Release | Same packages, published as a GitHub **pre-release** (preview). |
 
 Debug builds and the single-file HTML are never deployed to Pages; the single-file HTML only ships as a release download.
 
@@ -42,8 +44,11 @@ Debug builds and the single-file HTML are never deployed to Pages; the single-fi
   ```powershell
   py build.py check-version v0.2.0
   ```
-- **Tag only commits that are already on `master`** (the bump commit). The tag can be added any time after the
-  merge — it's pinned to a commit, not to a branch.
+- **Stable releases**: tag commits that are already on `master` (the bump commit). The tag can be added any time
+  after the merge — it's pinned to a commit, not to a branch.
+- **Preview releases**: tag a `dev` (or any non-`master`) commit, ideally with a suffix: `v0.2.0-rc.1`, `v0.2.0-rc.2`, ...
+  The `X.Y.Z` part must still match `config/project_info.json`. Previews are marked *pre-release* on GitHub and
+  are not shown as "Latest". Since tags are immutable, each preview needs a new suffix.
 - **Versioning**: [SemVer](https://semver.org/). `fix:` → patch, `feat:` → minor, breaking change → major
   (pre-1.0: breaking changes may go in minor).
 

@@ -1,0 +1,99 @@
+name: Release
+
+# Runs automatically when a tag vX.Y.Z (stable) or vX.Y.Z-<pre> (preview) is pushed. See RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Version gate
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      prerelease: ${{ steps.prerelease.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tag must match config/project_info.json
+        id: gate
+        run: python build.py check-version "${GITHUB_REF_NAME}"
+      - name: Preview if tag has a suffix or the commit is not on master
+        id: prerelease
+        run: |
+          pre="${{ steps.gate.outputs.prerelease }}"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "Tagged commit is not on master -> preview release"
+            pre=true
+          fi
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: check
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux runner also builds both web packages (multi-file zip + offline single-file HTML).
+          - { name: Linux + Web, os: ubuntu-24.04, emsdk: "true", experimental: false }
+          - { name: Windows, os: windows-2022, emsdk: "false", experimental: false }
+          - { name: macOS, os: macos-14, emsdk: "false", experimental: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build
+        with:
+          emsdk: ${{ matrix.emsdk }}
+      - name: Build asset-free packages (profile release)
+        run: python build.py build --profile release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ runner.os }}
+          path: dist/${{ needs.check.outputs.version }}/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [check, build]
+    # Publish even if the experimental macOS job failed; required jobs must have succeeded.
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: packages
+          merge-multiple: true
+      - name: Require Linux, Windows and Web packages
+        run: |
+          ls -l packages
+          for kind in linux-release win-release wasm-release wasm-release-singlefile; do
+            ls packages/*-"$kind".zip >/dev/null 2>&1 || { echo "::error::Missing $kind package"; exit 1; }
+          done
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "${{ needs.check.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" packages/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "SmashSet Forever $GITHUB_REF_NAME" \
+            --generate-notes \
+            "${flags[@]}"
