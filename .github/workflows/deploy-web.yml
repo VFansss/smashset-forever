@@ -9,7 +9,6 @@ on:
       - "**.md"
       - "docs/**"
       - "media/**"
-      - "LICENSE"
       - ".github/FUNDING.yml"
       - ".github/rulesets/**"
   workflow_dispatch:

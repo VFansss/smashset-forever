@@ -10,7 +10,6 @@ on:
       - "**.md"
       - "docs/**"
       - "media/**"
-      - "LICENSE"
       - ".github/FUNDING.yml"
       - ".github/rulesets/**"
   # No `pull_request` trigger: it ran every job a second time on the same commit. Push checks are attached
