@@ -951,7 +951,12 @@
       showSaveNotice("Listening. Choose Send on the other device.");
     } catch (error) {
       if (current && transfer !== current) return;
-      const notice = "Audio transfer unavailable: " + error.message;
+      const micErrors = {
+        NotFoundError: "No microphone detected by the browser.",
+        NotAllowedError: "Microphone access denied. Allow it in the site's permissions and retry.",
+        NotReadableError: "Could not open the microphone. Check the system input device and try again.",
+      };
+      const notice = (listen && micErrors[error.name]) || ("Audio transfer unavailable: " + error.message);
       if (current) finishTransfer(current, notice, true);
       else showSaveNotice(notice, true);
     }

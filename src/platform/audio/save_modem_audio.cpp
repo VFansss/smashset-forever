@@ -14,9 +14,19 @@ bool SaveModemAudio::open(SDL_AudioDeviceID device, State state) {
     const SDL_AudioSpec spec{SDL_AUDIO_F32, 1, kSaveModemSampleRate};
     stream_.reset(SDL_OpenAudioDeviceStream(device, &spec, nullptr, nullptr));
     if (!stream_) {
-        return fail(state == State::Listening ?
-                    "Microphone unavailable. Check microphone permissions." :
-                    "Audio output unavailable.");
+        SDL_Log("Memory Card audio open failed on %s: %s",
+                SDL_GetCurrentAudioDriver(), SDL_GetError());
+        if (state == State::Listening) {
+            int count = 0;
+            auto* devices = SDL_GetAudioRecordingDevices(&count);
+            if (devices != nullptr && count == 0) {
+                SDL_free(devices);
+                return fail("No microphone detected by this system.");
+            }
+            SDL_free(devices);
+            return fail("Cannot open the microphone. Check access and input device.");
+        }
+        return fail("Audio output unavailable.");
     }
     state_ = state;
     return true;
