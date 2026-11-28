@@ -1475,17 +1475,18 @@ void MenuSession::render_key_item(Framebuffer& fb,
     // Isometric felt floor grid (21 cols x 11 rows) matching CField::Draw (0x0041377c, 0x004346c2).
     for (std::int32_t col = 0; col < kFloorGridCols; ++col) {
         for (std::int32_t row = 0; row < kFloorGridRows; ++row) {
+            // The KEY-ITEM field has no wall rows: rows 0 and 10 stay empty (no gray bars).
+            if (row < 1 || row > 9) {
+                continue;
+            }
             const std::int32_t tile_x = col * 24 - row * 12 + 122;
             const std::int32_t tile_y = col * 12 + row * 24 - 18;
             const std::optional<BmpImage>* tile = &assets.floor_default;
-            if (row >= 1 && row <= 9) {
-                if (col == 0 || col == kFloorGridCols - 1) {
-                    tile = assets.floor_normal00.has_value() ? &assets.floor_normal00
+            if (col == 0 || col == kFloorGridCols - 1) {
+                tile = assets.floor_normal00.has_value() ? &assets.floor_normal00 : &assets.floor_default;
+            } else {
+                tile = assets.floor_keyitem_tile.has_value() ? &assets.floor_keyitem_tile
                                                              : &assets.floor_default;
-                } else {
-                    tile = assets.floor_keyitem_tile.has_value() ? &assets.floor_keyitem_tile
-                                                                 : &assets.floor_default;
-                }
             }
             blit_optional_color_key(fb, *tile, tile_x, tile_y);
         }

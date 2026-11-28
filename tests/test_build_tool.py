@@ -7,6 +7,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -343,11 +344,15 @@ class BuildToolTests(unittest.TestCase):
         )
         dispatched: list[list[str]] = []
 
-        rc = build_tool.run_interactive_menu(
-            input_fn=lambda _prompt: next(answers),
-            output_fn=lambda _msg: None,
-            dispatch_fn=lambda cli: (dispatched.append(cli), 0)[1],
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            site = pathlib.Path(tmp)
+            (site / "index.html").write_text("<html></html>", encoding="utf-8")
+            with mock.patch.object(build_tool, "resolve_wasm_site_dir", return_value=site):
+                rc = build_tool.run_interactive_menu(
+                    input_fn=lambda _prompt: next(answers),
+                    output_fn=lambda _msg: None,
+                    dispatch_fn=lambda cli: (dispatched.append(cli), 0)[1],
+                )
         self.assertEqual(rc, 0)
         self.assertEqual(
             dispatched,
@@ -355,6 +360,23 @@ class BuildToolTests(unittest.TestCase):
                 ["build", "-t", "wasm", "-c", "release", "--single-file"],
                 ["serve", "-c", "release", "--port", "8080", "--single-file"],
             ],
+        )
+
+    def test_interactive_serve_builds_only_when_site_is_missing(self) -> None:
+        answers = iter(["8", "release", "8080", "n", "n", "y", "0"])
+        dispatched: list[list[str]] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = pathlib.Path(tmp) / "site"
+            with mock.patch.object(build_tool, "resolve_wasm_site_dir", return_value=missing):
+                rc = build_tool.run_interactive_menu(
+                    input_fn=lambda _prompt: next(answers),
+                    output_fn=lambda _msg: None,
+                    dispatch_fn=lambda cli: (dispatched.append(cli), 0)[1],
+                )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            dispatched,
+            [["build", "-t", "wasm", "-c", "release"], ["serve", "-c", "release", "--port", "8080"]],
         )
 
     def test_single_file_flag_rejected_for_non_wasm_target(self) -> None:

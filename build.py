@@ -1516,6 +1516,19 @@ def run_interactive_menu(
                 port = ask("Local HTTP port", "8080")
                 private = ask_yes_no("Serve private bundle build?", default=False)
                 single_file = ask_yes_no("Serve --single-file build?", default=False)
+                site_dir = resolve_wasm_site_dir(config=cfg, private=private, single_file=single_file)
+                if (site_dir / "index.html").is_file():
+                    output_fn(f"[build.py] Using existing build: {site_dir} (no rebuild).")
+                elif private:
+                    output_fn("[build.py] No private WASM build found; create it with option 2 first.")
+                    continue
+                elif ask_yes_no("No WASM build found. Build it now?", default=True):
+                    build_cli = ["build", "-t", "wasm", "-c", cfg]
+                    if single_file:
+                        build_cli.append("--single-file")
+                    invoke(build_cli)
+                else:
+                    continue
                 cli = ["serve", "-c", cfg, "--port", port]
                 if private:
                     cli.append("--private")
