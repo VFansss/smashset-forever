@@ -26,13 +26,12 @@
       ]
     },
     "release": {
-      "description": "Tagged release: asset-free packages for every target buildable on this host.",
+      "description": "Tagged release: asset-free packages for every target buildable on this host (no debug, no single-file).",
       "steps": [
         { "target": "win", "config": "release", "test": true, "package": true },
         { "target": "linux", "config": "release", "test": true, "package": true },
         { "target": "macos", "config": "release", "test": true, "package": true },
-        { "target": "wasm", "config": "release", "package": true },
-        { "target": "wasm", "config": "release", "single_file": true, "package": true }
+        { "target": "wasm", "config": "release", "package": true }
       ]
     }
   }

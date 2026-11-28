@@ -85,7 +85,9 @@
 ## Phase B — CI/CD, Web Hosting & Releases
 
 - [x] Named build profiles in [`config/build_profiles.json`](../config/build_profiles.json) (`py build.py profiles`, `py build.py build --profile <name>`) so local and CI builds stay explicit and minimal.
-- [ ] CI workflow (`ci-test` profile): host **Release-only** build + unit tests on push/PR. Debug builds are local-only and excluded from CI.
-- [ ] GitHub Pages deploy workflow on push to `master` (`ci-web` profile): multi-file WASM release only; single-file builds are excluded from Pages.
-- [ ] Tag-driven GitHub Release workflow (`vX.Y.Z` tag on `master`, `release` profile): verify tag matches `config/project_info.json`, attach asset-free packages (including the offline single-file HTML).
-- [ ] Make the repository public after the pre-publication audit items are resolved.
+- [x] CI workflow (`ci-test` profile): host **Release-only** build + unit tests on push/PR. Debug builds are local-only and excluded from CI.
+- [x] GitHub Pages deploy workflow on push to `master` (`ci-web` profile): multi-file WASM release only; single-file builds are excluded from Pages.
+- [x] Tag-driven GitHub Release workflow (`vX.Y.Z` tag, `release` profile): verify tag matches `config/project_info.json`, attach asset-free packages; `-suffix` or non-`master` tags become pre-releases. Single-file HTML stays local-only.
+- [x] Make the repository public after the pre-publication audit items are resolved.
+- [ ] Fix Linux-only unit test failure (`tests/test_singleplay_modes.cpp:197`, SPEED BigEye3 stage never reaches `GameClear`; suspected cross-platform `std::sin`/`std::cos` libm divergence in physics) and make Linux a required CI/release job again.
+- [ ] After CI is green on `master`, add a `required_status_checks` rule to `.github/rulesets/master-require-pr.json`.

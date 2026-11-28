@@ -31,10 +31,16 @@ itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 | :--- | :--- | :--- |
 | Push / PR on any branch | CI (`ci-test` profile) | Release build + unit tests. Nothing published. |
 | Push to `master` | Web deploy (`ci-web` profile) | Multi-file WASM site published to GitHub Pages. |
-| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free packages (Windows, Linux, Web zip, offline single-file HTML; macOS best-effort until verified). |
+| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free packages: Windows + Web zip (required); Linux + macOS best-effort until verified. |
 | Push of a tag `vX.Y.Z-rc.N`, or any `v*` tag on a commit not on `master` (e.g. a `dev` branch) | Release | Same packages, published as a GitHub **pre-release** (preview). |
 
-Debug builds and the single-file HTML are never deployed to Pages; the single-file HTML only ships as a release download.
+Debug builds and the offline single-file HTML are **local-only** (`py build.py build -t wasm -c release --single-file`):
+CI never builds them, Pages never serves them, releases never ship them.
+
+### Preview (pre-release) in one line
+Fully automatic — nothing to configure: the pipeline marks the GitHub Release as **pre-release** when the tag has
+a suffix (`v0.2.0-rc.1`) **or** the tagged commit is not on `master` (e.g. tagged on `dev`). Otherwise it is a normal
+"Latest" release.
 
 ## Rules
 
