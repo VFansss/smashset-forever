@@ -41,6 +41,9 @@ class LauncherActivity : Activity() {
         publishShortcut()
 
         val changeRequested = intent?.action == ACTION_CHANGE_GAME_FILES
+        if (changeRequested) {
+            getSystemService(ShortcutManager::class.java)?.reportShortcutUsed(SHORTCUT_ID)
+        }
         if (savedInstanceState == null && !changeRequested && GameFiles.isReady(this)) {
             startGame()
             return
