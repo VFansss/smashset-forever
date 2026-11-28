@@ -576,7 +576,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     }
 
 #ifdef __EMSCRIPTEN__
-    constexpr SDL_WindowFlags kWindowFlags = 0;
+    // Follow the canvas CSS size at the display's real pixel density, so SDL upscales the 640x480 frame
+    // once to the final resolution (like desktop) instead of the browser stretching a 640x480 canvas.
+    constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #else
     constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
 #endif
