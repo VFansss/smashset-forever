@@ -122,6 +122,6 @@ jobs:
           gh release create "$RELEASE_TAG" packages/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "SmashSet Forever $RELEASE_TAG" \
+            --title "$RELEASE_TAG" \
             --notes-file notes.md \
             "${flags[@]}"
