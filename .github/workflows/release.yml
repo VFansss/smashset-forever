@@ -1,4 +1,4 @@
-name: Release
+name: Create new Release
 
 # Runs automatically when a tag vX.Y.Z (stable) or vX.Y.Z-<pre> (preview) is pushed. See RELEASING.md.
 # Can also be started by hand (Actions -> Release -> Run workflow, from master) for an EXISTING tag, e.g. to

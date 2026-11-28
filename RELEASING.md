@@ -22,7 +22,7 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-That's it. No buttons to press on GitHub: the `Release` workflow (`.github/workflows/release.yml`) starts by
+That's it. No buttons to press on GitHub: the `Create new Release` workflow (`.github/workflows/release.yml`) starts by
 itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 
 ## What triggers what
