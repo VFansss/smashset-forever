@@ -91,3 +91,4 @@
 - [x] Make the repository public after the pre-publication audit items are resolved.
 - [ ] Fix Linux-only unit test failure (`tests/test_singleplay_modes.cpp:197`, SPEED BigEye3 stage never reaches `GameClear`; suspected cross-platform `std::sin`/`std::cos` libm divergence in physics) and make Linux a required CI/release job again.
 - [ ] After CI is green on `master`, add a `required_status_checks` rule to `.github/rulesets/master-require-pr.json`.
+- [ ] Generate platform icons from [`branding/logo.svg`](../branding/logo.svg) (Windows `.ico` via `windres`, Linux hicolor PNGs + `.desktop`, macOS `.icns`, Android adaptive icon, web favicon/PWA icons, README banner).
