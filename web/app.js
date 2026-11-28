@@ -1,0 +1,997 @@
+(() => {
+  "use strict";
+
+  const DB_NAME = "smashset_forever_assets_v1";
+  const DB_STORE = "archives";
+  const DB_KEY = "user_smashset_zip";
+  const DB_SOUNDFONT_KEY = "soundfont_generaluser_gs_v2_0_3";
+  const DEFAULT_SOUNDFONT_URL =
+    "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2";
+  const DEFAULT_SOUNDFONT_BYTES = 32319396;
+  const SOUNDFONT_TMP_PATH = "/tmp/generaluser_gs.sf2";
+  const SAVE_DIR = "/storage/smashset-forever/SmashSetForever/Save";
+
+  const KNOWN_SAVE_FILES = Object.freeze({
+    "gamedata.sav": { canonical: "GameData.sav", exactBytes: 13 },
+    "keyconf.sav": { canonical: "KeyConf.sav", exactBytes: 16 },
+    "keyitemset.sav": { canonical: "KeyItemSet.sav", exactBytes: 169 },
+    "ranking.sav": { canonical: "Ranking.sav", exactBytes: 180 },
+    "forever.dat": { canonical: "Forever.dat", minBytes: 1, maxBytes: 65536, isText: true },
+  });
+  const KNOWN_SAVE_LIST = "GameData.sav, KeyConf.sav, KeyItemSet.sav, Ranking.sav, Forever.dat";
+
+  const dom = {
+    title: document.getElementById("app-title"),
+    versionBadge: document.getElementById("version-badge"),
+    licenseBadge: document.getElementById("license-badge"),
+    privateBadge: document.getElementById("private-badge"),
+    statusPill: document.getElementById("status-pill"),
+    gamepadPill: document.getElementById("gamepad-pill"),
+    midiPill: document.getElementById("midi-pill"),
+    saveNotice: document.getElementById("save-notice"),
+    btnFullscreen: document.getElementById("btn-fullscreen"),
+    fullscreenNote: document.getElementById("fullscreen-note"),
+    btnExportSaves: document.getElementById("btn-export-saves"),
+    btnImportSaves: document.getElementById("btn-import-saves"),
+    importSavesInput: document.getElementById("import-saves-input"),
+    overlay: document.getElementById("onboarding-overlay"),
+    exitOverlay: document.getElementById("exit-overlay"),
+    btnReload: document.getElementById("btn-reload"),
+    dropzone: document.getElementById("dropzone"),
+    zipInput: document.getElementById("zip-file-input"),
+    zipStatus: document.getElementById("zip-status"),
+    rememberZip: document.getElementById("remember-zip"),
+    btnClearZip: document.getElementById("btn-clear-zip"),
+    btnStart: document.getElementById("btn-start"),
+    btnStartDiagnostic: document.getElementById("btn-start-diagnostic"),
+    downloadLinksList: document.getElementById("download-links-list"),
+    projectLinksList: document.getElementById("project-links-list"),
+    consoleLog: document.getElementById("console-log"),
+    tickCounter: document.getElementById("tick-counter"),
+    canvas: document.getElementById("canvas"),
+    stage: document.getElementById("stage"),
+    readyOverlay: document.getElementById("ready-overlay"),
+    readyArchive: document.getElementById("ready-archive"),
+    playControl: document.getElementById("play-control"),
+    btnStartLabel: document.getElementById("btn-start-label"),
+    playReason: document.getElementById("play-reason"),
+    savesHint: document.getElementById("saves-hint"),
+    tabs: Array.from(document.querySelectorAll('.tabs [role="tab"]')),
+    startFullscreen: document.getElementById("start-fullscreen"),
+    repoLink: document.getElementById("repo-link"),
+    stepDrop: document.getElementById("step-drop"),
+    setupSlot: document.querySelector('[data-slot="setup"]'),
+    readySlot: document.querySelector('[data-slot="ready"]'),
+  };
+
+  const PREF_FULLSCREEN = "smashset-forever.startFullscreen";
+
+  let wasmModule = null;
+  let gameRunning = false;
+  let gameExited = false;
+  let selectedZipName = "";
+  let selectedZipBytes = null;
+  let zipFromCache = false;
+  let cachedSoundfontBytes = null;
+  let soundfontState = "fallback";
+  let telemetryTimer = null;
+
+  // Engine status is shown only while loading or when something is wrong; "ready" stays quiet.
+  function setStatus(text, tone = "neutral") {
+    dom.statusPill.textContent = text;
+    dom.statusPill.classList.toggle("hidden", tone === "ready");
+    dom.statusPill.classList.toggle("is-error", tone === "error");
+  }
+
+  function setMidiPill(text) {
+    if (!dom.midiPill) return;
+    dom.midiPill.textContent = text;
+  }
+
+  function readPref(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function writePref(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Storage can be blocked (private mode); the checkbox still works for this visit.
+    }
+  }
+
+  function formatSize(bytes) {
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function isPrivateBundle() {
+    return wasmModule !== null && wasmModule._smashset_web_is_private_bundle() === 1;
+  }
+
+  // Picks which stage panel is visible: first-visit steps, returning "just play", running, or exited.
+  function renderStage() {
+    let state;
+    if (gameExited) state = "exited";
+    else if (gameRunning) state = "running";
+    else if ((selectedZipBytes !== null && zipFromCache) || (isPrivateBundle() && selectedZipBytes === null))
+      state = "ready";
+    else state = "setup";
+
+    dom.stage.dataset.state = state;
+    dom.overlay.classList.toggle("hidden", state !== "setup");
+    dom.readyOverlay.classList.toggle("hidden", state !== "ready");
+    dom.exitOverlay.classList.toggle("hidden", state !== "exited");
+
+    const slot = state === "ready" ? dom.readySlot : dom.setupSlot;
+    if (dom.playControl.parentElement !== slot) slot.appendChild(dom.playControl);
+
+    const hasZip = selectedZipBytes !== null;
+    dom.stepDrop.classList.toggle("is-done", hasZip);
+    dom.dropzone.classList.toggle("has-file", hasZip);
+    dom.btnClearZip.classList.toggle("hidden", !(hasZip && zipFromCache));
+    // Save export/import reads the game's storage, which only exists while it runs.
+    if (dom.savesHint) dom.savesHint.classList.toggle("hidden", state === "running");
+    if (state === "ready") {
+      dom.readyArchive.textContent = hasZip
+        ? `${selectedZipName} · ${formatSize(selectedZipBytes.byteLength)} · stored in this browser`
+        : "Built-in private bundle";
+    }
+  }
+
+  function isValidSf2Bytes(rawBytes) {
+    const bytes = toUint8Array(rawBytes);
+    if (!bytes || bytes.byteLength < 64) return false;
+    return (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x73 &&
+      bytes[9] === 0x66 &&
+      bytes[10] === 0x62 &&
+      bytes[11] === 0x6b
+    );
+  }
+
+  function appendLog(line) {
+    const clean = String(line ?? "");
+    dom.consoleLog.textContent += clean + "\n";
+    dom.consoleLog.scrollTop = dom.consoleLog.scrollHeight;
+  }
+
+  function showSaveNotice(text, isWarning = false) {
+    if (dom.saveNotice) {
+      dom.saveNotice.textContent = text;
+      dom.saveNotice.classList.remove("hidden", "notice-ok", "notice-warn");
+      dom.saveNotice.classList.add(isWarning ? "notice-warn" : "notice-ok");
+    }
+    appendLog(`[web] ${text}`);
+  }
+
+  function toUint8Array(data) {
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    if (ArrayBuffer.isView(data)) {
+      return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    }
+    return null;
+  }
+
+  function validateSaveFile(filename, rawBytes) {
+    const base = String(filename || "").split(/[\\/]/).pop() || "";
+    const spec = KNOWN_SAVE_FILES[base.toLowerCase()];
+    if (!spec) {
+      return {
+        ok: false,
+        reason: `Unsupported file "${base}" (allowed: ${KNOWN_SAVE_LIST})`,
+      };
+    }
+
+    const bytes = toUint8Array(rawBytes);
+    if (!bytes) {
+      return { ok: false, reason: `Invalid file data for "${base}"` };
+    }
+
+    if (spec.exactBytes !== undefined && bytes.byteLength !== spec.exactBytes) {
+      return {
+        ok: false,
+        reason: `"${base}" must be exactly ${spec.exactBytes} bytes (got ${bytes.byteLength})`,
+      };
+    }
+
+    if (spec.isText) {
+      if (bytes.byteLength < spec.minBytes || bytes.byteLength > spec.maxBytes) {
+        return {
+          ok: false,
+          reason: `"${base}" size must be ${spec.minBytes}..${spec.maxBytes} bytes (got ${bytes.byteLength})`,
+        };
+      }
+      if (bytes.includes(0)) {
+        return {
+          ok: false,
+          reason: `"${base}" must be plain text without NUL bytes`,
+        };
+      }
+    }
+
+    return { ok: true, canonical: spec.canonical, bytes };
+  }
+
+  function openAssetDb() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        resolve(null);
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) {
+          db.createObjectStore(DB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function loadCachedZip() {
+    try {
+      const db = await openAssetDb();
+      if (!db) return null;
+      return await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(DB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function saveCachedZip(name, bytes) {
+    try {
+      const db = await openAssetDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).put({ name, bytes }, DB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // Best-effort browser cache.
+    }
+  }
+
+  async function clearCachedZip() {
+    try {
+      const db = await openAssetDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).delete(DB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  async function loadCachedSoundfont() {
+    try {
+      const db = await openAssetDb();
+      if (!db) return null;
+      const entry = await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(DB_SOUNDFONT_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      const candidate = entry && entry.bytes ? toUint8Array(entry.bytes) : toUint8Array(entry);
+      return isValidSf2Bytes(candidate) ? candidate : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function saveCachedSoundfont(bytes) {
+    try {
+      const db = await openAssetDb();
+      if (!db || !isValidSf2Bytes(bytes)) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).put({ name: "GeneralUser-GS.sf2", bytes }, DB_SOUNDFONT_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // Best-effort browser cache.
+    }
+  }
+
+  function stageAndApplySoundfontToWasm(bytes) {
+    if (!wasmModule || !gameRunning || gameExited || !isValidSf2Bytes(bytes)) {
+      return false;
+    }
+    try {
+      wasmModule.FS.mkdirTree("/tmp");
+      wasmModule.FS.writeFile(SOUNDFONT_TMP_PATH, bytes);
+      const rc = wasmModule.ccall(
+        "smashset_web_load_soundfont_file",
+        "number",
+        ["string"],
+        [SOUNDFONT_TMP_PATH]
+      );
+      if (rc === 1) {
+        soundfontState = "loaded";
+        cachedSoundfontBytes = null;
+        setMidiPill("Music: Roland GS SoundFont");
+        return true;
+      }
+    } catch (err) {
+      appendLog(`[web] Failed to apply SoundFont into WASM: ${err}`);
+    }
+    return false;
+  }
+
+  async function fetchSoundfontWithProgress(url) {
+    const resp = await fetch(url, { mode: "cors" });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const headerLen = Number(resp.headers.get("content-length") || "0");
+    const totalBytes = headerLen > 0 ? headerLen : DEFAULT_SOUNDFONT_BYTES;
+
+    if (!resp.body || typeof resp.body.getReader !== "function") {
+      return new Uint8Array(await resp.arrayBuffer());
+    }
+
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0;
+    let lastPct = -1;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        received += value.byteLength;
+        const pct = Math.min(99, Math.floor((received * 100) / totalBytes));
+        if (pct !== lastPct) {
+          lastPct = pct;
+          setMidiPill(`Music: downloading SoundFont ${pct}%`);
+        }
+      }
+    }
+
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out;
+  }
+
+  async function prepareSoundfontInBackground() {
+    const cached = await loadCachedSoundfont();
+    if (cached) {
+      cachedSoundfontBytes = cached;
+      soundfontState = "cached";
+      setMidiPill("Music: Roland GS SoundFont (cached)");
+      if (gameRunning && wasmModule && !gameExited) {
+        stageAndApplySoundfontToWasm(cached);
+      }
+      return;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      soundfontState = "fallback";
+      setMidiPill("Music: built-in synth");
+      appendLog("[web] Browser offline; using built-in 64-voice synth.");
+      return;
+    }
+
+    try {
+      soundfontState = "fetching";
+      setMidiPill("Music: downloading SoundFont 0%");
+      const bytes = await fetchSoundfontWithProgress(DEFAULT_SOUNDFONT_URL);
+      if (!isValidSf2Bytes(bytes)) {
+        throw new Error("Invalid SoundFont header");
+      }
+      await saveCachedSoundfont(bytes);
+      if (gameRunning && wasmModule && !gameExited) {
+        stageAndApplySoundfontToWasm(bytes);
+      } else if (!gameExited) {
+        cachedSoundfontBytes = bytes;
+        soundfontState = "ready";
+        setMidiPill("Music: Roland GS SoundFont");
+      }
+    } catch {
+      soundfontState = "fallback";
+      setMidiPill("Music: built-in synth");
+      appendLog("[web] Roland GS SoundFont fetch skipped/offline; using built-in 64-voice synth.");
+    }
+  }
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let b = 0; b < 8; b++) {
+        crc = (crc & 1) !== 0 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function buildStoreZip(files) {
+    const encoder = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+
+    for (const file of files) {
+      const nameBytes = encoder.encode(file.name);
+      const data = file.bytes;
+      const crc = crc32(data);
+
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+
+      parts.push(lh, data);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      central.push(ch);
+
+      offset += lh.length + data.length;
+    }
+
+    const cdSize = central.reduce((acc, item) => acc + item.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+
+    return new Blob([...parts, ...central, eocd], { type: "application/zip" });
+  }
+
+  async function loadProjectMetadata() {
+    try {
+      let meta = window.SMASHSET_PROJECT_INFO;
+      if (!meta) {
+        const resp = await fetch("./project_info.json", { cache: "no-store" });
+        if (!resp.ok) return;
+        meta = await resp.json();
+      }
+      if (meta.version) dom.versionBadge.textContent = meta.version;
+      if (meta.license) dom.licenseBadge.textContent = meta.license;
+
+      const links = Array.isArray(meta.links) ? meta.links : [];
+      const downloads = links.filter((l) => l.type === "download");
+      const repo = links.find((l) => l.type === "repository");
+      const others = links.filter((l) => l.type !== "download" && l.type !== "repository");
+      if (repo && repo.url) dom.repoLink.href = repo.url;
+
+      const makeLink = (link) => {
+        const a = document.createElement("a");
+        a.href = link.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        return a;
+      };
+
+      dom.downloadLinksList.replaceChildren();
+      for (const link of downloads) {
+        const li = document.createElement("li");
+        const a = makeLink(link);
+        a.className = "download-link";
+        a.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>';
+        const label = document.createElement("span");
+        label.textContent = link.name;
+        if (link.note) {
+          const note = document.createElement("small");
+          note.textContent = link.note;
+          label.appendChild(note);
+        }
+        a.appendChild(label);
+        li.appendChild(a);
+        dom.downloadLinksList.appendChild(li);
+      }
+      if (downloads.length === 0) {
+        const li = document.createElement("li");
+        li.className = "muted";
+        li.textContent = "No download link is configured for this build.";
+        dom.downloadLinksList.appendChild(li);
+      }
+
+      dom.projectLinksList.replaceChildren();
+      for (const link of others) {
+        const a = makeLink(link);
+        a.textContent = link.name;
+        if (link.note) a.title = link.note;
+        dom.projectLinksList.appendChild(a);
+      }
+    } catch (err) {
+      appendLog(`[web] Failed to load project_info.json: ${err}`);
+    }
+  }
+
+  function refreshLaunchButtons() {
+    const ready = wasmModule !== null && !gameRunning;
+    const isPrivate = isPrivateBundle();
+    dom.btnStart.disabled = !ready || (!isPrivate && selectedZipBytes === null);
+    dom.btnStartLabel.textContent =
+      wasmModule === null ? "Loading…" : isPrivate && selectedZipBytes === null ? "Play private bundle" : "Play";
+    dom.btnStartDiagnostic.disabled = !ready;
+    dom.playReason.textContent = !dom.btnStart.disabled
+      ? ""
+      : wasmModule === null
+        ? "Loading the game engine…"
+        : selectedZipBytes === null && !isPrivate
+          ? "Drop the zip in step 2 first."
+          : "";
+    renderStage();
+  }
+
+  async function acceptZipFile(file) {
+    if (!file) return;
+    if (!/\.zip$/i.test(file.name)) {
+      dom.zipStatus.textContent = `"${file.name}" is not a .zip file. Drop the SmashSet zip you downloaded.`;
+      return;
+    }
+    let bytes;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch (err) {
+      dom.zipStatus.textContent = `Could not read "${file.name}". Try choosing it again.`;
+      appendLog(`[web] Failed to read ZIP: ${err}`);
+      return;
+    }
+    selectedZipName = file.name;
+    selectedZipBytes = bytes;
+    zipFromCache = false;
+    dom.zipStatus.textContent = `${file.name} · ${formatSize(bytes.byteLength)} · ready`;
+    if (dom.rememberZip.checked) {
+      await saveCachedZip(file.name, bytes);
+    }
+    refreshLaunchButtons();
+    if (!dom.btnStart.disabled) dom.btnStart.focus();
+  }
+
+  function startRuntime(useZipBytes) {
+    if (!wasmModule || gameRunning || gameExited) return;
+    gameRunning = true;
+    renderStage();
+    dom.btnFullscreen.disabled = false;
+    dom.btnExportSaves.disabled = false;
+    dom.btnImportSaves.disabled = false;
+    refreshLaunchButtons();
+
+    const argv = [];
+    if (useZipBytes && selectedZipBytes) {
+      try {
+        wasmModule.FS.mkdirTree("/assets");
+        wasmModule.FS.writeFile("/assets/SmashSet.zip", selectedZipBytes);
+        argv.push("--data-dir", "/assets/SmashSet.zip");
+      } catch (err) {
+        appendLog(`[web] Failed staging ZIP in MEMFS: ${err}`);
+      }
+    }
+
+    if (cachedSoundfontBytes && isValidSf2Bytes(cachedSoundfontBytes)) {
+      try {
+        wasmModule.FS.mkdirTree("/tmp");
+        wasmModule.FS.writeFile(SOUNDFONT_TMP_PATH, cachedSoundfontBytes);
+        argv.push("--soundfont", SOUNDFONT_TMP_PATH);
+      } catch (err) {
+        appendLog(`[web] Failed staging SoundFont in MEMFS: ${err}`);
+      }
+    }
+
+    setStatus("Playing", "ready");
+    dom.canvas.focus();
+    try {
+      wasmModule.callMain(argv);
+    } catch (err) {
+      appendLog(`[web] callMain exception: ${err}`);
+      setStatus("The game stopped with an error. See the runtime log below.", "error");
+    } finally {
+      if (wasmModule._smashset_web_has_soundfont() === 1) {
+        soundfontState = "loaded";
+        cachedSoundfontBytes = null;
+        setMidiPill("Music: Roland GS SoundFont");
+      }
+    }
+
+    if (telemetryTimer !== null) clearInterval(telemetryTimer);
+    telemetryTimer = setInterval(() => {
+      if (!wasmModule || !gameRunning) return;
+      const ticks = wasmModule._smashset_web_get_tick_count();
+      dom.tickCounter.textContent = `tick ${ticks}`;
+    }, 250);
+  }
+
+  function handleRuntimeExit() {
+    if (gameExited) return;
+    gameExited = true;
+    gameRunning = false;
+    if (telemetryTimer !== null) {
+      clearInterval(telemetryTimer);
+      telemetryTimer = null;
+    }
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    dom.btnFullscreen.disabled = true;
+    dom.btnExportSaves.disabled = true;
+    dom.btnImportSaves.disabled = true;
+    refreshLaunchButtons();
+
+    try {
+      wasmModule?.FS?.syncfs(false, (err) => {
+        if (err) {
+          appendLog(`[web] Exit IndexedDB sync error: ${err}`);
+        }
+      });
+    } catch {
+      // Ignore sync errors after runtime teardown.
+    }
+
+    setStatus("Game closed, progress saved");
+    renderStage();
+    dom.btnReload.focus();
+    appendLog("[web] Game exited cleanly.");
+  }
+
+  function updateGamepadPill() {
+    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    dom.gamepadPill.textContent =
+      pads.length === 0 ? "No gamepad" : pads.length === 1 ? "1 gamepad connected" : `${pads.length} gamepads connected`;
+  }
+
+  // Saves section tabs (WAI-ARIA tabs pattern: click, Left/Right/Home/End, automatic activation).
+  function selectTab(tab, focus = false) {
+    for (const t of dom.tabs) {
+      const selected = t === tab;
+      t.setAttribute("aria-selected", selected ? "true" : "false");
+      t.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !selected;
+    }
+    if (focus) tab.focus();
+  }
+
+  function bindTabs() {
+    dom.tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (ev) => {
+        const last = dom.tabs.length - 1;
+        let next = null;
+        if (ev.key === "ArrowRight") next = i === last ? 0 : i + 1;
+        else if (ev.key === "ArrowLeft") next = i === 0 ? last : i - 1;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = last;
+        if (next !== null) {
+          ev.preventDefault();
+          selectTab(dom.tabs[next], true);
+        }
+      });
+    });
+  }
+
+  function bindUiEvents() {
+    bindTabs();
+    dom.dropzone.addEventListener("click", () => dom.zipInput.click());
+    dom.dropzone.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        dom.zipInput.click();
+      }
+    });
+    dom.zipInput.addEventListener("change", () => {
+      if (dom.zipInput.files && dom.zipInput.files[0]) {
+        acceptZipFile(dom.zipInput.files[0]);
+      }
+    });
+
+    dom.dropzone.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+      dom.dropzone.classList.add("drag-over");
+    });
+    dom.dropzone.addEventListener("dragleave", () => dom.dropzone.classList.remove("drag-over"));
+    dom.dropzone.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      dom.dropzone.classList.remove("drag-over");
+      const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (file) acceptZipFile(file);
+    });
+
+    dom.btnClearZip.addEventListener("click", async () => {
+      await clearCachedZip();
+      selectedZipName = "";
+      selectedZipBytes = null;
+      zipFromCache = false;
+      dom.zipInput.value = "";
+      dom.zipStatus.textContent = "Removed from this browser. Your saves are kept.";
+      refreshLaunchButtons();
+      dom.dropzone.focus();
+    });
+
+    dom.startFullscreen.checked = readPref(PREF_FULLSCREEN) === "1";
+    dom.startFullscreen.addEventListener("change", () => {
+      writePref(PREF_FULLSCREEN, dom.startFullscreen.checked ? "1" : "0");
+    });
+
+    dom.btnStart.addEventListener("click", () => {
+      // Must run inside the click: browsers only grant full screen during a user gesture.
+      if (dom.startFullscreen.checked && dom.stage.requestFullscreen) {
+        dom.stage.requestFullscreen().catch(() => {});
+      }
+      startRuntime(selectedZipBytes !== null || !isPrivateBundle());
+    });
+    dom.btnStartDiagnostic.addEventListener("click", () => startRuntime(false));
+
+    dom.btnFullscreen.addEventListener("click", () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else {
+        // Fullscreen the canvas container (not the bare canvas) so CSS sizes the stage to the whole screen and
+        // SDL letterboxes the 640x480 image inside it.
+        const stage = dom.stage || dom.canvas;
+        if (stage.requestFullscreen) {
+          stage
+            .requestFullscreen()
+            .then(() => dom.canvas.focus({ preventScroll: true }))
+            .catch(() => {});
+        }
+      }
+    });
+
+    // Browsers (notably Firefox) may fire the viewport resize before the fullscreen layout settles, so SDL can
+    // size its drawing buffer from stale dimensions and show a cropped/zoomed frame. Re-announce the final
+    // size once layout is stable so SDL recomputes the canvas and letterbox.
+    function nudgeSdlResize() {
+      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))));
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 250);
+    }
+
+    // While fullscreen (shell button or in-game OPTION -> Full Screen), reserve ESC for the game via the
+    // Keyboard Lock API: a short ESC press reaches the game, holding ESC exits fullscreen (the browser shows
+    // its own "press and hold Esc" hint). Supported in Chromium browsers; elsewhere this is a no-op.
+    // Browsers without Keyboard Lock (Firefox, Safari) cannot pass ESC to the game while fullscreen: say so.
+    const canLockEscape = !!(navigator.keyboard && typeof navigator.keyboard.lock === "function");
+    if (!canLockEscape && dom.fullscreenNote) {
+      dom.fullscreenNote.classList.remove("hidden");
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      nudgeSdlResize();
+      // Clicking the toolbar button moves keyboard focus to it; hand it back to the game canvas
+      // (SDL listens for keys on #canvas) so no extra click is needed after entering/leaving fullscreen.
+      if (gameRunning) dom.canvas.focus({ preventScroll: true });
+      const kb = navigator.keyboard;
+      if (!kb || typeof kb.lock !== "function") return;
+      if (document.fullscreenElement) {
+        kb.lock(["Escape"]).catch(() => {});
+      } else {
+        kb.unlock();
+      }
+    });
+
+    dom.btnExportSaves.addEventListener("click", () => {
+      if (!wasmModule || !gameRunning) return;
+      wasmModule._smashset_web_flush_saves();
+      try {
+        const entries = wasmModule.FS.readdir(SAVE_DIR).filter((n) => n !== "." && n !== "..");
+        const packed = [];
+        for (const name of entries) {
+          const spec = KNOWN_SAVE_FILES[name.toLowerCase()];
+          if (!spec) continue;
+          const full = `${SAVE_DIR}/${name}`;
+          const stat = wasmModule.FS.stat(full);
+          if (wasmModule.FS.isFile(stat.mode)) {
+            packed.push({ name: `Save/${spec.canonical}`, bytes: wasmModule.FS.readFile(full) });
+          }
+        }
+        if (packed.length === 0) {
+          showSaveNotice(`No recognized save files exist in browser storage yet (${KNOWN_SAVE_LIST}).`, true);
+          return;
+        }
+        const blob = buildStoreZip(packed);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "smashset-forever-saves.zip";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showSaveNotice(`Exported ${packed.length} save file(s) to smashset-forever-saves.zip.`);
+      } catch (err) {
+        showSaveNotice(`Save export failed: ${err}`, true);
+      }
+    });
+
+    dom.btnImportSaves.addEventListener("click", () => dom.importSavesInput.click());
+    dom.importSavesInput.addEventListener("change", async () => {
+      if (!wasmModule || !gameRunning || !dom.importSavesInput.files?.length) return;
+      try {
+        const accepted = [];
+        const rejected = [];
+        for (const file of dom.importSavesInput.files) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const check = validateSaveFile(file.name, bytes);
+          if (check.ok) {
+            accepted.push(check);
+          } else {
+            rejected.push(check.reason);
+          }
+        }
+
+        if (accepted.length === 0) {
+          showSaveNotice(`Import rejected: ${rejected.join("; ")}`, true);
+          return;
+        }
+
+        wasmModule.FS.mkdirTree(SAVE_DIR);
+        for (const item of accepted) {
+          wasmModule.FS.writeFile(`${SAVE_DIR}/${item.canonical}`, item.bytes);
+        }
+
+        const importedNames = accepted.map((item) => item.canonical).join(", ");
+        const skipNote = rejected.length > 0 ? ` Skipped: ${rejected.join("; ")}.` : "";
+        wasmModule.FS.syncfs(false, (err) => {
+          if (err) {
+            showSaveNotice(`Save IndexedDB sync error: ${err}`, true);
+          } else {
+            showSaveNotice(
+              `Imported ${accepted.length} save file(s) (${importedNames}). Reload page to load imported saves.${skipNote}`,
+              rejected.length > 0
+            );
+          }
+        });
+      } catch (err) {
+        showSaveNotice(`Save import failed: ${err}`, true);
+      } finally {
+        dom.importSavesInput.value = "";
+      }
+    });
+
+    if (dom.btnReload) {
+      dom.btnReload.addEventListener("click", () => window.location.reload());
+    }
+
+    window.addEventListener("keydown", (ev) => {
+      if (
+        gameRunning &&
+        document.activeElement === dom.canvas &&
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(ev.key)
+      ) {
+        ev.preventDefault();
+      }
+    });
+
+    window.addEventListener("gamepadconnected", updateGamepadPill);
+    window.addEventListener("gamepaddisconnected", updateGamepadPill);
+    updateGamepadPill();
+  }
+
+  async function init() {
+    bindUiEvents();
+    await loadProjectMetadata();
+
+    const cached = await loadCachedZip();
+    if (cached && cached.bytes instanceof Uint8Array) {
+      selectedZipName = cached.name || "SmashSet.zip";
+      selectedZipBytes = cached.bytes;
+      zipFromCache = true;
+      dom.zipStatus.textContent = `${selectedZipName} · ${formatSize(cached.bytes.byteLength)} · stored in this browser`;
+    }
+    refreshLaunchButtons();
+
+    if (typeof window.createSmashSetModule !== "function") {
+      setStatus("The game engine files are missing from this site.", "error");
+      appendLog("[web] smashset.js module loader not found.");
+      return;
+    }
+
+    try {
+      wasmModule = await window.createSmashSetModule({
+        canvas: dom.canvas,
+        noInitialRun: true,
+        locateFile: (path) => `./${path}`,
+        print: (txt) => appendLog(txt),
+        printErr: (txt) => appendLog(`[err] ${txt}`),
+      });
+
+      const isPrivate = isPrivateBundle();
+      dom.privateBadge.classList.toggle("hidden", !isPrivate);
+      setStatus("Engine ready", "ready");
+      refreshLaunchButtons();
+      void prepareSoundfontInBackground();
+    } catch (err) {
+      setStatus("The game engine failed to load. Try reloading the page.", "error");
+      appendLog(`[web] Failed to initialize WASM module: ${err}`);
+    }
+  }
+
+  window.SmashSetWeb = {
+    getModule: () => wasmModule,
+    isRunning: () => gameRunning,
+    hasExited: () => gameExited,
+    onRuntimeReady: (hasSoundfont) => {
+      if (hasSoundfont) {
+        soundfontState = "loaded";
+        cachedSoundfontBytes = null;
+        setMidiPill("Music: Roland GS SoundFont");
+      }
+    },
+    onExit: () => handleRuntimeExit(),
+    validateSaveFile: (name, bytes) => validateSaveFile(name, bytes),
+    getStatus: () => ({
+      running: gameRunning,
+      exited: gameExited,
+      zipName: selectedZipName,
+      soundfontLoaded: wasmModule ? wasmModule._smashset_web_has_soundfont() === 1 : false,
+      soundfontState,
+      tickCount: wasmModule ? wasmModule._smashset_web_get_tick_count() : 0,
+      frameHashHex: wasmModule
+        ? "0x" +
+          BigInt.asUintN(64, BigInt(wasmModule._smashset_web_get_frame_hash()))
+            .toString(16)
+            .padStart(16, "0")
+        : "0x0000000000000000",
+    }),
+    loadSoundfontBytes: (rawBytes) => {
+      const bytes = toUint8Array(rawBytes);
+      if (!isValidSf2Bytes(bytes)) return false;
+      if (gameRunning && wasmModule && !gameExited) {
+        return stageAndApplySoundfontToWasm(bytes);
+      }
+      cachedSoundfontBytes = bytes;
+      soundfontState = "ready";
+      setMidiPill("Music: Roland GS SoundFont");
+      return true;
+    },
+    startDiagnostic: () => startRuntime(false),
+    startWithZipBytes: (name, bytes) => {
+      selectedZipName = name;
+      selectedZipBytes = bytes;
+      startRuntime(true);
+    },
+  };
+
+  init();
+})();

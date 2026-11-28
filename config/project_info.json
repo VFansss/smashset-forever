@@ -1,0 +1,75 @@
+{
+  "$schema": "./project_info.schema.json",
+  "name": "SmashSet Forever",
+  "slug": "smashset-forever",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "description": "Independent open-source C++20 engine reimplementation of SmashSet",
+  "original_game": {
+    "title": "SmashSet",
+    "developer": "2ndGAME",
+    "version": "2.3",
+    "years": "2000-2003",
+    "executable": "SmashSet.exe",
+    "license_summary": "Japanese freeware (non-commercial redistribution permitted when unmodified; commercial distribution requires author permission)"
+  },
+  "links": [
+    {
+      "id": "repo-github",
+      "type": "repository",
+      "name": "SmashSet Forever Repository",
+      "url": "https://github.com/VFansss/smashset-forever",
+      "note": "Source code, issue tracker, and asset-free releases"
+    },
+    {
+      "id": "original-site",
+      "type": "official",
+      "name": "2ndGAME Original Homepage (Historical)",
+      "url": "http://www.2ndgame.jp/",
+      "note": "Original 2000-2003 developer website listed in the game manual"
+    },
+    {
+      "id": "archive-wayback",
+      "type": "official",
+      "name": "Wayback Machine Archive (Original SmashSet Page, 2003)",
+      "url": "https://web.archive.org/web/20030415181717/http://www.gogp.co.jp/monolith/Smash/Smash.html",
+      "note": "Archived 2003 snapshot of the original Japanese freeware download page (ver.2.1)"
+    },
+    {
+      "id": "archive-internet-archive",
+      "type": "download",
+      "name": "Internet Archive (SmashSet ver.2.3)",
+      "url": "https://archive.org/details/smash-set",
+      "note": "Historical community-preserved copy of the original SmashSet ver.2.3 freeware package"
+    },
+    {
+      "id": "donate-paypal",
+      "type": "donation",
+      "name": "VFansss' PayPal",
+      "url": "https://paypal.me/VFansss",
+      "note": "Support ongoing open-source engine maintenance on GitHub"
+    },
+    {
+      "id": "credit-generaluser-gs",
+      "type": "credit",
+      "name": "GeneralUser GS SoundFont (S. Christian Collins)",
+      "url": "https://www.schristiancollins.com/generaluser",
+      "note": "Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git)"
+    }
+  ],
+  "monorepo": {
+    "paths": {
+      "build_script": "build.py",
+      "config": "config",
+      "tools": "tools",
+      "core": "src/core",
+      "game": "src/game",
+      "translations": "src/translations",
+      "platform": "src/platform",
+      "web": "web",
+      "android": "android",
+      "packaging": "packaging",
+      "tests": "tests"
+    }
+  }
+}

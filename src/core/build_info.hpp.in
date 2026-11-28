@@ -1,0 +1,33 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <string_view>
+
+namespace smashset::build_info {
+
+struct ProjectLink {
+    std::string_view id;
+    std::string_view type;
+    std::string_view name;
+    std::string_view url;
+    std::string_view note;
+};
+
+inline constexpr std::string_view kAppName = "@SMASHSET_PROJECT_NAME@";
+inline constexpr std::string_view kAppSlug = "@SMASHSET_PROJECT_SLUG@";
+inline constexpr std::string_view kAppVersion = "@SMASHSET_PROJECT_VERSION@";
+inline constexpr std::string_view kAppLicense = "@SMASHSET_PROJECT_LICENSE@";
+inline constexpr std::string_view kAppDescription = "@SMASHSET_PROJECT_DESCRIPTION@";
+
+inline constexpr std::string_view kRepoUrl = "@SMASHSET_LINK_REPOSITORY@";
+inline constexpr std::string_view kOriginalSiteUrl = "@SMASHSET_LINK_ORIGINAL_SITE@";
+inline constexpr std::string_view kOriginalArchiveUrl = "@SMASHSET_LINK_ORIGINAL_ARCHIVE@";
+inline constexpr std::string_view kDonateUrl = "@SMASHSET_LINK_DONATIONS@";
+
+inline constexpr std::array<ProjectLink, @SMASHSET_LINKS_COUNT@> kProjectLinks{{
+@SMASHSET_GENERATED_LINKS_ENTRIES@}};
+
+inline constexpr bool kPrivateBundleEnabled = (@SMASHSET_PRIVATE_BUNDLE_ENABLED@ != 0);
+
+}  // namespace smashset::build_info

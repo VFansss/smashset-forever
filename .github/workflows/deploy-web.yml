@@ -1,0 +1,43 @@
+name: Deploy Web
+
+# Publishes the multi-file WASM build to GitHub Pages on every push to master.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build
+        with:
+          emsdk: "true"
+      - name: WASM release build (profile ci-web)
+        run: python build.py build --profile ci-web
+      - name: Verify asset-free site contents
+        run: bash .github/scripts/verify-site.sh build/wasm-release/site
+      - uses: ./.github/actions/finish-build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/wasm-release/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

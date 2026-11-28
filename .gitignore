@@ -1,0 +1,50 @@
+# Original copyrighted game assets and binaries (NEVER commit!)
+_original_gamefiles/
+Data/
+Save/
+SmashSet.exe
+D3D9.dll
+dgVoodoo.conf
+*.sav
+*.mid
+*.sf2
+
+# Build artifacts
+build/
+dist/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+.cache/
+
+# Reverse-engineering databases and scratch dumps
+*.gpr
+*.rep/
+*.idb
+*.i64
+_re_scratch/
+evidence*.json
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# IDE, OS, and crash artifacts
+.vscode/
+.idea/
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+*.log
+*.dmp
+
+# Impeccable (design tooling for the web portal): keep only durable context, ignore runtime state.
+web/.impeccable/*
+!web/.impeccable/surfaces/
+!web/.impeccable/design.json
+!web/.impeccable/config.json
+
+# Local tool caches (repo root only; web/.impeccable is handled above)
+/.impeccable/
