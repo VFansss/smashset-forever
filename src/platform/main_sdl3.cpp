@@ -752,7 +752,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
             "Put the original SmashSet .zip (e.g. smash23.zip) in the",
             "same folder as this program, or extract it there.",
             "",
-            "Download: " + std::string(smashset::build_info::kOriginalArchiveUrl),
+            "See the SmashSet Forever repository on GitHub for details.",
             "Then close this window and start the game again.",
         };
         for (const auto& line : help) {
