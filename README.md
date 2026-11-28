@@ -82,7 +82,7 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 | `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
 | `official` | **Wayback Machine Archive (Original SmashSet Page, 2003)** | <https://web.archive.org/web/20030415181717/http://www.gogp.co.jp/monolith/Smash/Smash.html> | Archived 2003 snapshot of the original Japanese freeware download page (ver.2.1) |
 | `download` | **Internet Archive (SmashSet ver.2.3)** | <https://archive.org/details/smash-set> | Historical community-preserved copy of the original SmashSet ver.2.3 freeware package |
-| `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
+| `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Optional support for SmashSet Forever engine development only. Not affiliated with the original author; no rewards or game content in return |
 | `credit` | **GeneralUser GS SoundFont (S. Christian Collins)** | <https://www.schristiancollins.com/generaluser> | Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git) |
 <!-- END:AUTO_PROJECT_LINKS -->
 
