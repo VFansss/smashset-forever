@@ -39,10 +39,9 @@
 2. **Pick a version of SmashSet Forever**:
    - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/> *(coming soon)*. Drag and drop your `SmashSet.zip` onto the page and press **Start Game**. Saves stay in your browser; use **Export Saves** / **Import Saves** to back them up or move them to the desktop version.
    - **🖥️ Desktop**: download the latest package from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases) *(first release coming soon)*, or [build it yourself](BUILDING.md).
-3. **Start the desktop version** pointing it at your game folder or `.zip` (or launch it from inside the original game folder, where `Data/` lives):
+3. **Desktop**: put the original `.zip` (any name, e.g. `smash23.zip`) or its extracted folder **next to `smashset.exe`** and double-click it. If nothing is found, the game window explains what to do. To use game data stored elsewhere:
    ```powershell
-   smashset.exe --data-dir C:\path\to\SmashSet
-   smashset.exe --data-dir C:\Downloads\SmashSet.zip
+   smashset.exe --data-dir C:\Downloads\smash23.zip
    ```
 
 Your original `Save/*.sav` files are read and written in the original format, so existing *SmashSet* progress carries over. Controls, gamepads, and all command-line options are listed in [Command-Line Options & Controls](#command-line-options--controls).
@@ -88,7 +87,8 @@ Prerequisites, presets, build profiles, WebAssembly, packaging, and private buil
 ## Command-Line Options & Controls
 
 Useful CLI options:
-- `--data-dir <dir|zip>`: Explicit directory containing `Data/` or a `SmashSet.zip` archive (can also be set via `SMASHSET_DATA_DIR`; falls back to `./Data`, `./_original_gamefiles`, or `./SmashSet.zip`).
+- `--data-dir <dir|zip>`: Explicit directory containing `Data/` or a `SmashSet.zip` archive (can also be set via `SMASHSET_DATA_DIR`). Without it, the game looks in the working directory and next to the executable for a `Data/` folder, a game `.zip` (`SmashSet.zip` first, then any other `.zip` containing the game), or a subfolder holding `Data/` (dev fallback: `./_original_gamefiles`).
+- `--console` (Windows): open a console window for log output. `smashset.exe` is a GUI app, so double-clicking it shows no console; launched from a terminal it prints there, but the shell may not wait for it to exit.
 - `--version` / `-V`: Print semantic version and license metadata and exit cleanly.
 - `--lang <en|ja>`: Select initial UI language (`en` default, or `ja` to extract original Shift-JIS text from `SmashSet.exe` at runtime; can also be toggled live with `F2`).
 - `--debug`: Enable one-way Debug Unlock Mode (unlocks all Play modes and Key Items in memory; suppresses disk save writes). Can also be activated on the Main Menu by typing `smashdebug`.

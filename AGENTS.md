@@ -54,7 +54,7 @@ This document defines mandatory rules, architecture boundaries, legal and reimpl
    - Decoupled audio interfaces such as `IMusicPlayer` (Win32 MCI sequencer for Windows MIDI POC; `NullMusicPlayer` on other platforms until future audio migration).
    - Win32 headers (`<windows.h>`, `<mmsystem.h>`) MUST be strictly isolated to Win32-only translation units and guarded with `WIN32_LEAN_AND_MEAN` and `NOMINMAX`.
 3. **Asset Discovery (`AssetLocator`)**:
-   - Runtime lookup order: `--data-dir <path>` -> `SMASHSET_DATA_DIR` -> current working directory (if `Data/BMP` exists) -> `./_original_gamefiles` (local dev fallback).
+   - Runtime lookup order: `--data-dir <path>` -> `SMASHSET_DATA_DIR` -> current working directory (if `Data/BMP` exists) -> `./_original_gamefiles` (local dev fallback) -> working directory, then executable directory: `SmashSet.zip`, any other game `.zip` (must contain `Data/BMP/Palette`), or one subfolder level holding `Data/`.
    - Case-insensitive relative path resolution to ensure Linux/macOS compatibility regardless of case differences in original Windows path strings.
 
 ---
