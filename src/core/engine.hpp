@@ -97,7 +97,16 @@ public:
     [[nodiscard]] std::uint64_t tick_count() const noexcept { return tick_count_; }
     [[nodiscard]] bool assets_loaded() const noexcept { return assets_loaded_; }
     [[nodiscard]] bool quit_requested() const noexcept { return session_.quit_requested(); }
-    [[nodiscard]] bool fullscreen_enabled() const noexcept { return forever_config_.fullscreen; }
+    /// True when the game itself should switch the window to fullscreen. Always false on platforms where
+    /// the host owns fullscreen (see set_fullscreen_option_available); the saved preference is kept as-is.
+    [[nodiscard]] bool fullscreen_enabled() const noexcept {
+        return forever_config_.fullscreen && session_.fullscreen_option_available();
+    }
+
+    /// Called by the platform layer: false on Web/Android, where OPTION -> Full Screen is grayed out.
+    void set_fullscreen_option_available(bool available) noexcept {
+        session_.set_fullscreen_option_available(available);
+    }
     [[nodiscard]] bool fps_overlay_enabled() const noexcept {
         return session_.fps_overlay_enabled();
     }

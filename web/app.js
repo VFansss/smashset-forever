@@ -636,7 +636,12 @@
         // Fullscreen the canvas container (not the bare canvas) so CSS sizes the stage to the whole screen and
         // SDL letterboxes the 640x480 image inside it.
         const stage = dom.canvas.closest(".canvas-stage") || dom.canvas;
-        if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+        if (stage.requestFullscreen) {
+          stage
+            .requestFullscreen()
+            .then(() => dom.canvas.focus({ preventScroll: true }))
+            .catch(() => {});
+        }
       }
     });
 
@@ -659,6 +664,9 @@
 
     document.addEventListener("fullscreenchange", () => {
       nudgeSdlResize();
+      // Clicking the toolbar button moves keyboard focus to it; hand it back to the game canvas
+      // (SDL listens for keys on #canvas) so no extra click is needed after entering/leaving fullscreen.
+      if (gameRunning) dom.canvas.focus({ preventScroll: true });
       const kb = navigator.keyboard;
       if (!kb || typeof kb.lock !== "function") return;
       if (document.fullscreenElement) {
