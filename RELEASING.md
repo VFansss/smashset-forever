@@ -31,7 +31,7 @@ itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 | :--- | :--- | :--- |
 | Push / PR on any branch | CI (`ci-test` profile) | Release build + unit tests. Nothing published. |
 | Push to `master` | Web deploy (`ci-web` profile) | Multi-file WASM site published to GitHub Pages. |
-| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free desktop packages: Windows zip (required); Linux + macOS best-effort until verified. The web build is never released; it lives on GitHub Pages. |
+| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free desktop packages: Windows zip (required); macOS best-effort until verified; Linux disabled while in alpha (commented out in `release.yml`). The web build is never released; it lives on GitHub Pages. |
 | Push of a tag `vX.Y.Z-rc.N`, or any `v*` tag on a commit not on `master` (e.g. a `dev` branch) | Release | Same packages, published as a GitHub **pre-release** (preview). |
 
 Debug builds and the offline single-file HTML are **local-only** (`py build.py build -t wasm -c release --single-file`):
