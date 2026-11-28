@@ -27,7 +27,7 @@ jobs:
         include:
           - { name: Linux, os: ubuntu-24.04, experimental: false }
           - { name: Windows (MinGW), os: windows-2022, experimental: false }
-          - { name: macOS, os: macos-14, experimental: true }
+          - { name: macOS, os: macos-15, experimental: true }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-build

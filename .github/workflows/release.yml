@@ -51,7 +51,7 @@ jobs:
           # Linux runner also builds both web packages (multi-file zip + offline single-file HTML).
           - { name: Linux + Web, os: ubuntu-24.04, emsdk: "true", experimental: false }
           - { name: Windows, os: windows-2022, emsdk: "false", experimental: false }
-          - { name: macOS, os: macos-14, emsdk: "false", experimental: true }
+          - { name: macOS, os: macos-15, emsdk: "false", experimental: true }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-build
