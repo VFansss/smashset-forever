@@ -1,61 +1,361 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-28T00:00:00Z",
+  "generatedAt": "2026-11-28T15:00:00Z",
   "title": "Design System: SmashSet Forever",
   "extensions": {
     "colorMeta": {
-      "primary": { "role": "primary", "displayName": "Arcade Red", "canonical": "#cf2a20", "tonalRamp": ["#3d0c09", "#6b1610", "#961c15", "#b3221a", "#cf2a20", "#e8655c", "#f5aaa4", "#fdecea"] },
-      "primary-hover": { "role": "primary", "displayName": "Pressed Red", "canonical": "#b3221a" },
-      "primary-press": { "role": "primary", "displayName": "Deep Pressed Red", "canonical": "#961c15" },
-      "primary-tint": { "role": "primary", "displayName": "Red Blush", "canonical": "#fdecea" },
-      "block-pink": { "role": "secondary", "displayName": "Block Pink", "canonical": "#ff8fc4", "tonalRamp": ["#4a1530", "#7d2453", "#b23c7a", "#e86aa6", "#ff8fc4", "#ffb3d7", "#ffd3e8", "#fff0f7"] },
-      "block-mint": { "role": "secondary", "displayName": "Block Mint", "canonical": "#7bdcae", "tonalRamp": ["#0f3a26", "#17663f", "#2f8f63", "#4fbf8a", "#7bdcae", "#a6e9c9", "#cdf4e1", "#e5f7ee"] },
-      "block-sky": { "role": "secondary", "displayName": "Block Sky", "canonical": "#88c2ff", "tonalRamp": ["#0f2a4d", "#1c4880", "#3a72b8", "#5d9fe6", "#88c2ff", "#b0d6ff", "#d4e8ff", "#eaf3ff"] },
-      "block-lilac": { "role": "secondary", "displayName": "Block Lilac", "canonical": "#b4a2ff", "tonalRamp": ["#251a5c", "#3c2d8c", "#5c4bc0", "#8a76f0", "#b4a2ff", "#cdc1ff", "#e3dcff", "#f3f0ff"] },
-      "block-orange": { "role": "secondary", "displayName": "Hard-Block Orange", "canonical": "#ff9a4a", "tonalRamp": ["#4a2100", "#8a3b00", "#c05a10", "#e87a2a", "#ff9a4a", "#ffbb85", "#ffd9b8", "#fff1e3"] },
-      "ground": { "role": "neutral", "displayName": "Cool Paper", "canonical": "#f5f7fb", "tonalRamp": ["#1b2130", "#4a5468", "#5f6a80", "#c3ccdb", "#dbe1ec", "#eef2f8", "#f5f7fb", "#ffffff"] },
-      "surface": { "role": "neutral", "displayName": "White", "canonical": "#ffffff" },
-      "surface-sunk": { "role": "neutral", "displayName": "Sunk Paper", "canonical": "#eef2f8" },
-      "playfield-ground": { "role": "neutral", "displayName": "Playfield Paper", "canonical": "#fbfcfe" },
-      "ink": { "role": "neutral", "displayName": "Deep Ink", "canonical": "#1b2130" },
-      "ink-2": { "role": "neutral", "displayName": "Slate Ink", "canonical": "#4a5468" },
-      "ink-3": { "role": "neutral", "displayName": "Quiet Ink", "canonical": "#5f6a80" },
-      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "#dbe1ec" },
-      "line-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "#c3ccdb" },
-      "ok-ink": { "role": "neutral", "displayName": "Safe Green Ink", "canonical": "#17663f" },
-      "ok-tint": { "role": "neutral", "displayName": "Safe Green Tint", "canonical": "#e5f7ee" },
-      "warn-ink": { "role": "neutral", "displayName": "Warning Amber Ink", "canonical": "#8a3b00" },
-      "warn-tint": { "role": "neutral", "displayName": "Warning Amber Tint", "canonical": "#fff1e3" },
-      "focus": { "role": "neutral", "displayName": "Focus Blue", "canonical": "#2f6fe0" },
-      "stage-black": { "role": "neutral", "displayName": "Stage Black", "canonical": "#000000" }
+      "ground": {
+        "role": "neutral",
+        "displayName": "Floor Grey",
+        "canonical": "#a3a3b0",
+        "tonalRamp": [
+          "#22222a",
+          "#3c3c46",
+          "#5a5a66",
+          "#767682",
+          "#9696a4",
+          "#a3a3b0",
+          "#c9c9d2",
+          "#ececf0"
+        ]
+      },
+      "ground-dot": {
+        "role": "neutral",
+        "displayName": "Floor Dot",
+        "canonical": "#9696a4"
+      },
+      "ground-edge": {
+        "role": "neutral",
+        "displayName": "Floor Edge",
+        "canonical": "#767682"
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel Grey",
+        "canonical": "#e6e8ee",
+        "tonalRamp": [
+          "#24262c",
+          "#40434b",
+          "#5f626b",
+          "#7e7e8c",
+          "#a4a7b1",
+          "#c8cbd3",
+          "#e6e8ee",
+          "#f4f5f8"
+        ]
+      },
+      "panel-line": {
+        "role": "neutral",
+        "displayName": "Panel Line",
+        "canonical": "#7e7e8c"
+      },
+      "kbd": {
+        "role": "neutral",
+        "displayName": "Key Cap",
+        "canonical": "#eef0f4"
+      },
+      "pause-frame": {
+        "role": "secondary",
+        "displayName": "Pause Cyan",
+        "canonical": "#00a6db",
+        "tonalRamp": [
+          "#00283a",
+          "#00455f",
+          "#006487",
+          "#0085b0",
+          "#00a6db",
+          "#5cc3e8",
+          "#a8def2",
+          "#cde5ef"
+        ]
+      },
+      "pause-fill": {
+        "role": "neutral",
+        "displayName": "Pause Fill",
+        "canonical": "#cde5ef"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14151d"
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#2a2b38"
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink Tertiary",
+        "canonical": "#3a4250"
+      },
+      "block-pink": {
+        "role": "tertiary",
+        "displayName": "Block Pink",
+        "canonical": "#f15eb9",
+        "tonalRamp": [
+          "#3d0c2c",
+          "#6b1a50",
+          "#a5327c",
+          "#cd429b",
+          "#f15eb9",
+          "#fc7ecd",
+          "#fdb6e2",
+          "#fee6f5"
+        ]
+      },
+      "block-pink-hi": {
+        "role": "tertiary",
+        "displayName": "Block Pink Top",
+        "canonical": "#fc7ecd"
+      },
+      "block-green": {
+        "role": "tertiary",
+        "displayName": "Block Green",
+        "canonical": "#55eb8c",
+        "tonalRamp": [
+          "#0d3a1e",
+          "#175c31",
+          "#2e804b",
+          "#37a560",
+          "#55eb8c",
+          "#78f8a8",
+          "#b4fbcf",
+          "#e5fdee"
+        ]
+      },
+      "block-green-hi": {
+        "role": "tertiary",
+        "displayName": "Block Green Top",
+        "canonical": "#78f8a8"
+      },
+      "block-blue": {
+        "role": "tertiary",
+        "displayName": "Block Blue",
+        "canonical": "#5a5aea",
+        "tonalRamp": [
+          "#141448",
+          "#24247a",
+          "#36369e",
+          "#4244d7",
+          "#5a5aea",
+          "#7f80f9",
+          "#b6b7fc",
+          "#e6e6fe"
+        ]
+      },
+      "block-blue-hi": {
+        "role": "tertiary",
+        "displayName": "Block Blue Top",
+        "canonical": "#7f80f9"
+      },
+      "block-pink-front": {
+        "role": "tertiary",
+        "displayName": "Block Pink Front",
+        "canonical": "#ea51b0"
+      },
+      "block-pink-side": {
+        "role": "tertiary",
+        "displayName": "Block Pink Side",
+        "canonical": "#bf3c8d"
+      },
+      "block-green-front": {
+        "role": "tertiary",
+        "displayName": "Block Green Front",
+        "canonical": "#43c574"
+      },
+      "block-green-side": {
+        "role": "tertiary",
+        "displayName": "Block Green Side",
+        "canonical": "#37a560"
+      },
+      "block-blue-front": {
+        "role": "tertiary",
+        "displayName": "Block Blue Front",
+        "canonical": "#5454ec"
+      },
+      "block-blue-side": {
+        "role": "tertiary",
+        "displayName": "Block Blue Side",
+        "canonical": "#3e3fcb"
+      },
+      "play": {
+        "role": "primary",
+        "displayName": "Continue Magenta",
+        "canonical": "#da1570",
+        "tonalRamp": [
+          "#3a0620",
+          "#650a37",
+          "#a10e51",
+          "#bd115f",
+          "#da1570",
+          "#e8609d",
+          "#f4b0cc",
+          "#fbe3ee"
+        ]
+      },
+      "play-hover": {
+        "role": "primary",
+        "displayName": "Continue Magenta Hover",
+        "canonical": "#bd115f"
+      },
+      "play-press": {
+        "role": "primary",
+        "displayName": "Continue Magenta Press",
+        "canonical": "#a10e51"
+      },
+      "play-tint": {
+        "role": "primary",
+        "displayName": "Continue Tint",
+        "canonical": "#fbe3ee"
+      },
+      "play-ink": {
+        "role": "primary",
+        "displayName": "Continue Ink",
+        "canonical": "#a8104f"
+      },
+      "action": {
+        "role": "secondary",
+        "displayName": "Exit Blue",
+        "canonical": "#0e74c6",
+        "tonalRamp": [
+          "#03213a",
+          "#063a63",
+          "#095997",
+          "#0b67b3",
+          "#0e74c6",
+          "#4f9ad8",
+          "#9fc6ea",
+          "#e1eef9"
+        ]
+      },
+      "action-hover": {
+        "role": "secondary",
+        "displayName": "Exit Blue Hover",
+        "canonical": "#0b67b3"
+      },
+      "action-press": {
+        "role": "secondary",
+        "displayName": "Exit Blue Press",
+        "canonical": "#095997"
+      },
+      "ok-ink": {
+        "role": "neutral",
+        "displayName": "Status Green",
+        "canonical": "#17663f"
+      },
+      "ok-tint": {
+        "role": "neutral",
+        "displayName": "Status Green Tint",
+        "canonical": "#e3f6e9"
+      },
+      "warn-ink": {
+        "role": "primary",
+        "displayName": "Warning Ink (Continue family)",
+        "canonical": "#a8104f"
+      },
+      "warn-tint": {
+        "role": "primary",
+        "displayName": "Warning Tint (Continue family)",
+        "canonical": "#fbe3ee"
+      }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display", "purpose": "The one-line page headline, max 18ch, balanced." },
-      "headline": { "displayName": "Headline", "purpose": "Section headings (Controls, About) and the exit panel heading." },
-      "title": { "displayName": "Title", "purpose": "The three step headings inside the stage." },
-      "lede": { "displayName": "Lede", "purpose": "Intro subline under the headline, max 58ch; hidden once a game is ready." },
-      "body": { "displayName": "Body", "purpose": "Prose, max 65ch." },
-      "label": { "displayName": "Label", "purpose": "Buttons, links, status line, dropzone title; tabular numerals for version and status." },
-      "play": { "displayName": "Play", "purpose": "The Play button label; 1.6rem in the returning-visit panel." },
-      "mono": { "displayName": "Mono", "purpose": "Inline code, kbd keys and the runtime log." }
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "\"SmashSet Forever\" in the header, heavy 900 with slight tracking, never uppercased."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings (Saves, Controls, About, Thanks for playing). Heavy caps; the largest heading on the page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Step names inside the stage. Heavy caps."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Sentence-case sub-heads inside the Saves panel."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, capped at 60-65ch."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Text inside the stage panels and Saves panel."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Status line, hints, checkbox labels, notes; tabular numerals on status and version."
+      },
+      "play": {
+        "displayName": "Play",
+        "purpose": "The CONTINUE button label; 1.6rem on the returning-visit hero."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "File names, key caps, runtime log."
+      }
     },
     "shadows": [
-      { "name": "stage-lift", "value": "0 24px 48px -24px rgb(27 33 48 / 0.28), 0 2px 6px rgb(27 33 48 / 0.06)", "purpose": "The game stage only." },
-      { "name": "play-glow", "value": "0 10px 20px -10px rgb(207 42 32 / 0.7)", "purpose": "Play button at rest." },
-      { "name": "play-glow-hover", "value": "0 14px 24px -12px rgb(207 42 32 / 0.75)", "purpose": "Play button on hover, with a 1px rise." },
-      { "name": "play-disabled-ring", "value": "inset 0 0 0 2px rgb(207 42 32 / 0.35)", "purpose": "Disabled Play outline." },
-      { "name": "focus-ring", "value": "outline: 3px solid #2f6fe0; outline-offset: 2px", "purpose": "Every interactive element; the running canvas uses offset -3px." }
+      {
+        "name": "stage-lift",
+        "value": "inset 0 0 0 2px #fff, 0 22px 40px -22px rgb(20 21 29 / 0.6)",
+        "purpose": "The pause panel resting on the floor; inset white ring is its inner line (dropped while the game runs)."
+      },
+      {
+        "name": "continue-ring",
+        "value": "0 0 0 3px #fff, 0 10px 18px -10px rgb(20 21 29 / 0.55)",
+        "purpose": "Play only: white keyline plus neutral ink lift."
+      },
+      {
+        "name": "button-lift",
+        "value": "0 4px 8px -5px rgb(20 21 29 / 0.5)",
+        "purpose": "Exit Blue secondary buttons."
+      },
+      {
+        "name": "block-lift",
+        "value": "0 3px 6px -2px rgb(20 21 29 / 0.35)",
+        "purpose": "Step markers."
+      },
+      {
+        "name": "logo-lift",
+        "value": "drop-shadow(0 4px 6px rgb(20 21 29 / 0.25))",
+        "purpose": "Header logo (filter, not box-shadow)."
+      }
     ],
     "motion": [
-      { "name": "ease-out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Default curve for transforms and marker transitions." },
-      { "name": "control", "value": "140ms", "purpose": "Button background, border, rise." },
-      { "name": "field", "value": "160ms ease", "purpose": "Dropzone border and fill changes." },
-      { "name": "step-complete", "value": "300ms", "purpose": "Step marker turns mint and straightens." },
-      { "name": "cube-drop", "value": "700ms, staggered 90ms", "purpose": "Wordmark cubes drop in on load; only without reduced motion." }
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Button lift and brick-row entrance."
+      },
+      {
+        "name": "button-state",
+        "value": "140ms",
+        "purpose": "Background and 1px lift on button hover/press."
+      },
+      {
+        "name": "field-state",
+        "value": "160ms ease",
+        "purpose": "Dropzone border and wash changes."
+      },
+      {
+        "name": "bricks-drop",
+        "value": "650ms ease-out, second row +80ms, from translateY(-8px) opacity 0.35",
+        "purpose": "Playfield brick rows settling on panel load; skipped under prefers-reduced-motion."
+      }
     ],
     "breakpoints": [
-      { "name": "compact", "value": "820px" },
-      { "name": "phone", "value": "520px" }
+      {
+        "name": "tablet",
+        "value": "820px"
+      },
+      {
+        "name": "phone",
+        "value": "560px"
+      }
     ]
   },
   "components": [
@@ -63,109 +363,141 @@
       "name": "Play Button",
       "kind": "button",
       "refersTo": "button-play",
-      "description": "The one primary action: starts the game. Lives centred in the stage.",
-      "html": "<button class=\"ds-btn-play\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 5.5v13a1 1 0 0 0 1.52.85l10.4-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5Z\" fill=\"currentColor\"/></svg><span>Play</span></button>",
-      "css": ".ds-btn-play { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 28px; border: 0; border-radius: 8px; background: #cf2a20; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.01em; cursor: pointer; box-shadow: 0 10px 20px -10px rgb(207 42 32 / 0.7); transition: background-color 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms ease; } .ds-btn-play:hover { background: #b3221a; transform: translateY(-1px); box-shadow: 0 14px 24px -12px rgb(207 42 32 / 0.75); } .ds-btn-play:active { background: #961c15; transform: translateY(0); } .ds-btn-play:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }"
+      "description": "The single primary action (CONTINUE): Play, Play again, returning-visit hero.",
+      "html": "<button class=\"ds-btn-play\" type=\"button\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 5.5v13a1 1 0 0 0 1.52.85l10.4-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5Z\" fill=\"currentColor\"/></svg><span>Play</span></button>",
+      "css": ".ds-btn-play { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 28px; border: 0; border-radius: 7px; background: var(--play, #da1570); color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1.25rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; box-shadow: 0 0 0 3px #fff, 0 10px 18px -10px rgb(20 21 29 / 0.55); transition: background-color 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-play:hover { background: var(--play-hover, #bd115f); transform: translateY(-1px); } .ds-btn-play:active { background: var(--play-press, #a10e51); transform: none; } .ds-btn-play:focus-visible { outline: 3px solid #14151d; outline-offset: 2px; } .ds-btn-play:disabled { background: #fbe3ee; color: #a8104f; box-shadow: inset 0 0 0 2px rgb(218 21 112 / 0.4); cursor: not-allowed; transform: none; }"
     },
     {
-      "name": "Play Button (disabled)",
+      "name": "Exit Blue Button",
       "kind": "button",
-      "refersTo": "button-play-disabled",
-      "description": "Play before a zip is chosen: keeps its red identity and is paired with a reason line.",
-      "html": "<div class=\"ds-play-wrap\"><button class=\"ds-btn-play-off\" disabled>Play</button><p class=\"ds-play-reason\">Choose the zip first.</p></div>",
-      "css": ".ds-play-wrap { display: flex; flex-direction: column; gap: 8px; } .ds-btn-play-off { min-height: 56px; padding: 0 28px; border: 0; border-radius: 8px; background: #fdecea; color: #961c15; font-family: system-ui, sans-serif; font-size: 1.25rem; font-weight: 800; box-shadow: inset 0 0 0 2px rgb(207 42 32 / 0.35); cursor: not-allowed; } .ds-play-reason { margin: 0; color: #4a5468; font-family: system-ui, sans-serif; font-size: 0.85rem; text-align: center; }"
-    },
-    {
-      "name": "Ghost Button",
-      "kind": "button",
-      "refersTo": "button-ghost",
-      "description": "In-game tools under the stage: full screen, export and import saves.",
-      "html": "<button class=\"ds-btn-ghost\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>Full screen</span></button>",
-      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid #dbe1ec; border-radius: 8px; background: #fff; color: #1b2130; font-family: system-ui, sans-serif; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; } .ds-btn-ghost:hover { border-color: #c3ccdb; background: #eef2f8; } .ds-btn-ghost:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }"
+      "refersTo": "button-blue",
+      "description": "Every secondary action: GitHub, Full screen, Export and Import saves.",
+      "html": "<button class=\"ds-btn-blue\" type=\"button\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>Export saves</span></button>",
+      "css": ".ds-btn-blue { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--action, #0e74c6); color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.92rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 8px -5px rgb(20 21 29 / 0.5); transition: background-color 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-blue:hover { background: var(--action-hover, #0b67b3); transform: translateY(-1px); } .ds-btn-blue:active { background: var(--action-press, #095997); transform: none; } .ds-btn-blue:focus-visible { outline: 3px solid #14151d; outline-offset: 2px; } .ds-btn-blue:disabled { background: #e6e8ee; color: #3a4250; box-shadow: inset 0 0 0 1px #7e7e8c; cursor: not-allowed; transform: none; }"
     },
     {
       "name": "Quiet Button",
       "kind": "button",
       "refersTo": "button-quiet",
-      "description": "The single low-emphasis destructive action: remove the cached game.",
-      "html": "<button class=\"ds-btn-quiet\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>Remove game from this browser</span></button>",
-      "css": ".ds-btn-quiet { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: #4a5468; font-family: system-ui, sans-serif; font-size: 0.88rem; cursor: pointer; } .ds-btn-quiet:hover { background: #fdecea; color: #961c15; } .ds-btn-quiet:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }"
+      "description": "Low-stakes actions such as removing the cached game or diagnostic start.",
+      "html": "<button class=\"ds-btn-quiet\" type=\"button\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>Remove game from this browser</span></button>",
+      "css": ".ds-btn-quiet { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: #2a2b38; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.88rem; cursor: pointer; } .ds-btn-quiet:hover { background: #fbe3ee; color: #a8104f; } .ds-btn-quiet:focus-visible { outline: 3px solid #14151d; outline-offset: 2px; }"
+    },
+    {
+      "name": "Saves Folder Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Folder tabs over the Saves panel; unbuilt methods carry a soon badge.",
+      "html": "<div class=\"ds-tabs-wrap\"><div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\">File</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">QR code <span class=\"ds-tab-soon\">soon</span></button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Sound <span class=\"ds-tab-soon\">soon</span></button></div><div class=\"ds-tab-panel\" role=\"tabpanel\">Your progress is saved automatically in this browser.</div></div>",
+      "css": ".ds-tabs-wrap { padding: 16px; background: #a3a3b0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #14151d; } .ds-tabs { display: flex; gap: 4px; padding-left: 12px; } .ds-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; background: rgb(230 232 238 / 0.45); color: #2a2b38; font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; } .ds-tab:hover { background: rgb(230 232 238 / 0.75); color: #14151d; } .ds-tab:focus-visible { outline: 3px solid #14151d; outline-offset: 2px; } .ds-tab[aria-selected='true'] { background: #e6e8ee; border-color: #7e7e8c; color: #14151d; margin-bottom: -1px; z-index: 1; } .ds-tab-soon { padding: 1px 7px; border-radius: 999px; background: #fbe3ee; color: #a8104f; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; } .ds-tab-panel { padding: 24px; border: 1px solid #7e7e8c; border-radius: 10px; background: #e6e8ee; }"
     },
     {
       "name": "Dropzone",
       "kind": "input",
       "refersTo": "dropzone",
-      "description": "Step 2: drop or choose the original freeware zip; turns mint when a file is selected.",
-      "html": "<div class=\"ds-dropzone\" tabindex=\"0\" role=\"button\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 19h14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span class=\"ds-dz-title\">Drop SmashSet.zip or <u>choose a file</u></span><span class=\"ds-dz-sub\">Nothing selected yet.</span></div>",
-      "css": ".ds-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 132px; padding: 16px 12px; border: 2px dashed #c3ccdb; border-radius: 8px; background: #eef2f8; color: #4a5468; font-family: system-ui, sans-serif; text-align: center; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; } .ds-dropzone:hover { border-color: #88c2ff; background: #eaf3ff; } .ds-dropzone:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; } .ds-dz-title { color: #1b2130; font-weight: 650; font-size: 0.95rem; } .ds-dz-title u { text-decoration-color: #cf2a20; text-decoration-thickness: 2px; text-underline-offset: 3px; } .ds-dz-sub { font-size: 0.85rem; color: #5f6a80; }"
+      "description": "File drop target for the original freeware zip; turns green when it holds a file.",
+      "html": "<div class=\"ds-dropzone\" role=\"button\" tabindex=\"0\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 19h14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span class=\"ds-dropzone-title\">Drop SmashSet.zip or <u>choose a file</u></span><span class=\"ds-dropzone-sub\">Nothing selected yet.</span></div>",
+      "css": ".ds-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 132px; padding: 16px 12px; border: 2px dashed #3a4250; border-radius: 7px; background: rgb(255 255 255 / 0.6); color: #2a2b38; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; } .ds-dropzone:hover { border-color: #0e74c6; background: rgb(255 255 255 / 0.85); } .ds-dropzone:focus-visible { outline: 3px solid #14151d; outline-offset: 2px; } .ds-dropzone-title { color: #14151d; font-weight: 700; font-size: 0.95rem; } .ds-dropzone-title u { text-decoration-color: #da1570; text-decoration-thickness: 2px; text-underline-offset: 3px; } .ds-dropzone-sub { font-size: 0.85rem; color: #3a4250; }"
     },
     {
-      "name": "Step Marker",
+      "name": "Pause Stage",
       "kind": "custom",
-      "refersTo": "step-mark",
-      "description": "Numbered pastel block for each setup step, tilted like a falling block; straightens to mint with a check when done.",
-      "html": "<div class=\"ds-steps\"><span class=\"ds-mark ds-pink\">1</span><span class=\"ds-mark ds-sky\">2</span><span class=\"ds-mark ds-done\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 12.5 4.5 4.5L19 7.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></div>",
-      "css": ".ds-steps { display: flex; gap: 16px; } .ds-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; font-family: system-ui, sans-serif; font-weight: 800; font-size: 1.05rem; color: #1b2130; transform: rotate(-4deg); transition: background-color 300ms cubic-bezier(0.16, 1, 0.3, 1), transform 300ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-pink { background: #ff8fc4; } .ds-sky { background: #88c2ff; } .ds-done { background: #7bdcae; transform: rotate(0deg); }"
-    },
-    {
-      "name": "Stage with Playfield",
-      "kind": "card",
       "refersTo": "stage",
-      "description": "The centred stage dressed as a game screen: pastel grid, two brick rows, paddle and ball, all flat redrawn shapes.",
-      "html": "<div class=\"ds-stage\"><svg class=\"ds-bricks\" viewBox=\"0 0 600 22\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect x=\"2\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#ff8fc4\"/><rect x=\"52\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#7bdcae\"/><rect x=\"102\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#88c2ff\"/><rect x=\"152\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#b4a2ff\"/><rect x=\"202\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#ff8fc4\"/><rect x=\"252\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#7bdcae\"/><rect x=\"302\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#88c2ff\"/><rect x=\"352\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#ff9a4a\"/><rect x=\"402\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#ff8fc4\"/><rect x=\"452\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#7bdcae\"/><rect x=\"502\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#88c2ff\"/><rect x=\"552\" y=\"2\" width=\"46\" height=\"18\" rx=\"3\" fill=\"#b4a2ff\"/></svg><span class=\"ds-ball\"></span><span class=\"ds-paddle\"></span></div>",
-      "css": ".ds-stage { position: relative; width: 100%; max-width: 480px; aspect-ratio: 4 / 3; border: 1px solid #dbe1ec; border-radius: 12px; overflow: hidden; background-color: #fbfcfe; background-image: conic-gradient(from 90deg at 1px 1px, transparent 25%, rgb(180 162 255 / 0.16) 0); background-size: 36px 36px; box-shadow: 0 24px 48px -24px rgb(27 33 48 / 0.28), 0 2px 6px rgb(27 33 48 / 0.06); } .ds-bricks { position: absolute; top: 22px; left: 24px; width: calc(100% - 48px); height: 22px; } .ds-paddle { position: absolute; bottom: 20px; left: 50%; width: 104px; height: 10px; margin-left: -52px; border-radius: 5px; background: #1b2130; } .ds-ball { position: absolute; bottom: 38px; left: calc(50% + 46px); width: 12px; height: 12px; border-radius: 50%; background: #cf2a20; }"
+      "description": "Signature: the game stage framed as the pause panel, with re-made isometric brick slabs in the three official colours.",
+      "html": "<div class=\"ds-floor\"><div class=\"ds-stage\"><svg class=\"ds-bricks\" viewBox=\"0 0 300 24\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M7 2h41l-7 8h-41z\" fill=\"#fc7ecd\"/><path d=\"M0 10h41v12h-41z\" fill=\"#ea51b0\"/><path d=\"M41 10l7-8v12l-7 8z\" fill=\"#bf3c8d\"/><path d=\"M57 2h41l-7 8h-41z\" fill=\"#78f8a8\"/><path d=\"M50 10h41v12h-41z\" fill=\"#43c574\"/><path d=\"M91 10l7-8v12l-7 8z\" fill=\"#37a560\"/><path d=\"M107 2h41l-7 8h-41z\" fill=\"#7f80f9\"/><path d=\"M100 10h41v12h-41z\" fill=\"#5454ec\"/><path d=\"M141 10l7-8v12l-7 8z\" fill=\"#3e3fcb\"/><path d=\"M157 2h41l-7 8h-41z\" fill=\"#fc7ecd\"/><path d=\"M150 10h41v12h-41z\" fill=\"#ea51b0\"/><path d=\"M191 10l7-8v12l-7 8z\" fill=\"#bf3c8d\"/><path d=\"M207 2h41l-7 8h-41z\" fill=\"#78f8a8\"/><path d=\"M200 10h41v12h-41z\" fill=\"#43c574\"/><path d=\"M241 10l7-8v12l-7 8z\" fill=\"#37a560\"/><path d=\"M257 2h41l-7 8h-41z\" fill=\"#7f80f9\"/><path d=\"M250 10h41v12h-41z\" fill=\"#5454ec\"/><path d=\"M291 10l7-8v12l-7 8z\" fill=\"#3e3fcb\"/></svg></div></div>",
+      "css": ".ds-floor { padding: 24px; background-color: #a3a3b0; background-image: radial-gradient(#9696a4 1px, transparent 1.4px); background-size: 4px 4px; } .ds-stage { position: relative; aspect-ratio: 4 / 3; max-width: 360px; border: 6px solid #00a6db; border-radius: 10px; background-color: #cde5ef; background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.28) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 2px #fff, 0 22px 40px -22px rgb(20 21 29 / 0.6); overflow: hidden; } .ds-bricks { position: absolute; top: 14px; left: 14px; width: calc(100% - 28px); height: 26px; }"
     },
     {
-      "name": "Cube Wordmark",
-      "kind": "nav",
-      "refersTo": "header-link",
-      "description": "Header: three flat isometric pastel cubes beside the heavy name, and the bordered source link.",
-      "html": "<header class=\"ds-header\"><a class=\"ds-wordmark\" href=\"#\"><svg width=\"56\" height=\"28\" viewBox=\"0 0 64 32\" aria-hidden=\"true\"><path d=\"M14 4 25 10.3 14 16.6 3 10.3z\" fill=\"#ff8fc4\"/><path d=\"M3 10.3 14 16.6v12.4L3 22.7z\" fill=\"#e86aa6\"/><path d=\"M25 10.3 14 16.6v12.4l11-6.3z\" fill=\"#f27fb5\"/><path d=\"M37 4 48 10.3 37 16.6 26 10.3z\" fill=\"#7bdcae\"/><path d=\"M26 10.3 37 16.6v12.4l-11-6.3z\" fill=\"#4fbf8a\"/><path d=\"M48 10.3 37 16.6v12.4l11-6.3z\" fill=\"#63cd9b\"/><path d=\"M50 9 61 15.3 50 21.6 39 15.3z\" fill=\"#88c2ff\"/><path d=\"M39 15.3 50 21.6v8.4l-11-6.3z\" fill=\"#5d9fe6\"/><path d=\"M61 15.3 50 21.6v8.4l11-6.3z\" fill=\"#72b0f3\"/></svg><span>SmashSet Forever</span></a><a class=\"ds-header-link\" href=\"#\">Source on GitHub</a></header>",
-      "css": ".ds-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; font-family: system-ui, sans-serif; } .ds-wordmark { display: inline-flex; align-items: center; gap: 10px; color: #1b2130; text-decoration: none; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; } .ds-header-link { padding: 7px 12px; border: 1px solid #dbe1ec; border-radius: 8px; background: #fff; color: #1b2130; text-decoration: none; font-weight: 600; font-size: 0.92rem; } .ds-header-link:hover { border-color: #c3ccdb; } .ds-wordmark:focus-visible, .ds-header-link:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; border-radius: 4px; }"
+      "name": "Step Markers",
+      "kind": "chip",
+      "refersTo": "step-mark",
+      "description": "Numbered block markers in the three official colours: pink and green two-tone, blue flat for a 5.14:1 white numeral; green with a check when done.",
+      "html": "<div class=\"ds-marks\"><span class=\"ds-mark ds-pink\">1</span><span class=\"ds-mark ds-green\">2</span><span class=\"ds-mark ds-blue\">3</span></div>",
+      "css": ".ds-marks { display: flex; gap: 12px; padding: 16px; background: #cde5ef; } .ds-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 6px; color: #14151d; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 900; font-size: 1.1rem; box-shadow: 0 3px 6px -2px rgb(20 21 29 / 0.35); } .ds-pink { background: linear-gradient(#fc7ecd 0 32%, #f15eb9 32%); } .ds-green { background: linear-gradient(#78f8a8 0 32%, #55eb8c 32%); } .ds-blue { background: #5a5aea; color: #fff; }"
     },
     {
-      "name": "Privacy Notice",
-      "kind": "custom",
+      "name": "Privacy Note",
+      "kind": "card",
       "refersTo": "notice-ok",
-      "description": "Trust note that the zip never leaves the browser; the same ok pair carries save notices.",
+      "description": "Status-green reassurance that the zip never leaves the browser; same tone for success notices.",
       "html": "<p class=\"ds-privacy\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>The zip is opened <strong>inside your browser</strong> and never uploaded.</span></p>",
-      "css": ".ds-privacy { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 8px; background: #e5f7ee; color: #17663f; font-family: system-ui, sans-serif; font-size: 0.92rem; }"
+      "css": ".ds-privacy { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 7px; background: #e3f6e9; color: #17663f; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.92rem; line-height: 1.55; } .ds-privacy svg { flex: none; margin-top: 0.15em; }"
     }
   ],
   "narrative": {
-    "northStar": "The Bright Arcade Cabinet",
-    "overview": "The page is a clean browser-game page in the PICO-8 / Celeste Classic tradition: one large 4:3 stage sits dead centre, and everything else (a slim header, one headline, a short details block, a footer) stays quiet around it. The stage is the cabinet; the rest of the page is the wall it stands against. Before the game runs, the stage is dressed as a game screen (a two-row brick wall, a paddle and a ball drawn as flat shapes over a faint pastel grid) and holds the setup steps or a single big Play. Once the game runs, the stage turns black and the canvas owns it.\n\nThe world is light, cool and colourful without glare: a cool near-white ground, deep blue-black ink, one saturated red that means \"play\", and the original game's pastel block colours used as small, flat pieces of colour (wordmark cubes, step markers, bricks). Density is low; copy is short. Controls are rounded but never pill-shaped, edges are hairlines, and depth is reserved for the stage and the Play button.\n\nEvery colour and shape is re-made from scratch in CSS and inline SVG. The palette is derived from the original game's block colours; no original bitmap, sprite, font, screenshot or audio is copied, traced or embedded, and none may be added.",
+    "northStar": "The Pause Screen",
+    "overview": "The page is the game paused. The whole viewport is the logo's grey floor tile, dotted like the in-game floor, and the 4:3 game stage sits on it framed like the pause panel: a cyan frame, a thin white inner line, and a pale cyan interior with scanlines. Play is the CONTINUE button, in magenta. Everything else on the page is quiet ink on grey and stays out of the stage's way.\n\nDensity is low and the page carries little text. The brand lives in the header: the official logo (media/logo.svg, inlined), the name \"SmashSet Forever\" in heavy weight (never uppercased), and one tagline. There is no hero headline. The stage holds the action on both visits. A first visit shows three numbered steps (get the free original zip, drop it here, play). A returning visit shows one large PLAY. The only decoration is a playfield re-made in SVG: two rows of isometric brick slabs in the three official block colours, shaded with the logo's own face tones. Nothing on the page is copied or traced from an original game asset.\n\nThe owner rejected two worlds, and both rejections are binding. The first was a glaring white landing page with an oversized headline. The second was a dark launcher dashboard of pills and toolbars. The page is light but never white, and blue is never used as a background field.",
     "keyCharacteristics": [
-      "One centred 4:3 stage (max 880px) is the page's focal point and its only lifted surface.",
-      "Light theme only; every text pair meets WCAG AA (measured minimum 4.84:1; white on red Play 5.24:1).",
-      "One red for the primary action; pastel block colours as flat accents, never as text.",
-      "System sans at heavy display weights (800 to 850) with tight negative tracking.",
-      "Flat SVG playfield (bricks, paddle, ball) and isometric cube wordmark, all redrawn, never traced.",
-      "Hairline borders (1px), soft radii (8px controls, 12px stage)."
+      "Mid-grey dotted ground (4px dot grid) as the page background. The page is never white.",
+      "The stage is the pause panel: a 6px cyan frame, a white inner line and a scanlined pale cyan interior, at most 880px wide and 4:3 while the game runs.",
+      "Only three block colours (pink, green, blue), drawn as isometric slabs with the logo's top, front and side tones (step markers are flat or two-tone for numeral contrast).",
+      "One magenta primary action (Play/CONTINUE). Secondary actions use one darkened EXIT blue.",
+      "Headings are system sans in heavy caps (900, uppercase, slightly tracked). No web fonts.",
+      "The Saves area is a folder-tab panel below the stage, linked from the header."
     ],
     "rules": [
-      { "name": "The One Red Rule", "body": "Red is the action colour. Only Play, the brand word, link underlines, download icons, checkbox accents and the ball use the full red; nothing else competes with it, and no second saturated accent is introduced.", "section": "colors" },
-      { "name": "The Pastel-Never-Text Rule", "body": "Block pastels are fills (cubes, markers, bricks, borders). They never carry text and never sit behind light text; text on a pastel is always Deep Ink.", "section": "colors" },
-      { "name": "The Re-made Palette Rule", "body": "Every colour is re-made from the original game's block palette by eye in CSS/SVG. No original asset is sampled, embedded, traced or shipped, now or later.", "section": "colors" },
-      { "name": "The Weight-Not-Face Rule", "body": "Hierarchy comes from weight and size inside the system stack; no webfont is loaded.", "section": "typography" },
-      { "name": "The Two Lifts Rule", "body": "Only the stage and Play cast shadows. Any new surface sits flat on a hairline or a tonal fill.", "section": "elevation" }
+      {
+        "name": "The Three Blocks Rule",
+        "body": "Block colours are pink, green and blue from the logo, and nothing else. No orange, yellow, red or invented fourth block. A new decorative element that needs colour uses one of these three with the logo's face tones (top, front, side), or it uses no colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Framed Blue Rule",
+        "body": "Blue lives in the stage frame and in buttons. Never fill a section, card, band or page background with blue or cyan. The test: if a blue area is larger than a button and is not the 6px stage frame, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never White Rule",
+        "body": "No large white field. White appears only as thin lines (the stage's inner line, step dividers, scanlines, the ring around Play), as text on coloured buttons, and as translucent washes (rgb(255 255 255 / 0.55–0.85)) on small elements. The largest light surface is panel grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Continue Rule",
+        "body": "Magenta fills only Play-type buttons. Any other button is Exit Blue or quiet.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Headline Rule",
+        "body": "No hero headline or punchline. The brand line sits in the header next to the logo, and the page h1 is visually hidden. Nothing on the page is set larger than 1.6rem except the hero PLAY label.",
+        "section": "typography"
+      },
+      {
+        "name": "The System Only Rule",
+        "body": "No web fonts, ever. All lettering, including headings, comes from the system stacks above.",
+        "section": "typography"
+      },
+      {
+        "name": "The SmashSet Name Rule",
+        "body": "The game is always written \"SmashSet\" (capital S, lowercase mash, capital S, lowercase et), and the project \"SmashSet Forever\". Never uppercase it, space it or recase it, even where headings around it are set in caps.",
+        "section": "typography"
+      },
+      {
+        "name": "The Resting Object Rule",
+        "body": "Shadows are soft and point down, as if the object rests on the floor. They are always neutral ink (`rgb(20 21 29 / …)`), never tinted with the object's hue. Hover lifts an object by 1px with translateY(-1px) and press returns it to rest. Never use offset block shadows.",
+        "section": "elevation"
+      }
     ],
     "dos": [
-      "Do keep the 4:3 stage centred and dominant (max 880px), with the primary action dead centre inside it.",
-      "Do use Arcade Red for Play and the brand word only, with white label text (5.24:1).",
-      "Do put Deep Ink, never white, on every block pastel.",
-      "Do build all imagery as flat CSS or inline SVG from the re-made palette: cubes, bricks, paddle, ball, grid.",
-      "Do keep Quiet Ink (ink-3) as the floor for text colour; verify every new text pair against WCAG AA.",
-      "Do show a visible 3px Focus Blue outline on every interactive element, including the canvas.",
-      "Do gate decorative motion behind prefers-reduced-motion: no-preference and use the ease-out curve cubic-bezier(0.16, 1, 0.3, 1)."
+      "Do keep the page on the dotted Floor Grey ground (#a3a3b0 with a 4px dot grid), and keep the browser theme-color matched to it.",
+      "Do frame the game as the pause panel: a 6px Pause Cyan frame, a white inner line and a scanlined Pause Fill interior, at most 880px wide.",
+      "Do use Continue Magenta (#da1570) for Play and only for Play-type actions. Every other button is Exit Blue (#0e74c6) with white text, or quiet.",
+      "Do colour blocks and markers only with the three official block colours from media/logo.svg. Bricks are isometric slabs with the logo's top, front and side tones. The pink and green markers are two-tone with the -hi band on top. The blue marker is flat so its white numeral keeps 5.14:1.",
+      "Do inline the official media/logo.svg in the header next to the name and one tagline.",
+      "Do set headings in the system sans at 900 weight, uppercase, 0.04em tracking.",
+      "Do keep Saves as a folder-tab panel (File now, with QR code and Sound marked \"soon\") that is reachable from the header.",
+      "Do draw all decoration (brick slabs, icons) fresh in SVG and CSS, with inline SVG icons from the page sprite.",
+      "Do write the game's name as \"SmashSet\" and the project's as \"SmashSet Forever\", in exactly this casing."
     ],
     "donts": [
-      "Don't add a dark theme or dark page chrome; only the running stage goes black.",
-      "Don't embed, trace or sample any original SmashSet asset (screenshots, sprites, fonts, audio, bitmaps).",
-      "Don't introduce a second saturated accent or use red for decoration beyond the ball and underlines.",
-      "Don't add shadows to anything but the stage and Play.",
-      "Don't make controls pill-shaped; 8px is the control radius.",
-      "Don't return to the launcher-dashboard look of pills, badges and toolbars around the stage."
+      "Don't use orange, or any block colour other than the official pink, green and blue.",
+      "Don't fill large areas with white or saturated blue. Blue is confined to the stage frame and buttons.",
+      "Don't add a big headline or punchline above or beside the stage. The header carries the brand.",
+      "Don't load web fonts or font files of any kind.",
+      "Don't copy, trace or embed any original game asset (bitmap, sprite, font, screenshot, audio).",
+      "Don't return to the rejected worlds: the glaring white landing page with an oversized headline, or the dark launcher dashboard of pills and toolbars.",
+      "Don't add a paddle, ball or other playfield props to the decoration. The owner removed them as unrelated to the game.",
+      "Don't uppercase or recase \"SmashSet\" or \"SmashSet Forever\".",
+      "Don't use hard offset shadows. Depth is a soft, neutral ink shadow pointing down."
     ]
   }
 }

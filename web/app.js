@@ -55,6 +55,8 @@
     playControl: document.getElementById("play-control"),
     btnStartLabel: document.getElementById("btn-start-label"),
     playReason: document.getElementById("play-reason"),
+    savesHint: document.getElementById("saves-hint"),
+    tabs: Array.from(document.querySelectorAll('.tabs [role="tab"]')),
     startFullscreen: document.getElementById("start-fullscreen"),
     repoLink: document.getElementById("repo-link"),
     stepDrop: document.getElementById("step-drop"),
@@ -132,6 +134,8 @@
     dom.stepDrop.classList.toggle("is-done", hasZip);
     dom.dropzone.classList.toggle("has-file", hasZip);
     dom.btnClearZip.classList.toggle("hidden", !(hasZip && zipFromCache));
+    // Save export/import reads the game's storage, which only exists while it runs.
+    if (dom.savesHint) dom.savesHint.classList.toggle("hidden", state === "running");
     if (state === "ready") {
       dom.readyArchive.textContent = hasZip
         ? `${selectedZipName} · ${formatSize(selectedZipBytes.byteLength)} · stored in this browser`
@@ -491,7 +495,7 @@
         if (!resp.ok) return;
         meta = await resp.json();
       }
-      if (meta.version) dom.versionBadge.textContent = `v${meta.version}`;
+      if (meta.version) dom.versionBadge.textContent = meta.version;
       if (meta.license) dom.licenseBadge.textContent = meta.license;
 
       const links = Array.isArray(meta.links) ? meta.links : [];
@@ -677,7 +681,38 @@
       pads.length === 0 ? "No gamepad" : pads.length === 1 ? "1 gamepad connected" : `${pads.length} gamepads connected`;
   }
 
+  // Saves section tabs (WAI-ARIA tabs pattern: click, Left/Right/Home/End, automatic activation).
+  function selectTab(tab, focus = false) {
+    for (const t of dom.tabs) {
+      const selected = t === tab;
+      t.setAttribute("aria-selected", selected ? "true" : "false");
+      t.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !selected;
+    }
+    if (focus) tab.focus();
+  }
+
+  function bindTabs() {
+    dom.tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (ev) => {
+        const last = dom.tabs.length - 1;
+        let next = null;
+        if (ev.key === "ArrowRight") next = i === last ? 0 : i + 1;
+        else if (ev.key === "ArrowLeft") next = i === 0 ? last : i - 1;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = last;
+        if (next !== null) {
+          ev.preventDefault();
+          selectTab(dom.tabs[next], true);
+        }
+      });
+    });
+  }
+
   function bindUiEvents() {
+    bindTabs();
     dom.dropzone.addEventListener("click", () => dom.zipInput.click());
     dom.dropzone.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" || ev.key === " ") {

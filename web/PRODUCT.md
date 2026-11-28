@@ -46,9 +46,15 @@ The game runs fully in the browser on the visitor's own copy of the original fre
 - Name: **SmashSet Forever**. The original is *SmashSet* by 2ndGAME (2000–2003); the project is unofficial and must not imply endorsement.
 - License shown: AGPL-3.0-only. Version comes from `config/project_info.json`.
 - Respectful, preservation-minded tone toward the original author (see the README legal notice).
-- **Chosen direction (2026-11-28): the category standard, executed impeccably.** After two rounds of alternative visual worlds, the owner picked a conventional, clean web-game landing on purpose. Quality bar: **PICO-8 / Celeste Classic** web pages: the game is playable right on the page, bright colour, very little text.
-- **Light theme only** (the original game is white and colourful). It must not glare, and every text pair must meet WCAG AA contrast.
-- Colour and pattern ideas may be *derived* from the original game (pastel block colours, red stripe accents, pale tiled backgrounds), always re-made from scratch in CSS/SVG; no original bitmap, sprite, font, or screenshot is copied, traced, or embedded.
+- **Official logo:** `media/logo.svg` (three isometric blocks on a grey floor tile); platform and web icons are generated from it (`py build.py icons`). Use it wherever the brand appears.
+- **Chosen direction (2026-11-28, revised): "pause menu".** The owner rejected the first white build (too white, glaring; oversized "Play SmashSet in your browser" headline) and picked the pause-menu direction: a mid-grey dotted page (the logo's floor tile) with the stage framed like the game's pause panel. Quality bar stays **PICO-8 / Celeste Classic**: game playable on the page, very little text.
+- **Block colours: only the three official ones** — pink, green, blue, as in the logo (`#f15eb9`/`#fc7ecd`, `#55eb8c`/`#78f8a8`, `#5a5aea`/`#7f80f9`). No orange or other block colours.
+- **Play button = the in-game CONTINUE magenta** (`#da1570`); other buttons are satellites of the EXIT blue (`#158de6`, darkened to `#0e74c6` for white-text contrast). Not too much blue overall: it tires the eyes.
+- **Light, never glaring:** no large white or saturated-blue fields; every text pair meets WCAG AA.
+- **System fonts only**, no web fonts.
+- **No big headline/punchline**: the brand line lives in the header.
+- **Saves get their own clearly reachable area** (a "Saves" section linked from the header, with tabs per transfer method), ready for the future QR-code and sound transfer.
+- Colour and pattern ideas may be *derived* from the original game, always re-made from scratch in CSS/SVG; no original bitmap, sprite, font, or screenshot is copied, traced, or embedded.
 
 ## Evidence on Hand
 

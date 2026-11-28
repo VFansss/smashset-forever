@@ -1,296 +1,339 @@
 ---
 name: SmashSet Forever
-description: A clean, bright browser-game page where the 4:3 game stage is the centre and the only real thing on it.
+description: The web launcher as the game's pause screen, with a dotted grey floor, the stage framed as the pause panel, and Play as CONTINUE.
 colors:
-  primary: "#cf2a20"
-  primary-hover: "#b3221a"
-  primary-press: "#961c15"
-  primary-tint: "#fdecea"
-  block-pink: "#ff8fc4"
-  block-mint: "#7bdcae"
-  block-sky: "#88c2ff"
-  block-lilac: "#b4a2ff"
-  block-orange: "#ff9a4a"
-  ground: "#f5f7fb"
-  surface: "#ffffff"
-  surface-sunk: "#eef2f8"
-  playfield-ground: "#fbfcfe"
-  ink: "#1b2130"
-  ink-2: "#4a5468"
-  ink-3: "#5f6a80"
-  line: "#dbe1ec"
-  line-strong: "#c3ccdb"
+  ground: "#a3a3b0"
+  ground-dot: "#9696a4"
+  ground-edge: "#767682"
+  panel: "#e6e8ee"
+  panel-line: "#7e7e8c"
+  kbd: "#eef0f4"
+  pause-frame: "#00a6db"
+  pause-fill: "#cde5ef"
+  ink: "#14151d"
+  ink-2: "#2a2b38"
+  ink-3: "#3a4250"
+  block-pink: "#f15eb9"
+  block-pink-hi: "#fc7ecd"
+  block-green: "#55eb8c"
+  block-green-hi: "#78f8a8"
+  block-blue: "#5a5aea"
+  block-blue-hi: "#7f80f9"
+  block-pink-front: "#ea51b0"
+  block-pink-side: "#bf3c8d"
+  block-green-front: "#43c574"
+  block-green-side: "#37a560"
+  block-blue-front: "#5454ec"
+  block-blue-side: "#3e3fcb"
+  play: "#da1570"
+  play-hover: "#bd115f"
+  play-press: "#a10e51"
+  play-tint: "#fbe3ee"
+  play-ink: "#a8104f"
+  action: "#0e74c6"
+  action-hover: "#0b67b3"
+  action-press: "#095997"
   ok-ink: "#17663f"
-  ok-tint: "#e5f7ee"
-  warn-ink: "#8a3b00"
-  warn-tint: "#fff1e3"
-  focus: "#2f6fe0"
-  stage-black: "#000000"
+  ok-tint: "#e3f6e9"
+  warn-ink: "#a8104f"
+  warn-tint: "#fbe3ee"
 typography:
-  display:
+  brand:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
-    fontSize: "clamp(2rem, 1.2rem + 3.4vw, 3.4rem)"
-    fontWeight: 850
-    lineHeight: 1.05
-    letterSpacing: "-0.03em"
+    fontSize: "1.3rem"
+    fontWeight: 900
+    lineHeight: 1.1
+    letterSpacing: "0.01em"
   headline:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
     fontSize: "1.6rem"
-    fontWeight: 800
-    letterSpacing: "-0.01em"
+    fontWeight: 900
+    lineHeight: 1.15
+    letterSpacing: "0.04em"
   title:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
     fontSize: "1.3rem"
-    fontWeight: 800
-    letterSpacing: "-0.01em"
-  lede:
+    fontWeight: 900
+    lineHeight: 1.15
+    letterSpacing: "0.04em"
+  subtitle:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
-    fontSize: "1.08rem"
-    fontWeight: 400
-    lineHeight: 1.55
+    fontSize: "1.15rem"
+    fontWeight: 800
+    lineHeight: 1.3
   body:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
+  body-sm:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
+    fontSize: "0.95rem"
+    fontWeight: 400
+    lineHeight: 1.55
   label:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
-    fontSize: "0.88rem"
-    fontWeight: 600
+    fontSize: "0.85rem"
+    fontWeight: 400
+    lineHeight: 1.5
   play:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 800
-    letterSpacing: "0.01em"
+    fontWeight: 900
+    lineHeight: 1
+    letterSpacing: "0.06em"
   mono:
     fontFamily: "ui-monospace, Cascadia Mono, SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "0.92em"
+    fontSize: "0.9em"
+    fontWeight: 400
 rounded:
-  xs: "4px"
-  sm: "8px"
-  mark: "9px"
-  md: "12px"
+  hair: "4px"
+  xs: "6px"
+  sm: "7px"
+  md: "10px"
+  pill: "999px"
 spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
-  2xl: "32px"
-  3xl: "48px"
-  section: "72px"
+  xs: "8px"
+  sm: "12px"
+  md: "16px"
+  lg: "24px"
+  xl: "32px"
+  xxl: "48px"
+  section: "56px"
 components:
   button-play:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.play}"
+    textColor: "#ffffff"
     typography: "{typography.play}"
     rounded: "{rounded.sm}"
     padding: "0 28px"
     height: "56px"
   button-play-hover:
-    backgroundColor: "{colors.primary-hover}"
+    backgroundColor: "{colors.play-hover}"
   button-play-active:
-    backgroundColor: "{colors.primary-press}"
+    backgroundColor: "{colors.play-press}"
   button-play-disabled:
-    backgroundColor: "{colors.primary-tint}"
-    textColor: "{colors.primary-press}"
-  button-play-ready:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.play-tint}"
+    textColor: "{colors.play-ink}"
+  button-play-hero:
+    backgroundColor: "{colors.play}"
+    textColor: "#ffffff"
     rounded: "{rounded.sm}"
     height: "72px"
-  button-ghost:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label}"
+  button-blue:
+    backgroundColor: "{colors.action}"
+    textColor: "#ffffff"
     rounded: "{rounded.sm}"
-    padding: "0 12px"
-    height: "36px"
-  button-ghost-hover:
-    backgroundColor: "{colors.surface-sunk}"
+    padding: "0 14px"
+    height: "40px"
+  button-blue-hover:
+    backgroundColor: "{colors.action-hover}"
+  button-blue-active:
+    backgroundColor: "{colors.action-press}"
+  button-blue-disabled:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink-3}"
   button-quiet:
     backgroundColor: "transparent"
     textColor: "{colors.ink-2}"
-    rounded: "6px"
+    rounded: "{rounded.xs}"
     padding: "6px 10px"
   button-quiet-hover:
-    backgroundColor: "{colors.primary-tint}"
-    textColor: "{colors.primary-press}"
-  dropzone:
-    backgroundColor: "{colors.surface-sunk}"
+    backgroundColor: "{colors.play-tint}"
+    textColor: "{colors.play-ink}"
+  tab:
     textColor: "{colors.ink-2}"
     rounded: "{rounded.sm}"
-    padding: "16px 12px"
-  dropzone-filled:
-    backgroundColor: "{colors.ok-tint}"
-    textColor: "{colors.ok-ink}"
+    padding: "0 16px"
+    height: "44px"
+  tab-selected:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+  tab-panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "24px"
+  badge-soon:
+    backgroundColor: "{colors.play-tint}"
+    textColor: "{colors.play-ink}"
+    rounded: "{rounded.pill}"
+    padding: "1px 7px"
+  stage:
+    backgroundColor: "{colors.pause-fill}"
+    rounded: "{rounded.md}"
+    width: "880px"
   step-mark:
     backgroundColor: "{colors.block-pink}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.mark}"
-    size: "36px"
-  step-mark-done:
-    backgroundColor: "{colors.block-mint}"
-    textColor: "{colors.ink}"
-  stage:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.md}"
-    width: "880px"
-  notice-ok:
-    backgroundColor: "{colors.ok-tint}"
-    textColor: "{colors.ok-ink}"
+    rounded: "{rounded.xs}"
+    size: "38px"
+  dropzone:
+    textColor: "{colors.ink-2}"
     rounded: "{rounded.sm}"
-    padding: "10px 14px"
-  notice-warn:
-    backgroundColor: "{colors.warn-tint}"
-    textColor: "{colors.warn-ink}"
-    rounded: "{rounded.sm}"
-    padding: "10px 14px"
-  header-link:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "7px 12px"
+    padding: "16px 12px"
+    height: "132px"
 ---
 
 # Design System: SmashSet Forever
 
 ## Overview
 
-**Creative North Star: "The Bright Arcade Cabinet"**
+**Creative North Star: "The Pause Screen"**
 
-The page is a clean browser-game page in the PICO-8 / Celeste Classic tradition: one large 4:3 stage sits dead centre, and everything else (a slim header, one headline, a short details block, a footer) stays quiet around it. The stage is the cabinet; the rest of the page is the wall it stands against. Before the game runs, the stage is dressed as a game screen (a two-row brick wall, a paddle and a ball drawn as flat shapes over a faint pastel grid) and holds the setup steps or a single big Play. Once the game runs, the stage turns black and the canvas owns it.
+The page is the game paused. The whole viewport is the logo's grey floor tile, dotted like the in-game floor, and the 4:3 game stage sits on it framed like the pause panel: a cyan frame, a thin white inner line, and a pale cyan interior with scanlines. Play is the CONTINUE button, in magenta. Everything else on the page is quiet ink on grey and stays out of the stage's way.
 
-The world is light, cool and colourful without glare: a cool near-white ground, deep blue-black ink, one saturated red that means "play", and the original game's pastel block colours used as small, flat pieces of colour (wordmark cubes, step markers, bricks). Density is low; copy is short. Controls are rounded but never pill-shaped, edges are hairlines, and depth is reserved for the stage and the Play button.
+Density is low and the page carries little text. The brand lives in the header: the official logo (`media/logo.svg`, inlined), the name "SmashSet Forever" in heavy weight (never uppercased), and one tagline. There is no hero headline. The stage holds the action on both visits. A first visit shows three numbered steps (get the free original zip, drop it here, play). A returning visit shows one large PLAY. The only decoration is a playfield re-made in SVG: two rows of isometric brick slabs in the three official block colours, shaded with the logo's own face tones. Nothing on the page is copied or traced from an original game asset.
 
-Every colour and shape is re-made from scratch in CSS and inline SVG. The palette is derived from the original game's block colours; no original bitmap, sprite, font, screenshot or audio is copied, traced or embedded, and none may be added.
+The owner rejected two worlds, and both rejections are binding. The first was a glaring white landing page with an oversized headline. The second was a dark launcher dashboard of pills and toolbars. The page is light but never white, and blue is never used as a background field.
 
 **Key Characteristics:**
-- One centred 4:3 stage (max 880px) is the page's focal point and its only lifted surface.
-- Light theme only; every text pair meets WCAG AA (measured minimum 4.84:1; white on red Play 5.24:1).
-- One red for the primary action; pastel block colours as flat accents, never as text.
-- System sans at heavy display weights (800 to 850) with tight negative tracking.
-- Flat SVG playfield (bricks, paddle, ball) and isometric cube wordmark, all redrawn, never traced.
-- Hairline borders (1px), soft radii (8px controls, 12px stage).
+- Mid-grey dotted ground (4px dot grid) as the page background. The page is never white.
+- The stage is the pause panel: a 6px cyan frame, a white inner line and a scanlined pale cyan interior, at most 880px wide and 4:3 while the game runs.
+- Only three block colours (pink, green, blue), drawn as isometric slabs with the logo's top, front and side tones (step markers are flat or two-tone for numeral contrast).
+- One magenta primary action (Play/CONTINUE). Secondary actions use one darkened EXIT blue.
+- Headings are system sans in heavy caps (900, uppercase, slightly tracked). No web fonts.
+- The Saves area is a folder-tab panel below the stage, linked from the header.
 
 ## Colors
 
-Cool paper and ink, one arcade red, and five pastel block colours borrowed in spirit from the original game and redrawn as flat fills.
+A cool grey floor with a cyan pause frame, lit by three toy-block colours and one magenta call to action.
 
 ### Primary
-- **Arcade Red** (primary): the Play button, the brand word "SmashSet" in the headline, link underlines, download icons, checkbox accents and the playfield ball. It always means "this is the game" or "go".
-- **Pressed Red** (primary-hover, primary-press): hover and active steps of Play; primary-press also carries error status text and the text of the disabled Play and the private-build flag.
-- **Red Blush** (primary-tint): the disabled Play fill, the private-build flag and the quiet-button hover wash.
+- **Continue Magenta** (`play`): the single primary action: Play, Play again, and the hero PLAY on a returning visit. It also provides link underlines and the checkbox accent. Text selection uses `block-pink-hi`. Hover darkens to `play-hover`, press to `play-press`. Its pale `play-tint` with `play-ink` text is the disabled Play state, the quiet-button hover, the "soon" badge and the private-build flag. `play-ink` is also the error status colour. `warn-ink` and `warn-tint` repeat the same magenta pair for warning notices, so warnings stay in the CONTINUE family instead of adding a new hue.
 
 ### Secondary
-- **Block Pastels** (block-pink, block-mint, block-sky, block-lilac, block-orange): the original game's block colours, re-made. Pink, sky and lilac fill step markers 1 to 3; mint marks a completed step and a filled dropzone border; sky marks the dropzone hover border; all five fill the brick rows. Orange is the rare "hard block", used once per brick row. The wordmark cubes use pink, mint and sky with two darker hand-picked side shades per cube for the isometric faces.
+- **Exit Blue** (`action`): every secondary button (GitHub, Full screen, Export saves, Import saves). It is a darkened satellite of the game's EXIT blue, chosen so white text on it measures 4.85:1. Hover goes to `action-hover`, press to `action-press`. It is also the dropzone's hover and drag border.
+- **Pause Cyan** (`pause-frame`): only the 6px stage frame. It is the only large blue-family surface, and it is a frame, never a fill.
+
+### Tertiary
+- **Block Pink / Green / Blue** (`block-pink`, `block-green`, `block-blue`, with `-hi` top bands): the three official block colours from `media/logo.svg`. They appear only as brick slabs in the decorative playfield and as the numbered step markers (1 pink, 2 green, 3 blue). The green marker doubles as the "done" state with a check. Bricks are isometric slabs that reuse the logo's three face tones per colour: the `-hi` light tone on the top face, `-front` on the front face and `-side` on the right side. The pink and green markers are two-tone: a `-hi` band over the top 32%, then the base colour. The blue marker is flat `block-blue`, because its white numeral measures 5.14:1 there and only 3.3:1 on the light band.
 
 ### Neutral
-- **Cool Paper** (ground): the page background and `theme-color`.
-- **White** (surface): the stage, header link, ghost buttons, console log.
-- **Sunk Paper** (surface-sunk): the dropzone well, inline code, ghost hover.
-- **Playfield Paper** (playfield-ground): the stage panels' ground under the pastel grid.
-- **Deep Ink** (ink): headings, body, paddle, step-marker numerals.
-- **Slate Ink** (ink-2): secondary prose, lede, step copy, hints.
-- **Quiet Ink** (ink-3): metadata, version, footer, status line; the lightest text colour allowed.
-- **Hairline** (line, line-strong): borders and dividers; line-strong on hover and on kbd keys.
-- **Status pairs** (ok-ink on ok-tint, warn-ink on warn-tint): privacy note, ready status, save notices.
-- **Focus Blue** (focus): the 3px focus outline, and only that.
-- **Stage Black** (stage-black): the running stage and canvas backdrop.
+- **Floor Grey** (`ground`): the page background and the browser theme colour. `ground-dot` draws the 1px dot grid on a 4px pitch. `ground-edge` provides hairline rules (developer tools, footer), the scrollbar thumb and quiet underlines.
+- **Pause Fill** (`pause-fill`): the stage interior behind the panels, with 2px white scanlines at 28% alpha.
+- **Panel Grey** (`panel`, `panel-line`): the Saves tab panel, the runtime log and the disabled secondary button. This is the lightest large surface, and it is grey, not white. `kbd` is a slightly lighter key-cap fill.
+- **Ink** (`ink`, `ink-2`, `ink-3`): primary text and the focus ring, secondary text (most paragraphs), and tertiary text (notes, placeholders, the dashed dropzone border).
+- **Status Green** (`ok-ink`, `ok-tint`): the privacy reassurance, the dropzone when it holds a file, and success notices.
 
 ### Named Rules
-**The One Red Rule.** Red is the action colour. Only Play, the brand word, link underlines, download icons, checkbox accents and the ball use the full red; nothing else competes with it, and no second saturated accent is introduced.
+**The Three Blocks Rule.** Block colours are pink, green and blue from the logo, and nothing else. No orange, yellow, red or invented fourth block. A new decorative element that needs colour uses one of these three with the logo's face tones (top, front, side), or it uses no colour.
 
-**The Pastel-Never-Text Rule.** Block pastels are fills (cubes, markers, bricks, borders). They never carry text and never sit behind light text; text on a pastel is always Deep Ink.
+**The Framed Blue Rule.** Blue lives in the stage frame and in buttons. Never fill a section, card, band or page background with blue or cyan. The test: if a blue area is larger than a button and is not the 6px stage frame, it is wrong.
 
-**The Re-made Palette Rule.** Every colour is re-made from the original game's block palette by eye in CSS/SVG. No original asset is sampled, embedded, traced or shipped, now or later.
+**The Never White Rule.** No large white field. White appears only as thin lines (the stage's inner line, step dividers, scanlines, the ring around Play), as text on coloured buttons, and as translucent washes (`rgb(255 255 255 / 0.55–0.85)`) on small elements. The largest light surface is `panel` grey.
+
+**The One Continue Rule.** Magenta fills only Play-type buttons. Any other button is Exit Blue or quiet.
 
 ## Typography
 
-**Display Font:** system-ui (with -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP, sans-serif)
-**Body Font:** the same system stack
-**Label/Mono Font:** ui-monospace (with Cascadia Mono, SFMono-Regular, Menlo, Consolas, monospace) for code, keys and the runtime log
+**Display Font:** none. There is no display face. Headings use the system sans in heavy caps. The brand name uses the same sans at 900 in its own casing.
+**Body Font:** the system sans stack (`system-ui`, then `-apple-system`, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans JP).
+**Label/Mono Font:** the system monospace stack (`ui-monospace`, Cascadia Mono, SFMono-Regular, Menlo, Consolas) for file names, key caps and the runtime log.
 
-**Character:** One native sans family carried by weight. Headings jump to 800 to 850 with tight tracking so they read like a game title; body stays at 400 with generous line height.
+**Character:** game-menu lettering made from the platform's own sans. Weight 900, uppercase and 0.04em tracking give headings the feel of a pause-menu label without loading a font file. Body text stays plain and readable.
 
 ### Hierarchy
-- **Display** (850, clamp(2rem, 1.2rem + 3.4vw, 3.4rem), 1.05): the one-line page headline, max 18ch, balanced.
-- **Headline** (800, 1.6rem): Controls / About headings; the exit panel heading uses 850 and -0.02em.
-- **Title** (800, 1.3rem): the three step headings inside the stage.
-- **Lede** (400, 1.08rem, 1.55): the intro subline, max 58ch; hidden once a game is ready.
-- **Body** (400, 1rem, 1.55): prose, max 65ch in details.
-- **Label** (600 to 650, 0.85 to 0.92rem): ghost buttons, header link, status line, dropzone title, controls terms. Tabular numerals for version, status and tick counter.
-- **Play** (800, 1.25rem, +0.01em): the Play label; 1.6rem in the returning-visit panel, 1.05rem in the small variant.
+- **Headline** (900, 1.6rem, uppercase, 0.04em): section headings (Saves, Controls, About, Thanks for playing). This is the largest heading on the page, and there is no larger one.
+- **Brand** (900, 1.3rem, 1.1, 0.01em, never uppercased): "SmashSet Forever" in the header, written exactly as is (1.1rem on phones).
+- **Title** (900, 1.3rem, 1.15, uppercase, 0.04em): step names inside the stage.
+- **Subtitle** (800, 1.15rem, sentence case): sub-heads inside the Saves panel (Export, Import).
+- **Play** (900, 1.25rem, uppercase, 0.06em): the Play button label. It grows to 1.6rem on the returning-visit hero and shrinks to 1.05rem on the small variant.
+- **Body** (400, 1rem, 1.55): running text. `body-sm` (0.95rem) is used inside the stage and panels. Paragraphs are capped at 60–65ch, the footer note at 75ch.
+- **Label** (400–700, 0.82–0.92rem): status line, hints, checkbox labels, notes, tab and nav labels (700). The status line and version use tabular numerals.
 
 ### Named Rules
-**The Weight-Not-Face Rule.** Hierarchy comes from weight and size inside the system stack; no webfont is loaded.
+**The No Headline Rule.** No hero headline or punchline. The brand line sits in the header next to the logo, and the page `h1` is visually hidden. Nothing on the page is set larger than 1.6rem except the hero PLAY label.
+
+**The System Only Rule.** No web fonts, ever. All lettering, including headings, comes from the system stacks above.
+
+**The SmashSet Name Rule.** The game is always written "SmashSet" (capital S, lowercase mash, capital S, lowercase et), and the project "SmashSet Forever". Never uppercase it, space it or recase it, even where headings around it are set in caps.
 
 ## Layout
 
-A single centred column: the page frame is max 1040px with a 16px side gutter; the stage area, details and footer are capped at 880px. The intro is centred text; the stage is a CSS grid whose single cell holds the canvas (4:3) and whichever panel is active, so a panel can grow taller than 4:3 on phones without breaking the stage.
+The page is one centred column, at most 1040px wide with a 16px side gutter. The header spans that width. The logo, name and tagline sit on the left. On the right are a "Saves" anchor link and the blue GitHub button. Below the header, every content block (stage, Saves, Details, developer tools, footer) is centred at a maximum of 880px.
 
-The first-visit panel lays the three steps in three equal columns with 44px gaps and 1px dividers drawn in the gaps (no step is boxed). The returning panel centres one Play (max 320px wide). Details sit below in a two-column grid (1.1fr / 1fr, 48px gap) 72px under the stage.
+The stage is a single grid cell. The canvas and the state panels (setup, ready, exit) are stacked in it, so a panel takes the 4:3 box and grows taller only when its content needs the room (on phones). Panels have about 92px of top padding to clear the two brick rows (26px tall each, at 18px and 46px from the top) and 56px at the bottom. In full screen the whole stage goes edge to edge on black, and the canvas is letterboxed at 4:3.
 
-Rhythm runs on a 4px base with common steps of 8, 12, 16, 24, 32 and 48px. Breakpoints: at 820px the steps stack into rows (dividers become horizontal), details go single-column, the playfield drops to one brick row, and the privacy note moves above the steps; at 520px the header link collapses to its icon, the version hides and the status bar stacks.
+Rhythm: inner gaps use the 8, 12, 16 and 24px steps. Column gaps are 32–48px. Sections are separated by 56–64px. The setup panel is a three-column grid with 44px gutters, and the columns are divided by 2px white rules drawn in the gutter, so no step becomes a box.
+
+Responsive behaviour:
+- **820px and below:** the steps stack into rows, with the marker to the left of the content and the dividers turned horizontal. The playfield keeps only one brick row. The privacy note moves to the top of the setup panel. Saves, Export/Import and the Details columns all go to one column.
+- **560px and below:** the logo shrinks to 44px. Nav links collapse to icons, and their text labels stay in the markup as visually hidden accessible names. Tabs stretch to equal widths and hide their "soon" badges. The controls list stacks.
 
 ## Elevation & Depth
 
-Flat by default. The page, panels and controls sit on hairlines and tonal steps (paper, white, sunk paper). Two soft, diffuse, downward shadows exist and nothing else is lifted.
+Depth is mostly frame and tone, with a few soft, low-alpha drop shadows on objects that should feel like they sit on the floor. The stage casts one long, soft shadow onto the ground. Buttons cast a short neutral ink shadow. Nothing uses hard offset shadows or glow.
 
 ### Shadow Vocabulary
-- **Stage lift** (`box-shadow: 0 24px 48px -24px rgb(27 33 48 / 0.28), 0 2px 6px rgb(27 33 48 / 0.06)`): the game stage only.
-- **Play glow** (`box-shadow: 0 10px 20px -10px rgb(207 42 32 / 0.7)`; hover `0 14px 24px -12px rgb(207 42 32 / 0.75)` with a 1px rise): the Play button only.
-- **Disabled ring** (`box-shadow: inset 0 0 0 2px rgb(207 42 32 / 0.35)`): disabled Play, an inset outline rather than a lift.
+- **Stage lift** (`box-shadow: inset 0 0 0 2px #fff, 0 22px 40px -22px rgb(20 21 29 / 0.6)`): the pause panel resting on the floor. The inset white ring is the panel's inner line. While the game runs, the ring is dropped and only the lift remains.
+- **Continue ring** (`box-shadow: 0 0 0 3px #fff, 0 10px 18px -10px rgb(20 21 29 / 0.55)`): Play only. A white keyline plus a neutral ink shadow.
+- **Button lift** (`box-shadow: 0 4px 8px -5px rgb(20 21 29 / 0.5)`): Exit Blue buttons.
+- **Block lift** (`box-shadow: 0 3px 6px -2px rgb(20 21 29 / 0.35)`): step markers.
+- **Logo lift** (`filter: drop-shadow(0 4px 6px rgb(20 21 29 / 0.25))`): the header logo.
 
 ### Named Rules
-**The Two Lifts Rule.** Only the stage and Play cast shadows. Any new surface sits flat on a hairline or a tonal fill.
+**The Resting Object Rule.** Shadows are soft and point down, as if the object rests on the floor. They are always neutral ink (`rgb(20 21 29 / …)`), never tinted with the object's hue. Hover lifts an object by 1px with `translateY(-1px)` and press returns it to rest. Never use offset block shadows.
 
 ## Shapes
 
-Gently rounded, never pill-shaped. Controls, dropzone, notices and header link use 8px; the stage uses 12px; step markers use 9px and sit rotated -4deg (they straighten to 0deg when the step is done); inline code and focus outlines use 4px; kbd keys use 6px with a 2px bottom border so they read as keys. Bricks are flat 3px-radius rectangles; the paddle is a 5px-radius bar; the ball is a circle. The wordmark is three flat isometric cubes, each face a separate tone. Icons are inline SVG line icons (2px stroke, round caps and joins) at 1.15em.
+Corners are gently rounded and consistent. Containers (the stage and the tab panel) use 10px. Buttons, tabs, the dropzone, notices and flags use 7px. Key caps, step markers and quiet buttons use 6px. Inline code and the focus outline use 4px. The only fully round shape is the small "soon" badge (999px). Brick slabs are hard-edged isometric parallelograms with no rounding, matching the logo's blocks. Folder tabs round only their top corners (7px 7px 0 0) and join the panel below. The selected tab overlaps the panel border by 1px. Key caps have a 2px bottom border to read as physical keys. The dropzone has a 2px dashed border that turns solid green when it holds a file.
 
 ## Components
 
 ### Buttons
-- **Play (primary):** Arcade Red fill, white 800 label with a play icon, 8px radius, 56px tall (72px and 1.6rem in the returning panel; 48px small variant on the exit panel), Play glow. Hover deepens to primary-hover and rises 1px; active goes to primary-press and settles. Transitions 140ms with the ease-out curve.
-- **Play disabled:** keeps its red identity as Red Blush with Pressed Red text and the inset disabled ring, and a short reason line under it ("why it can't start yet").
-- **Ghost:** white fill, 1px hairline, 36px tall, 0.88rem 600 label with icon; hover strengthens the border and sinks the fill. Used for in-game tools (full screen, export/import saves) shown only while the game runs.
-- **Quiet:** transparent, Slate Ink, small; hover washes Red Blush with Pressed Red text. Used for the single "Remove game from this browser" action.
+Chunky and toy-like, with one loud action and many calm ones.
+- **Shape:** gently rounded (7px), no border.
+- **Play (primary):** Continue Magenta, white heavy-caps label with a play icon, 56px tall with 28px side padding, and the Continue ring. The returning-visit hero is 72px tall at 1.6rem. A 48px small variant is used for Play again. Disabled is the pale magenta tint with magenta ink and an inset 2px magenta line. It is never grey.
+- **Exit Blue (secondary):** 40px tall, 14px side padding, white 700-weight label at 0.92rem with an inline SVG icon and a 7px gap. Disabled turns panel grey with tertiary ink and an inset hairline.
+- **Hover / Focus:** hover darkens the fill one step and lifts by 1px, with a 140ms transition on the `cubic-bezier(0.16, 1, 0.3, 1)` ease-out. Press darkens a second step and drops back. Focus is a 3px ink outline with a 2px offset. The running canvas uses a 3px white inset outline instead.
+- **Quiet:** transparent with secondary ink, 6px radius. Hover shows the pale magenta tint. It is used for "Remove game from this browser" and the diagnostic start.
 
-### Inputs / Fields
-- **Dropzone:** 2px dashed line-strong border, Sunk Paper well, 8px radius, centred upload icon, title and live status. Hover or drag-over turns the border sky with a pale blue fill; a selected file turns it solid mint on ok-tint with ok-ink status.
-- **Checkbox:** native 18px checkbox with red accent, label in Slate Ink at 0.88rem.
+### Folder Tabs (Saves)
+- **Style:** 44px tabs with an icon and a 700-weight label. At rest they are translucent panel grey (45%, 75% on hover). The selected tab is solid `panel` with a `panel-line` border that merges into the tab panel.
+- **Soon badge:** a small pill in pale magenta tint with magenta ink, uppercase 0.72rem at 800 weight. It marks unbuilt transfer methods (QR code, Sound). Hidden on phones.
+- **Panel:** `panel` grey, 1px `panel-line` border, 10px radius, 24px padding (18px on phones).
 
-### Cards / Containers
-- **Stage:** white, 1px hairline, 12px radius, Stage lift, overflow hidden. In the running state it becomes Stage Black with a black border and the canvas shows (pixelated rendering, inset focus ring).
-- **Stage panels:** Playfield Paper with a faint 36px lilac grid (`rgb(180 162 255 / 0.16)` hairlines), a nod to the game's tiled backgrounds, redrawn.
-- **Notices:** ok and warn tints with their ink, 8px radius, 10px 14px padding. The privacy note uses the ok pair with a lock icon.
+### Dropzone
+- **Style:** a 2px dashed tertiary-ink border, 7px radius, white wash at 60%, centred upload icon, title with a magenta-underlined "choose a file", and a live status line. 132px minimum height (104px on phones).
+- **States:** hover and drag-over switch the border to Exit Blue and the wash to 85%. With a file, the border is solid Status Green on the green tint, and the status text is green and bold.
 
-### Navigation
-- **Header:** cube wordmark (800, 1.15rem) left; version in Quiet Ink and a bordered "Source on GitHub" link right. The cubes drop in on load (700ms, staggered 90ms) and the middle cube lifts 2px on hover, only without reduced-motion.
-- **Footer:** hairline top border, Quiet Ink at 0.86rem, links in Slate Ink with a line-strong underline that turns red on hover.
+### Stage (signature)
+The pause panel: a 6px Pause Cyan frame, 10px radius, a white inner line, the Pause Fill interior with 2px white scanlines on a 4px period, and the Stage lift shadow. It holds the canvas and one state panel at a time. While the game runs it goes black and frameless inside. The decorative playfield is two rows of isometric SVG brick slabs across the top, cycling pink, green and blue. Each slab is 26px tall, with its top, front and side faces in the logo's tones. The playfield is `aria-hidden` and ignores pointer input. There is no paddle or ball. On load, the brick rows drop in by 8px over 650ms, with the second row 80ms later. This is skipped under reduced motion.
 
-### Step Marker (signature)
-A 36px rounded square with a heavy numeral in Deep Ink on a block pastel (pink, sky, lilac for steps 1 to 3), rotated -4deg like a block mid-fall. When the step completes it turns mint, straightens, and swaps the numeral for a check, over 300ms.
+### Step Markers
+38px squares with 6px corners, coloured pink, green and blue in that order. Pink and green are two-tone blocks. Blue is flat so its white numeral keeps 5.14:1 contrast. Numerals are 900 weight, in ink on pink and green and white on blue. Markers carry the Block lift shadow. A finished step turns green and shows a masked SVG check instead of its number.
 
-### Playfield (signature)
-Decorative, `aria-hidden`, pointer-events off, behind the panel content. Two brick rows (12 bricks each, 46 by 18 units, 3px radius, block pastels with one orange hard block per row) span the stage width 24px from the sides at 22px and 46px from the top; a Deep Ink paddle (104 by 10px) sits 20px from the bottom with a 12px red ball above and right of centre. Panel padding reserves 92px top and 56px bottom for it. Below 820px it reduces to one brick row 16px in, with no paddle or ball. Drawn as flat SVG rectangles and CSS shapes; nothing is traced from the original sprites.
+### Links and Navigation
+- Links are ink text with a 2px Continue Magenta underline at a 3px offset. Hover shifts the text to `play-press`. Footer links use a 1px `ground-edge` underline that turns magenta on hover.
+- The header nav is a 700-weight icon link (Saves) and the Exit Blue GitHub button. Below 560px both collapse to icons, and their labels stay as visually hidden text so they keep an accessible name.
+
+### Notices and Status
+- **Privacy note / success notice:** Status Green tint with green ink, 7px radius, and a leading lock icon on the privacy note.
+- **Status line:** small secondary ink under the stage, with tabular numerals and items separated by a middle dot. Errors switch to `play-ink`.
+- **Warning notice:** `warn-tint` with `warn-ink` (the CONTINUE magenta pair), 7px radius.
+- **Key caps:** a mono label on `kbd` fill with a `panel-line` border, a 2px bottom border and a 6px radius.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep the 4:3 stage centred and dominant (max 880px), with the primary action dead centre inside it.
-- **Do** use Arcade Red for Play and the brand word only, with white label text (5.24:1).
-- **Do** put Deep Ink, never white, on every block pastel.
-- **Do** build all imagery as flat CSS or inline SVG from the re-made palette: cubes, bricks, paddle, ball, grid.
-- **Do** keep Quiet Ink (ink-3) as the floor for text colour; verify every new text pair against WCAG AA.
-- **Do** show a visible 3px Focus Blue outline on every interactive element, including the canvas.
-- **Do** gate decorative motion behind `prefers-reduced-motion: no-preference` and use the ease-out curve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Do** keep the page on the dotted Floor Grey ground (`#a3a3b0` with a 4px dot grid), and keep the browser `theme-color` matched to it.
+- **Do** frame the game as the pause panel: a 6px Pause Cyan frame, a white inner line and a scanlined Pause Fill interior, at most 880px wide.
+- **Do** use Continue Magenta (`#da1570`) for Play and only for Play-type actions. Every other button is Exit Blue (`#0e74c6`) with white text, or quiet.
+- **Do** colour blocks and markers only with the three official block colours from `media/logo.svg`. Bricks are isometric slabs with the logo's top, front and side tones. The pink and green markers are two-tone with the `-hi` band on top. The blue marker is flat so its white numeral keeps 5.14:1.
+- **Do** inline the official `media/logo.svg` in the header next to the name and one tagline.
+- **Do** set headings in the system sans at 900 weight, uppercase, 0.04em tracking.
+- **Do** keep Saves as a folder-tab panel (File now, with QR code and Sound marked "soon") that is reachable from the header.
+- **Do** draw all decoration (brick slabs, icons) fresh in SVG and CSS, with inline SVG icons from the page sprite.
+- **Do** write the game's name as "SmashSet" and the project's as "SmashSet Forever", in exactly this casing.
 
 ### Don't:
-- **Don't** add a dark theme or dark page chrome; only the running stage goes black.
-- **Don't** embed, trace or sample any original SmashSet asset (screenshots, sprites, fonts, audio, bitmaps).
-- **Don't** introduce a second saturated accent or use red for decoration beyond the ball and underlines.
-- **Don't** add shadows to anything but the stage and Play.
-- **Don't** make controls pill-shaped; 8px is the control radius.
-- **Don't** return to the launcher-dashboard look of pills, badges and toolbars around the stage.
+- **Don't** use orange, or any block colour other than the official pink, green and blue.
+- **Don't** fill large areas with white or saturated blue. Blue is confined to the stage frame and buttons.
+- **Don't** add a big headline or punchline above or beside the stage. The header carries the brand.
+- **Don't** load web fonts or font files of any kind.
+- **Don't** copy, trace or embed any original game asset (bitmap, sprite, font, screenshot, audio).
+- **Don't** return to the rejected worlds: the glaring white landing page with an oversized headline, or the dark launcher dashboard of pills and toolbars.
+- **Don't** add a paddle, ball or other playfield props to the decoration. The owner removed them as unrelated to the game.
+- **Don't** uppercase or recase "SmashSet" or "SmashSet Forever".
+- **Don't** use hard offset shadows. Depth is a soft, neutral ink shadow pointing down.
