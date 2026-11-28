@@ -19,20 +19,26 @@
         { "target": "host", "config": "release", "test": true }
       ]
     },
-    "dev-android": {
-      "description": "Local Android iteration: debug APK for the x86_64 emulator (install with adb, see android/README.md).",
+    "dev-android-arm64": {
+      "description": "Local Android loop on a device: debug APK for 64-bit ARM phones and handhelds (arm64-v8a).",
+      "steps": [
+        { "target": "android", "config": "debug", "abis": "arm64-v8a" }
+      ]
+    },
+    "dev-android-x86_64": {
+      "description": "Local Android loop on the emulator: debug APK for x86_64.",
       "steps": [
         { "target": "android", "config": "debug", "abis": "x86_64" }
       ]
     },
     "ci-android": {
-      "description": "CI gate for Android: debug APK (phones/handhelds and emulator ABIs) + Android lint.",
+      "description": "CI gate for Android: arm64-v8a debug APK (installable on phones/handhelds) + Android lint.",
       "steps": [
-        { "target": "android", "config": "debug", "test": true, "abis": "arm64-v8a,x86_64" }
+        { "target": "android", "config": "debug", "test": true, "abis": "arm64-v8a" }
       ]
     },
     "release-android": {
-      "description": "Tagged release: signed, asset-free release APK for all ABIs (needs the signing secrets, see android/README.md).",
+      "description": "Tagged release: signed, asset-free universal APK (arm64-v8a, armeabi-v7a, x86_64; needs the signing secrets, see android/README.md).",
       "steps": [
         { "target": "android", "config": "release", "test": true, "package": true }
       ]

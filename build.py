@@ -149,7 +149,7 @@ TARGET_SPECS: dict[str, TargetSpec] = {
         name="android",
         debug_preset="android-debug",
         release_preset="android-release",
-        binary_name="SmashSetForever.apk",
+        binary_name="SmashSetForever-universal.apk",  # release APK: every ABI (see android_apk_name)
     ),
 }
 
@@ -482,6 +482,28 @@ def android_apk_output(config: str, root: pathlib.Path = REPO_ROOT) -> pathlib.P
     if config == "release" and not signed.is_file() and unsigned.is_file():
         return unsigned
     return signed
+
+
+def parse_android_abis(abis: str | None) -> list[str]:
+    return [abi.strip() for abi in (abis or ANDROID_DEFAULT_ABIS).split(",") if abi.strip()]
+
+
+def android_apk_name(abis: str | None) -> str:
+    """APK file name that says which devices it runs on: universal, or the ABIs it contains."""
+    selected = parse_android_abis(abis)
+    if sorted(selected) == sorted(parse_android_abis(ANDROID_DEFAULT_ABIS)):
+        return "SmashSetForever-universal.apk"
+    return f"SmashSetForever-{'+'.join(selected)}.apk"
+
+
+def apk_abis(apk: pathlib.Path) -> set[str]:
+    """ABIs with native code in an APK (lib/<abi>/libmain.so)."""
+    with zipfile.ZipFile(apk) as zf:
+        return {
+            parts[1]
+            for parts in (name.split("/") for name in zf.namelist())
+            if len(parts) == 3 and parts[0] == "lib" and parts[2] == "libmain.so"
+        }
 
 
 def android_signing_configured() -> bool:
@@ -896,7 +918,14 @@ def package_public_release(
         # The APK is what players install, so it is published as-is (not zipped), next to the zips.
         apk = binary_dir / spec.binary_name
         if not apk.is_file():
-            raise BuildToolError(f"Expected built APK missing for packaging: {apk}")
+            raise BuildToolError(
+                f"Expected universal APK missing for packaging: {apk} (build without --android-abis)"
+            )
+        missing_abis = set(parse_android_abis(ANDROID_DEFAULT_ABIS)) - apk_abis(apk)
+        if missing_abis:
+            raise BuildToolError(
+                f"Refusing to package an APK without {', '.join(sorted(missing_abis))}: public APKs are universal."
+            )
         if config == "release" and not android_signing_configured():
             raise BuildToolError(
                 "Refusing to package an unsigned release APK (it cannot be installed); set "
@@ -1003,7 +1032,8 @@ def run_android_build(
         raise BuildToolError(f"Gradle finished but the APK is missing: {built}")
     out_dir = root / "build" / f"android-{config}"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_apk = out_dir / TARGET_SPECS["android"].binary_name
+    # The name says which ABIs it holds, so an emulator-only build is never installed on a phone by mistake.
+    out_apk = out_dir / android_apk_name(abis)
     shutil.copy2(built, out_apk)
     print(f"[build.py] Android APK ({info.version}, {config}): {out_apk.relative_to(root)}")
     return out_dir
@@ -1520,12 +1550,12 @@ def run_build_profile(info: ProjectInfo, name: str, path: pathlib.Path = BUILD_P
 
 def cmd_profiles(_args: argparse.Namespace) -> int:
     for name, (desc, steps) in load_build_profiles().items():
-        print(f"{name:<15} {desc}")
+        print(f"{name:<19} {desc}")
         for step in steps:
             flags = [k for k in ("test", "smoke", "package", "single_file") if getattr(step, k)]
             if step.abis:
                 flags.append(f"abis={step.abis}")
-            print(f"{'':<15} - {step.target}-{step.config}" + (f" [{', '.join(flags)}]" if flags else ""))
+            print(f"{'':<19} - {step.target}-{step.config}" + (f" [{', '.join(flags)}]" if flags else ""))
     return 0
 
 

@@ -76,14 +76,18 @@ through `SMASHSET_ANDROID_JAVA_HOME`, `JAVA_HOME` or the usual install folders, 
 ## Building
 
 ```powershell
-py build.py build --profile dev-android                 # debug APK for the x86_64 emulator
-py build.py build -t android -c debug                   # debug APK, all ABIs (arm64-v8a, armeabi-v7a, x86_64)
-py build.py build -t android -c debug --android-abis arm64-v8a   # phones/handhelds only (faster)
-py build.py build -t android -c release --test          # release APK + Android lint
+py build.py build --profile dev-android-arm64     # debug, 64-bit ARM phones and handhelds (e.g. Retroid Pocket)
+py build.py build --profile dev-android-x86_64    # debug, x86_64 emulator
+py build.py build --profile release-android       # signed universal release APK (+ lint), as published
+py build.py build -t android -c debug             # debug universal APK (all three ABIs, slowest)
 ```
 
-The APK is copied to `build/android-<config>/SmashSetForever.apk`. Debug builds install next to release
-builds (`io.github.vfansss.smashsetforever.debug`). Gradle can also be used directly from `android/`
+The APK is copied to `build/android-<config>/SmashSetForever-<abis>.apk`; the name says where it runs
+(`arm64-v8a`, `x86_64`, or `universal` for arm64-v8a + armeabi-v7a + x86_64). Published APKs are always
+universal. Each ABI and each config (debug/release) has its own native build cache, so the first build of a
+new combination compiles SDL3 again (about 10 minutes); later builds only recompile what changed (seconds).
+Iterate with a single ABI. Debug builds install next to release builds
+(`io.github.vfansss.smashsetforever.debug`). Gradle can also be used directly from `android/`
 (`.\gradlew.bat assembleDebug -Psmashset.abis=x86_64`).
 
 ## Running
@@ -92,7 +96,7 @@ On a phone or handheld, enable **Developer options -> USB debugging** (or **Wire
 Android 11+, then `adb pair <ip>:<port>`), and:
 
 ```powershell
-adb install -r build\android-debug\SmashSetForever.apk
+adb install -r build\android-debug\SmashSetForever-arm64-v8a.apk
 adb logcat -s SmashSet SDL   # engine log ([smashset] ...) and SDL messages
 ```
 

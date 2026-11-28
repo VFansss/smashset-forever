@@ -64,11 +64,11 @@ jobs:
       - uses: ./.github/actions/setup-android
       - name: Debug APK + Android lint (profile ci-android)
         run: python build.py build --profile ci-android
-      # Installable debug build (arm64 phones/handhelds + x86_64 emulator), handy for testing a branch.
+      # Installable debug build for 64-bit ARM phones and handhelds, handy for testing a branch.
       - uses: actions/upload-artifact@v4
         with:
           name: smashset-forever-android-debug
-          path: build/android-debug/SmashSetForever.apk
+          path: build/android-debug/SmashSetForever-arm64-v8a.apk
           retention-days: 14
           if-no-files-found: error
 

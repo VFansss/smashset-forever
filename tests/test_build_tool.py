@@ -431,7 +431,8 @@ class AndroidBuildToolTests(unittest.TestCase):
         with zipfile.ZipFile(path, "w") as zf:
             zf.writestr("AndroidManifest.xml", b"<manifest/>")
             zf.writestr("classes.dex", b"dex")
-            zf.writestr("lib/arm64-v8a/libmain.so", b"ELF")
+            for abi in build_tool.parse_android_abis(None):
+                zf.writestr(f"lib/{abi}/libmain.so", b"ELF")
             zf.writestr("assets/project_info.json", b"{}")
             for name, data in (extra or {}).items():
                 zf.writestr(name, data)
@@ -456,12 +457,35 @@ class AndroidBuildToolTests(unittest.TestCase):
             self.assertEqual(build_tool.android_apk_output("release", root).name, "app-release.apk")
             self.assertEqual(build_tool.android_apk_output("debug", root).name, "app-debug.apk")
 
+    def test_android_apk_names_say_where_they_run(self) -> None:
+        self.assertEqual(build_tool.android_apk_name(None), "SmashSetForever-universal.apk")
+        self.assertEqual(
+            build_tool.android_apk_name("x86_64, armeabi-v7a,arm64-v8a"), "SmashSetForever-universal.apk"
+        )
+        self.assertEqual(build_tool.android_apk_name("arm64-v8a"), "SmashSetForever-arm64-v8a.apk")
+        self.assertEqual(build_tool.android_apk_name("x86_64"), "SmashSetForever-x86_64.apk")
+
+    def test_android_packaging_requires_a_universal_apk(self) -> None:
+        info = build_tool.load_project_info()
+        signing = {name: "x" for name in build_tool.ANDROID_SIGNING_ENV}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bin_dir = root / "build" / "android-release"
+            apk = bin_dir / "SmashSetForever-universal.apk"
+            bin_dir.mkdir(parents=True)
+            with zipfile.ZipFile(apk, "w") as zf:
+                zf.writestr("lib/arm64-v8a/libmain.so", b"ELF")
+            self.assertEqual(build_tool.apk_abis(apk), {"arm64-v8a"})
+            with mock.patch.dict("os.environ", signing, clear=True):
+                with self.assertRaises(build_tool.BuildToolError):
+                    build_tool.package_public_release(info, "android", "release", bin_dir, root=root)
+
     def test_android_packaging_is_asset_free_and_signed(self) -> None:
         info = build_tool.load_project_info()
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             bin_dir = root / "build" / "android-release"
-            apk = bin_dir / "SmashSetForever.apk"
+            apk = bin_dir / "SmashSetForever-universal.apk"
             self._make_apk(apk)
 
             with mock.patch.dict("os.environ", {}, clear=True):

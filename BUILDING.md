@@ -35,9 +35,10 @@ and only build what they need:
 | `dev-web` | Local browser testing | Multi-file WASM release |
 | `ci-test` | CI on every push/PR | Host release + unit tests |
 | `ci-web` | CI GitHub Pages deploy | Multi-file WASM release |
-| `dev-android` | Local Android loop | Debug APK for the x86_64 emulator |
-| `ci-android` | CI on every push/PR | Debug APK (arm64-v8a, x86_64) + Android lint |
-| `release-android` | Tagged releases | Signed release APK, all ABIs (needs the signing secrets) |
+| `dev-android-arm64` | Local Android loop on a device | Debug APK for 64-bit ARM phones/handhelds |
+| `dev-android-x86_64` | Local Android loop on the emulator | Debug APK for x86_64 |
+| `ci-android` | CI on every push/PR | arm64-v8a debug APK + Android lint |
+| `release-android` | Tagged releases | Signed universal APK, all ABIs (needs the signing secrets) |
 | `release` | Tagged releases | Asset-free packages for every target buildable on the host |
 
 Steps whose target cannot be built on the current host are skipped with a notice. Add or edit profiles in the JSON file.
@@ -65,9 +66,9 @@ py build.py build -t wasm -c release --single-file   # -> build\wasm-release-sin
 ### Android
 
 ```powershell
-py build.py build --profile dev-android                       # -> build\android-debug\SmashSetForever.apk (x86_64)
-py build.py build -t android -c debug --android-abis arm64-v8a  # phones and handhelds
-py build.py build -t android -c release --test                # release APK + Android lint
+py build.py build --profile dev-android-arm64    # -> build\android-debug\SmashSetForever-arm64-v8a.apk (devices)
+py build.py build --profile dev-android-x86_64   # -> build\android-debug\SmashSetForever-x86_64.apk (emulator)
+py build.py build -t android -c release --test   # -> build\android-release\SmashSetForever-universal.apk + lint
 ```
 
 Toolchain setup, the emulator, installing on a device and release signing: [`android/README.md`](android/README.md).
