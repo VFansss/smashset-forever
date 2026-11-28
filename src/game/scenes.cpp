@@ -1,5 +1,7 @@
 #include "game/scenes.hpp"
 
+#include "core/build_info.hpp"
+
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -61,6 +63,20 @@ void draw_ui_text(Framebuffer& fb,
     } else if (fallback_font.valid()) {
         fallback_font.draw_text_tinted(fb, x, y, utf8_text, rgb, false);
     }
+}
+
+/// Width in pixels of UTF-8 text in the 16 px UI fonts: 8 px per ASCII glyph, 16 px otherwise.
+[[nodiscard]] std::int32_t utf8_text_width(std::string_view utf8) noexcept {
+    std::int32_t width = 0;
+    for (const char ch : utf8) {
+        const auto byte = static_cast<unsigned char>(ch);
+        if (byte < 0x80U) {
+            width += 8;
+        } else if ((byte & 0xC0U) != 0x80U) {
+            width += 16;  // lead byte of a multi-byte (full-width) code point
+        }
+    }
+    return width;
 }
 
 void draw_key_item_count(Framebuffer& fb,
@@ -1622,13 +1638,20 @@ void MenuSession::render(Framebuffer& fb,
                                  TextColor::White);
                 }
 
-                draw_ui_text(fb,
-                             assets.mini_font,
-                             text_renderer,
-                             565,
-                             455,
-                             localization.get(TextKey::TitleVersion),
-                             TextColor::White);
+                {
+                    // Original version label (e.g. "ver.2.3") + our engine version, right-aligned to the
+                    // original label's right edge (565 + 7 glyphs * 8 px).
+                    const std::string label = std::string(localization.get(TextKey::TitleVersion)) +
+                                              " forever " + std::string(build_info::kAppVersion);
+                    constexpr std::int32_t kRightEdge = 565 + 7 * 8;
+                    draw_ui_text(fb,
+                                 assets.mini_font,
+                                 text_renderer,
+                                 kRightEdge - utf8_text_width(label),
+                                 455,
+                                 label,
+                                 TextColor::White);
+                }
                 draw_ui_text(fb,
                              assets.mini_font,
                              text_renderer,
