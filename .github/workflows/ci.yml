@@ -1,6 +1,7 @@
 name: CI
 
-# Build + unit tests on every push and pull request. Nothing is published.
+# Build + unit tests on every push. On master, once every required job is green, the web build made by the
+# `web` job is published to GitHub Pages (no second web build). Run it by hand on master to redeploy the site.
 on:
   push:
     branches: ["**"]
@@ -65,3 +66,27 @@ jobs:
       - name: Verify asset-free site contents
         run: bash .github/scripts/verify-site.sh build/wasm-release/site
       - uses: ./.github/actions/finish-build
+      - name: Keep the site for the Pages deploy (master only)
+        if: github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/wasm-release/site
+
+  deploy-web:
+    name: Deploy Web (GitHub Pages)
+    # Only after the native builds/tests and the web build all succeeded (experimental jobs never block).
+    needs: [native, web]
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
