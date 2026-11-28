@@ -99,6 +99,7 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::DescOptionBack1, "Same as BACKSPACE."},
         {TextKey::DescOptionBack2, "Settings are saved automatically."},
         {TextKey::KeyConfIntroBackspace, "(Back to menu: BACKSPACE)"},
+        {TextKey::KeyItemHintSaveBackspace, "Save & Done: BACKSPACE"},
         {TextKey::OptionLabelLanguage, "Language"},
         {TextKey::DescOptionLanguage0, "Select UI display language:"},
         {TextKey::DescOptionLanguage1, "Switch between English, Japanese,"},

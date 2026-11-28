@@ -62,6 +62,23 @@ TEST_CASE("KeyStateTracker follows 4-state lifecycle and resets hold frames on p
     CHECK(tracker.hold_frames(kSpace) == 0U);
 }
 
+TEST_CASE("KeyStateTracker::with_alias mirrors BACKSPACE onto ESC only when ESC is idle") {
+    smashset::KeyStateTracker tracker;
+    std::array<bool, smashset::kKeyboardKeyCount> raw{};
+    raw[smashset::dik::kBackspace] = true;
+    tracker.update(raw);
+    const auto aliased = tracker.with_alias(smashset::dik::kBackspace, smashset::dik::kEscape);
+    CHECK(aliased.just_pressed(smashset::dik::kEscape));
+    CHECK(aliased.just_pressed(smashset::dik::kBackspace));
+    CHECK(!tracker.just_pressed(smashset::dik::kEscape));
+
+    raw[smashset::dik::kBackspace] = false;
+    tracker.update(raw);
+    tracker.update(raw);
+    const auto idle = tracker.with_alias(smashset::dik::kBackspace, smashset::dik::kEscape);
+    CHECK(idle.phase(smashset::dik::kEscape) == smashset::KeyPhase::Up);
+}
+
 TEST_CASE("KeyStateTracker masks CapsLock, Kana, Kanji, and LWin scancodes") {
     smashset::KeyStateTracker tracker;
     std::array<bool, smashset::kKeyboardKeyCount> raw{};

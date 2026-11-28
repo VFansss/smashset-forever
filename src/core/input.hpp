@@ -137,6 +137,10 @@ public:
     [[nodiscard]] bool just_released(std::uint8_t scancode) const noexcept;
     [[nodiscard]] std::uint32_t hold_frames(std::uint8_t scancode) const noexcept;
 
+    /// Copy where `to` also reports the state of `from` whenever `from` is active and `to` is not
+    /// (e.g. BACKSPACE acting as ESC on Web/Android).
+    [[nodiscard]] KeyStateTracker with_alias(std::uint8_t from, std::uint8_t to) const noexcept;
+
     /// Returns true for DirectInput scancodes masked out by SmashSet (CapsLock, Kana, Kanji, LWin).
     [[nodiscard]] static constexpr bool is_masked_scancode(std::uint8_t scancode) noexcept {
         return scancode == dik::kCapital || scancode == dik::kKana || scancode == dik::kKanji ||

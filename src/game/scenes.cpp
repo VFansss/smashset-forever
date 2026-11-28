@@ -1179,9 +1179,13 @@ void MenuSession::tick(const KeyStateTracker& keys,
         activate_infinite_items_mode(key_items, localization, audio_out, true);
     }
 
+    // Web/Android: BACKSPACE also opens the pause menu / leaves KEY-ITEM (ESC may be kept by the browser).
+    const KeyStateTracker escape_keys =
+        backspace_back_enabled_ ? keys.with_alias(dik::kBackspace, dik::kEscape) : keys;
+
     if (scene_ == SceneId::Trial) {
         TrialUpdateResult trial_res;
-        trial_.tick(keys,
+        trial_.tick(escape_keys,
                     key_config,
                     assets,
                     gameplay_assets,
@@ -1206,7 +1210,7 @@ void MenuSession::tick(const KeyStateTracker& keys,
 
     if (scene_ == SceneId::VsGame) {
         VsUpdateResult vs_res;
-        vs_.tick(keys,
+        vs_.tick(escape_keys,
                  key_config,
                  assets,
                  gameplay_assets,
@@ -1248,7 +1252,7 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     if (scene_ == SceneId::KeyItem) {
-        tick_key_item(keys,
+        tick_key_item(escape_keys,
                       key_config,
                       assets,
                       game_data,
@@ -1547,7 +1551,8 @@ void MenuSession::render_key_item(Framebuffer& fb,
                  text_renderer,
                  430,
                  130,
-                 localization.get(TextKey::KeyItemHintSave),
+                 localization.get(backspace_back_enabled_ ? TextKey::KeyItemHintSaveBackspace
+                                                          : TextKey::KeyItemHintSave),
                  TextColor::Yellow);
 }
 

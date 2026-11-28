@@ -93,6 +93,7 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::DescOptionBack1, "Come premere BACKSPACE."},
         {TextKey::DescOptionBack2, "Le impostazioni si salvano da sole."},
         {TextKey::KeyConfIntroBackspace, "(Torna al menu: BACKSPACE)"},
+        {TextKey::KeyItemHintSaveBackspace, "Salva & Esci: BACKSPACE"},
         {TextKey::OptionLabelLanguage, "Lingua"},
         {TextKey::DescOptionLanguage0, "Seleziona la lingua dell'interfaccia:"},
         {TextKey::DescOptionLanguage1, "Scegli tra Inglese, Giapponese,"},

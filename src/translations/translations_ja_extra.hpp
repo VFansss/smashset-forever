@@ -9,7 +9,7 @@ namespace smashset {
 
 /// Non-original Japanese UI labels authored exclusively for SmashSet Forever engine additions
 /// (kept cleanly separate from copyrighted original strings in SmashSet.exe).
-inline constexpr std::array<TranslationEntry, 23U> kJapaneseExtraTranslations{{
+inline constexpr std::array<TranslationEntry, 24U> kJapaneseExtraTranslations{{
     {TextKey::HintLangToggle, "言語切替: F2"},
     {TextKey::NoticeDebugUnlocked, "[DEBUG] 全モード・キーアイテム解放 (セーブ無効)"},
     {TextKey::NoticeInfiniteItemsEnabled, "[CHEAT] キーアイテム回数無限有効"},
@@ -29,6 +29,7 @@ inline constexpr std::array<TranslationEntry, 23U> kJapaneseExtraTranslations{{
     {TextKey::DescOptionBack1, "BACKSPACE キーと同じです。"},
     {TextKey::DescOptionBack2, "設定は自動で保存されます。"},
     {TextKey::KeyConfIntroBackspace, "(メニューに戻る: BACKSPACE)"},
+    {TextKey::KeyItemHintSaveBackspace, "セーブして終了: BACKSPACE"},
     {TextKey::OptionLabelLanguage, "言語"},
     {TextKey::DescOptionLanguage0, "表示言語を切り替えます："},
     {TextKey::DescOptionLanguage1, "英語・日本語・イタリア語や"},

@@ -106,6 +106,7 @@ inline constexpr std::array<TextKeyNameEntry, static_cast<std::size_t>(TextKey::
         {TextKey::DescOptionBack1, "DescOptionBack1"},
         {TextKey::DescOptionBack2, "DescOptionBack2"},
         {TextKey::KeyConfIntroBackspace, "KeyConfIntroBackspace"},
+        {TextKey::KeyItemHintSaveBackspace, "KeyItemHintSaveBackspace"},
         {TextKey::OptionLabelLanguage, "OptionLabelLanguage"},
         {TextKey::DescOptionLanguage0, "DescOptionLanguage0"},
         {TextKey::DescOptionLanguage1, "DescOptionLanguage1"},

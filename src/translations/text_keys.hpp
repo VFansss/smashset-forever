@@ -96,6 +96,7 @@ enum class TextKey : std::uint16_t {
     DescOptionBack1,
     DescOptionBack2,
     KeyConfIntroBackspace,
+    KeyItemHintSaveBackspace,
     OptionLabelLanguage,
     DescOptionLanguage0,
     DescOptionLanguage1,

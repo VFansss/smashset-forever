@@ -37,6 +37,15 @@ void KeyStateTracker::update(std::span<const bool, kKeyboardKeyCount> raw_presse
     }
 }
 
+KeyStateTracker KeyStateTracker::with_alias(std::uint8_t from, std::uint8_t to) const noexcept {
+    KeyStateTracker out = *this;
+    if (phases_[from] != KeyPhase::Up && phases_[to] == KeyPhase::Up) {
+        out.phases_[to] = phases_[from];
+        out.hold_frames_[to] = hold_frames_[from];
+    }
+    return out;
+}
+
 KeyPhase KeyStateTracker::phase(std::uint8_t scancode) const noexcept {
     return phases_[scancode];
 }

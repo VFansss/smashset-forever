@@ -505,6 +505,32 @@ TEST_CASE("Web/Android BACKSPACE-back: OPTION Back row and BACKSPACE leave OPTIO
     CHECK(eng.current_scene() == smashset::SceneId::Title);
 }
 
+TEST_CASE("Web/Android BACKSPACE-back: BACKSPACE saves and leaves KEY-ITEM") {
+    smashset::KeyItemSet owned = smashset::default_key_item_set();
+    owned.owned_counts[1] = 1;
+    smashset::Engine eng;
+    eng.init_synthetic(make_synthetic_menu_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x12345678U,
+                       smashset::Localization{},
+                       owned);
+    eng.set_backspace_back_enabled(true);
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+    tap_key(eng, smashset::dik::kReturn);  // -> PlayModeSelect
+    advance_ticks(eng, idle, 10);
+    tap_key(eng, smashset::dik::kUp);      // 5 EXIT
+    tap_key(eng, smashset::dik::kUp);      // 4 KEY-ITEM
+    tap_key(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::KeyItem);
+    eng.render();
+    tap_key(eng, smashset::dik::kBackspace);
+    CHECK(eng.current_scene() == smashset::SceneId::PlayModeSelect);
+}
+
 TEST_CASE("Desktop default: BACKSPACE does not leave OPTION and there is no Back row") {
     smashset::Engine eng;
     eng.init_synthetic(make_synthetic_menu_assets());
