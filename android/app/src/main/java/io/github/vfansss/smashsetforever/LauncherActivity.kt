@@ -126,7 +126,7 @@ class LauncherActivity : Activity() {
         if (isFinishing || isDestroyed) return
         setBusy(false)
         when (result) {
-            GameFiles.ImportResult.Ok -> startGame()
+            GameFiles.ImportResult.Ok -> startGame(restart = true)
             GameFiles.ImportResult.NotSmashSet -> showStatus(getString(R.string.onboarding_invalid), ok = false)
             is GameFiles.ImportResult.Failed ->
                 showStatus(getString(R.string.onboarding_error, result.reason), ok = false)
@@ -202,8 +202,16 @@ class LauncherActivity : Activity() {
         }
     }
 
-    private fun startGame() {
-        startActivity(Intent(this, GameActivity::class.java))
+    /**
+     * Opens the game. After a new archive was imported, [restart] replaces a game that may still be running
+     * on the previous archive (SDL quits it cleanly, saving progress, before the new one starts).
+     */
+    private fun startGame(restart: Boolean = false) {
+        val intent = Intent(this, GameActivity::class.java)
+        if (restart) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        startActivity(intent)
         finish()
     }
 
