@@ -31,16 +31,16 @@
     {
       "id": "archive-wayback",
       "type": "official",
-      "name": "Wayback Machine Archive (2ndGAME)",
-      "url": "https://web.archive.org/web/*/http://www.2ndgame.jp/*",
-      "note": "Archived snapshots of the original Japanese freeware distribution site"
+      "name": "Wayback Machine Archive (Original SmashSet Page, 2003)",
+      "url": "https://web.archive.org/web/20030415181717/http://www.gogp.co.jp/monolith/Smash/Smash.html",
+      "note": "Archived 2003 snapshot of the original Japanese freeware download page (ver.2.1)"
     },
     {
       "id": "archive-internet-archive",
       "type": "download",
-      "name": "Internet Archive Search (SmashSet)",
+      "name": "Internet Archive (SmashSet ver.2.3)",
       "url": "https://archive.org/details/smash-set",
-      "note": "Community-preserved software archives where SmashSet freeware packages can be downloaded"
+      "note": "Historical community-preserved copy of the original SmashSet ver.2.3 freeware package"
     },
     {
       "id": "donate-paypal",

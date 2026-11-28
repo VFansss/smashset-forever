@@ -24,7 +24,7 @@ The original 2000–2003 *SmashSet* freeware distribution permitted unmodified n
 <!-- BEGIN:AUTO_DOWNLOAD_LINKS -->
 | Mirror / Source | Link | Notes |
 | :--- | :--- | :--- |
-| **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
+| **Internet Archive (SmashSet ver.2.3)** | <https://archive.org/details/smash-set> | Historical community-preserved copy of the original SmashSet ver.2.3 freeware package |
 <!-- END:AUTO_DOWNLOAD_LINKS -->
 
 ---
@@ -38,8 +38,8 @@ Full typed link directory from [`config/project_info.json`](../config/project_in
 | :--- | :--- | :--- | :--- |
 | `repository` | **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and asset-free releases |
 | `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
-| `official` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
-| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
+| `official` | **Wayback Machine Archive (Original SmashSet Page, 2003)** | <https://web.archive.org/web/20030415181717/http://www.gogp.co.jp/monolith/Smash/Smash.html> | Archived 2003 snapshot of the original Japanese freeware download page (ver.2.1) |
+| `download` | **Internet Archive (SmashSet ver.2.3)** | <https://archive.org/details/smash-set> | Historical community-preserved copy of the original SmashSet ver.2.3 freeware package |
 | `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
 | `credit` | **GeneralUser GS SoundFont (S. Christian Collins)** | <https://www.schristiancollins.com/generaluser> | Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git) |
 <!-- END:AUTO_PROJECT_LINKS -->

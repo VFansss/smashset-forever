@@ -15,6 +15,8 @@
 > **Legal & Copyright Notice**: This repository contains **zero original game assets, binaries, graphics, audio, or save data**. You must supply your own legal copy of the original *SmashSet* `Data/` directory (or unmodified `.zip` archive). The engine is written from scratch in modern C++20 from reverse-engineered behavioral and file-format specifications (no copied or 1:1-translated decompiled code).
 >
 > **SmashSet Forever** is an unofficial, independent open-source project and is not affiliated with, sponsored by, or endorsed by the original author of *SmashSet*. All original game assets and trademarks remain the property of their respective owner.
+>
+> This project is a labor of love for a game its author deeply cherishes. There is no intention to harm, devalue, or usurp anyone else's work or property: the goal is solely to preserve *SmashSet* and keep it playable on modern platforms. If you are the original author or a rights holder and have any concern, please open an issue and it will be addressed promptly.
 
 ---
 
@@ -27,8 +29,8 @@ Managed centrally in [`config/project_info.json`](config/project_info.json) (val
 | :--- | :--- | :--- | :--- |
 | `repository` | **SmashSet Forever Repository** | <https://github.com/VFansss/smashset-forever> | Source code, issue tracker, and asset-free releases |
 | `official` | **2ndGAME Original Homepage (Historical)** | <http://www.2ndgame.jp/> | Original 2000-2003 developer website listed in the game manual |
-| `official` | **Wayback Machine Archive (2ndGAME)** | <https://web.archive.org/web/*/http://www.2ndgame.jp/*> | Archived snapshots of the original Japanese freeware distribution site |
-| `download` | **Internet Archive Search (SmashSet)** | <https://archive.org/details/smash-set> | Community-preserved software archives where SmashSet freeware packages can be downloaded |
+| `official` | **Wayback Machine Archive (Original SmashSet Page, 2003)** | <https://web.archive.org/web/20030415181717/http://www.gogp.co.jp/monolith/Smash/Smash.html> | Archived 2003 snapshot of the original Japanese freeware download page (ver.2.1) |
+| `download` | **Internet Archive (SmashSet ver.2.3)** | <https://archive.org/details/smash-set> | Historical community-preserved copy of the original SmashSet ver.2.3 freeware package |
 | `donation` | **VFansss' PayPal** | <https://paypal.me/VFansss> | Support ongoing open-source engine maintenance on GitHub |
 | `credit` | **GeneralUser GS SoundFont (S. Christian Collins)** | <https://www.schristiancollins.com/generaluser> | Free Roland GS SoundFont auto-fetched on WebAssembly for SC-88VL MIDI playback (never bundled in Git) |
 <!-- END:AUTO_PROJECT_LINKS -->

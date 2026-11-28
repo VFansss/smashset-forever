@@ -135,6 +135,7 @@ class BuildToolTests(unittest.TestCase):
         answers = iter(
             [
                 "1",       # Action 1: Build
+                "custom",  # Profile prompt -> manual flow
                 "win",     # Target
                 "both",    # Config
                 "y",       # Run CTest
@@ -313,6 +314,7 @@ class BuildToolTests(unittest.TestCase):
         answers = iter(
             [
                 "1",       # Build
+                "custom",  # Profile prompt -> manual flow
                 "wasm",    # Target
                 "release", # Config
                 "y",       # Single-file

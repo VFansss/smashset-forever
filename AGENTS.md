@@ -80,7 +80,7 @@ This document defines mandatory rules, architecture boundaries, legal and reimpl
 - **Python**: Invoke `py` (Python 3.13.9). Do NOT invoke `python`, which points to the Microsoft Store alias on this machine.
 - **PowerShell Shims**: Local execution policy blocks `.ps1` wrappers (`npm.ps1`, `npx.ps1`, `rea.ps1`). Invoke `.cmd` equivalents (`npm.cmd`, `npx.cmd`, `rea.cmd`) when running Node/REA commands.
 - **Reverse Engineering**:
-  - Ghidra `12.2` is installed at `C:\Users\alex\tools\ghidra_12.2_PUBLIC` (`GHIDRA_INSTALL_DIR`), using JDK 25 (`C:\Program Files\Microsoft\jdk-25.0.5.102-hotspot`).
+  - Ghidra `12.2` is installed at `%USERPROFILE%\tools\ghidra_12.2_PUBLIC` (`GHIDRA_INSTALL_DIR`), using JDK 25 (`C:\Program Files\Microsoft\jdk-25.0.5.102-hotspot`).
   - Document all verified findings under `docs/re/` following [`docs/re/README.md`](docs/re/README.md).
   - **Local Gitignored RE Cache (`_re_scratch/`)**: When present locally, check `_re_scratch/` first for fast vertical-slice lookups instead of re-importing `SmashSet.exe` from scratch:
     - `_re_scratch/ghidra/smashset.gpr` — persistent Ghidra `12.2` project (re-query via `analyzeHeadless.bat _re_scratch/ghidra smashset -process SmashSet.exe -noanalysis`).

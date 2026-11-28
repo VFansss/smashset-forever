@@ -6,7 +6,7 @@
 
 ## 1. Installing / Reinstalling Emscripten (`emsdk`)
 
-Install `emsdk` **outside** the repository (e.g. `C:\Users\alex\tools\emsdk` on Windows or `~/tools/emsdk` on Linux/macOS):
+Install `emsdk` **outside** the repository (e.g. `%USERPROFILE%\tools\emsdk` on Windows or `~/tools/emsdk` on Linux/macOS):
 
 ### Windows (PowerShell)
 
@@ -14,9 +14,9 @@ Install `emsdk` **outside** the repository (e.g. `C:\Users\alex\tools\emsdk` on 
 > Local PowerShell execution policy often blocks `.ps1` scripts, and the bare `python` command on Windows may point to the Microsoft Store alias. Use `py` for the initial `emsdk.py` bootstrap; afterwards `emsdk` uses its own bundled Python automatically (`build.py` also populates `EMSDK_PYTHON` and `EMSDK_NODE` when invoking `emcc.exe`).
 
 ```powershell
-git clone https://github.com/emscripten-core/emsdk.git C:\Users\alex\tools\emsdk
-py C:\Users\alex\tools\emsdk\emsdk.py install latest
-py C:\Users\alex\tools\emsdk\emsdk.py activate latest
+git clone https://github.com/emscripten-core/emsdk.git %USERPROFILE%\tools\emsdk
+py %USERPROFILE%\tools\emsdk\emsdk.py install latest
+py %USERPROFILE%\tools\emsdk\emsdk.py activate latest
 ```
 
 Verify detection in this repository:
@@ -25,7 +25,7 @@ Verify detection in this repository:
 py build.py info
 ```
 
-`build.py` automatically detects `EMSDK`, `emcc` in `PATH`, `C:\Users\alex\tools\emsdk`, or `~/emsdk`. Notice that in Emscripten 7.x (`5.0+` compiler), Windows compiler entrypoints live at `C:\Users\alex\tools\emsdk\upstream\emscripten\emcc.exe`.
+`build.py` automatically detects `EMSDK`, `emcc` in `PATH`, `%USERPROFILE%\tools\emsdk`, or `~/emsdk`. Notice that in Emscripten 7.x (`5.0+` compiler), Windows compiler entrypoints live at `%USERPROFILE%\tools\emsdk\upstream\emscripten\emcc.exe`.
 
 ### Linux / macOS
 
@@ -37,7 +37,7 @@ cd ~/emsdk
 source ./emsdk_env.sh
 ```
 
-To reinstall or update `emsdk` cleanly later, delete `C:\Users\alex\tools\emsdk` (or run `git pull` + `py ...\emsdk.py install latest` + `activate latest`).
+To reinstall or update `emsdk` cleanly later, delete `%USERPROFILE%\tools\emsdk` (or run `git pull` + `py ...\emsdk.py install latest` + `activate latest`).
 
 ---
 

@@ -380,8 +380,6 @@ def find_emsdk_root() -> pathlib.Path | None:
             p = pathlib.Path(which_emcc).resolve()
             if p.parent.name == "emscripten" and p.parent.parent.name == "upstream":
                 candidates.append(p.parent.parent.parent)
-    if platform.system().lower().startswith("windows"):
-        candidates.append(pathlib.Path(r"C:\Users\alex\tools\emsdk"))
     candidates.append(pathlib.Path.home() / "tools" / "emsdk")
     candidates.append(pathlib.Path.home() / "emsdk")
 
@@ -1337,7 +1335,7 @@ def run_interactive_menu(
     while True:
         output_fn("")
         output_fn("Select an action:")
-        output_fn("  1) Build (CMake / CTest / Smoke / Public Package)")
+        output_fn("  1) Build (profile or custom: CMake / CTest / Smoke / Public Package)")
         output_fn("  2) Personal Private Bundle Build (--private-bundle -> build/private/)")
         output_fn("  3) Run Unit Tests")
         output_fn("  4) Run Smoke Test")
@@ -1358,6 +1356,19 @@ def run_interactive_menu(
 
         try:
             if choice == "1":
+                profiles = load_build_profiles()
+                output_fn("Build profiles (config/build_profiles.json):")
+                for prof_name, (prof_desc, prof_steps) in profiles.items():
+                    step_list = ", ".join(
+                        f"{st.target}-{st.config}" + ("-singlefile" if st.single_file else "")
+                        for st in prof_steps
+                    )
+                    output_fn(f"  {prof_name:<10} {prof_desc} [{step_list}]")
+                output_fn("  custom     Choose target/config/options manually")
+                prof_choice = ask_choice("Profile", "custom", (*profiles.keys(), "custom"))
+                if prof_choice != "custom":
+                    invoke(["build", "--profile", prof_choice])
+                    continue
                 target = ask("Target (win/linux/macos/wasm/android/all)", host)
                 cfg = ask_choice("Config", "debug", ("debug", "release", "both"))
                 single_file = False
