@@ -4,6 +4,14 @@ name: Deploy Web
 on:
   push:
     branches: [master]
+    # Docs-only pushes (every changed file matches these) start no run at all; manual runs still work.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "media/**"
+      - "LICENSE"
+      - ".github/FUNDING.yml"
+      - ".github/rulesets/**"
   workflow_dispatch:
 
 permissions:

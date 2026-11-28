@@ -5,6 +5,14 @@ on:
   push:
     branches: ["**"]
     tags-ignore: ["**"]
+    # Docs-only pushes (every changed file matches these) start no run at all; manual runs still work.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "media/**"
+      - "LICENSE"
+      - ".github/FUNDING.yml"
+      - ".github/rulesets/**"
   # No `pull_request` trigger: it ran every job a second time on the same commit. Push checks are attached
   # to the commit, so they already show on pull requests from this repository.
   workflow_dispatch:
