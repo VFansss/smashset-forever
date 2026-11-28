@@ -143,6 +143,11 @@ public:
     [[nodiscard]] bool fullscreen_option_available() const noexcept {
         return fullscreen_option_available_;
     }
+
+    /// Web/Android: BACKSPACE also leaves OPTION and KEY CONF (ESC may be swallowed by the browser
+    /// fullscreen), OPTION gains a "Back" row, and hints mention BACKSPACE.
+    void set_backspace_back_enabled(bool enabled) noexcept { backspace_back_enabled_ = enabled; }
+    [[nodiscard]] bool backspace_back_enabled() const noexcept { return backspace_back_enabled_; }
     [[nodiscard]] std::size_t key_item_cursor() const noexcept { return key_item_cursor_; }
     [[nodiscard]] std::size_t key_conf_step() const noexcept { return key_conf_step_; }
     [[nodiscard]] bool is_capturing_key_conf() const noexcept {
@@ -340,6 +345,7 @@ private:
     std::optional<MusicTrack> active_music_;
     std::size_t option_cursor_ = 0;
     bool fullscreen_option_available_ = true;
+    bool backspace_back_enabled_ = false;
     std::size_t key_item_cursor_ = 0;
     std::int32_t key_item_repeat_timer_ = 0;
     std::uint32_t key_item_cursor_anim_ = 0;

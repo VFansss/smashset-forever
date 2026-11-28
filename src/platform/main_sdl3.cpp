@@ -764,6 +764,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 #if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
     // Fullscreen is owned by the host here (Web shell button / Android system UI): gray out OPTION -> Full Screen.
     ctx->engine.set_fullscreen_option_available(false);
+    // ESC may be swallowed by the host fullscreen: BACKSPACE also goes back from OPTION / KEY CONF.
+    ctx->engine.set_backspace_back_enabled(true);
 #endif
     if (requested_lang.has_value()) {
         (void)ctx->engine.set_language_by_code(*requested_lang);

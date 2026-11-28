@@ -465,6 +465,62 @@ TEST_CASE("OptionScene toggles Sight, BGM live, and Draw Type cleanly, and ESC r
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::play_sfx(smashset::SfxId::Cat2)));
 }
 
+TEST_CASE("Web/Android BACKSPACE-back: OPTION Back row and BACKSPACE leave OPTION and KEY CONF") {
+    smashset::Engine eng;
+    eng.init_synthetic(make_synthetic_menu_assets());
+    eng.set_backspace_back_enabled(true);
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+
+    // OPTION: wraps through the extra Back row (5); Enter on it returns to Title.
+    tap_key(eng, smashset::dik::kUp);  // 4 EXIT
+    tap_key(eng, smashset::dik::kUp);  // 3 OPTION
+    tap_key(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Option);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.option_cursor() == 5U);
+    eng.render();
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::Title);
+
+    // OPTION again: BACKSPACE returns to Title.
+    advance_ticks(eng, idle, 10);
+    for (int i = 0; i < 5 && eng.current_cursor() != 3U; ++i) {
+        tap_key(eng, smashset::dik::kUp);
+    }
+    tap_key(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Option);
+    tap_key(eng, smashset::dik::kBackspace);
+    CHECK(eng.current_scene() == smashset::SceneId::Title);
+
+    // KEY CONF (2): BACKSPACE during capture returns to Title instead of being bound.
+    advance_ticks(eng, idle, 10);
+    for (int i = 0; i < 5 && eng.current_cursor() != 2U; ++i) {
+        tap_key(eng, smashset::dik::kUp);
+    }
+    tap_key(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::KeyConf);
+    tap_key(eng, smashset::dik::kBackspace);
+    CHECK(eng.current_scene() == smashset::SceneId::Title);
+}
+
+TEST_CASE("Desktop default: BACKSPACE does not leave OPTION and there is no Back row") {
+    smashset::Engine eng;
+    eng.init_synthetic(make_synthetic_menu_assets());
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+    tap_key(eng, smashset::dik::kUp);
+    tap_key(eng, smashset::dik::kUp);
+    tap_key(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Option);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.option_cursor() == 4U);
+    tap_key(eng, smashset::dik::kBackspace);
+    CHECK(eng.current_scene() == smashset::SceneId::Option);
+}
+
 TEST_CASE("KeyItemScene renders green felt grid, skips unowned items, and assigns via 1-8 only") {
     smashset::KeyItemSet owned = smashset::default_key_item_set();
     owned.owned_counts[1] = 2;   // Recover1

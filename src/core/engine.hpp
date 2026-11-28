@@ -113,6 +113,11 @@ public:
     void set_fullscreen_option_available(bool available) noexcept {
         session_.set_fullscreen_option_available(available);
     }
+
+    /// Called by the platform layer: true on Web/Android so BACKSPACE also leaves OPTION / KEY CONF.
+    void set_backspace_back_enabled(bool enabled) noexcept {
+        session_.set_backspace_back_enabled(enabled);
+    }
     [[nodiscard]] bool fps_overlay_enabled() const noexcept {
         return session_.fps_overlay_enabled();
     }

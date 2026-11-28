@@ -13,6 +13,7 @@ namespace {
 constexpr Color32 kColorKeyBlack{0, 0, 0, 255};
 constexpr std::size_t kTitleBgIndex = 2;
 constexpr std::size_t kOptionItemCount = 5;
+constexpr std::size_t kOptionBackRow = 5;  // extra "Back" row when BACKSPACE-back is enabled
 constexpr std::int32_t kFloorGridCols = 21;
 constexpr std::int32_t kFloorGridRows = 11;
 
@@ -513,6 +514,10 @@ void MenuSession::push_option_description(std::size_t cursor, const Localization
         line0 = TextKey::DescOptionFullscreen0;
         line1 = TextKey::DescOptionFullscreen1;
         line2 = TextKey::DescOptionFullscreen2;
+    } else if (cursor == kOptionBackRow) {
+        line0 = TextKey::DescOptionBack0;
+        line1 = TextKey::DescOptionBack1;
+        line2 = TextKey::DescOptionBack2;
     } else if (cursor == 4U) {
         line0 = TextKey::DescOptionLanguage0;
         line1 = TextKey::DescOptionLanguage1;
@@ -565,7 +570,12 @@ void MenuSession::push_key_conf_intro(const Localization& localization) {
     log_.push_blank_lines(1);
     log_.push_line(std::string(localization.get(TextKey::KeyConfIntro2)), TextColor::White);
     log_.push_line(std::string(localization.get(TextKey::KeyConfIntro3)), TextColor::White);
-    log_.push_blank_lines(2);
+    if (backspace_back_enabled_) {
+        log_.push_line(std::string(localization.get(TextKey::KeyConfIntroBackspace)), TextColor::White);
+        log_.push_blank_lines(1);
+    } else {
+        log_.push_blank_lines(2);
+    }
 }
 
 void MenuSession::push_key_conf_menu_description(std::size_t cursor,
@@ -742,7 +752,8 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
     const bool up_just =
         keys.just_pressed(key_config.p1.up) || keys.just_pressed(key_config.p2.up);
     if (up_just) {
-        option_cursor_ = (option_cursor_ + kOptionItemCount - 1U) % kOptionItemCount;
+        const std::size_t count = kOptionItemCount + (backspace_back_enabled_ ? 1U : 0U);
+        option_cursor_ = (option_cursor_ + count - 1U) % count;
         push_option_description(option_cursor_, localization);
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Select));
     }
@@ -750,7 +761,8 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
     const bool down_just =
         keys.just_pressed(key_config.p1.down) || keys.just_pressed(key_config.p2.down);
     if (down_just) {
-        option_cursor_ = (option_cursor_ + 1U) % kOptionItemCount;
+        const std::size_t count = kOptionItemCount + (backspace_back_enabled_ ? 1U : 0U);
+        option_cursor_ = (option_cursor_ + 1U) % count;
         push_option_description(option_cursor_, localization);
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Select));
     }
@@ -763,7 +775,10 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
                          keys.just_pressed(key_config.p2.action[0]) ||
                          keys.just_pressed(dik::kReturn);
     const bool fullscreen_locked = option_cursor_ == 3U && !fullscreen_option_available_;
-    if (confirm && fullscreen_locked) {
+    const bool back_row_confirmed = confirm && option_cursor_ == kOptionBackRow;
+    if (back_row_confirmed) {
+        // Handled below together with ESC / BACKSPACE.
+    } else if (confirm && fullscreen_locked) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
     } else if (confirm || (option_cursor_ == 4U && (left_just || right_just))) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat1));
@@ -786,7 +801,8 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
 
     ensure_music(MusicTrack::Select, game_data, audio_out);
 
-    if (keys.just_pressed(dik::kEscape)) {
+    if (keys.just_pressed(dik::kEscape) || back_row_confirmed ||
+        (backspace_back_enabled_ && keys.just_pressed(dik::kBackspace))) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
         save_requests.save_game_data = true;
         saved_window_rect_ = menu_.current_window_rect();
@@ -888,7 +904,8 @@ void MenuSession::tick_key_conf(const KeyStateTracker& keys,
         const KeyStateTracker empty_keys;
         (void)menu_.tick(empty_keys, key_config, audio_out);
 
-        if (keys.just_pressed(dik::kEscape)) {
+        if (keys.just_pressed(dik::kEscape) ||
+            (backspace_back_enabled_ && keys.just_pressed(dik::kBackspace))) {
             audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::ReturnToTitle;
@@ -921,10 +938,11 @@ void MenuSession::tick_key_conf(const KeyStateTracker& keys,
             dik::kF7,     dik::kF8,  dik::kF9,  dik::kF10,
             dik::kF11,    dik::kF12, dik::kNumpadEnter,
         }};
-        const bool any_forbidden = std::any_of(
-            kForbiddenKeys.begin(), kForbiddenKeys.end(), [&](std::uint8_t fk) {
-                return keys.phase(fk) != KeyPhase::Up;
-            });
+        const bool any_forbidden =
+            std::any_of(kForbiddenKeys.begin(),
+                        kForbiddenKeys.end(),
+                        [&](std::uint8_t fk) { return keys.phase(fk) != KeyPhase::Up; }) ||
+            (backspace_back_enabled_ && keys.phase(dik::kBackspace) != KeyPhase::Up);
         if (any_forbidden) {
             if (keys.phase(dik::kEscape) == KeyPhase::Up &&
                 keys.phase(dik::kF2) == KeyPhase::Up) {
@@ -959,7 +977,9 @@ void MenuSession::tick_key_conf(const KeyStateTracker& keys,
     }
 
     const MenuUpdateResult res = menu_.tick(keys, key_config, audio_out);
-    if (!menu_.is_open() && keys.just_pressed(dik::kEscape)) {
+    if (!menu_.is_open() &&
+        (keys.just_pressed(dik::kEscape) ||
+         (backspace_back_enabled_ && keys.just_pressed(dik::kBackspace)))) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
         saved_window_rect_ = menu_.current_window_rect();
         last_action_ = MenuAction::ReturnToTitle;
@@ -1380,6 +1400,15 @@ void MenuSession::render_option(Framebuffer& fb,
                  kOriginY + 95,
                  "[ " + std::string(localization.language_display_name()) + " ]",
                  TextColor::White);
+    if (backspace_back_enabled_) {
+        draw_ui_text(fb,
+                     assets.mini_font,
+                     text_renderer,
+                     kOriginX,
+                     kOriginY + 115,
+                     localization.get(TextKey::OptionLabelBack),
+                     option_cursor_ == kOptionBackRow ? TextColor::Red : TextColor::White);
+    }
 
     draw_ui_text(fb,
                  assets.mini_font,
@@ -1400,7 +1429,8 @@ void MenuSession::render_option(Framebuffer& fb,
                  text_renderer,
                  450,
                  170,
-                 localization.get(TextKey::OptionHintBack),
+                 localization.get(backspace_back_enabled_ ? TextKey::OptionHintBackBackspace
+                                                          : TextKey::OptionHintBack),
                  TextColor::Yellow);
     draw_ui_text(fb,
                  assets.mini_font,
