@@ -36,7 +36,7 @@ This document defines mandatory rules, architecture boundaries, legal and reimpl
 
 ## 4. Git & Branching Policy
 
-- **Branch Scope**: Work ONLY on `feature/poc-recomp` unless explicitly instructed otherwise by the project owner. Never commit directly to `master`.
+- **Branch Scope**: Never commit directly to `master`. Do each piece of work on a topic branch created from an up-to-date `master` (`feature/<topic>`, `fix/<topic>`, `docs/<topic>`, ...), or on the branch the project owner names. Changes reach `master` only through a pull request, opened when the owner asks.
 - **Milestone Commits**: Commit autonomously at clean, verifiable milestones using Conventional Commits (`chore:`, `docs:`, `feat:`, `fix:`, `test:`, `refactor:`).
 - **Pre-Commit Verification**: Always check `git status` and `git diff --cached --name-only` before every commit to guarantee zero leakage of `_original_gamefiles/` or `build/` artifacts.
 
