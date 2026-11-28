@@ -779,6 +779,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     }
     sync_fullscreen_and_cursor(*ctx);
 
+    if (discovered.writable_save_root.has_value()) {
+        std::cout << "[smashset] Save folder: " << (*discovered.writable_save_root / "Save").make_preferred().string() << '\n';
+    }
     std::cout << "[smashset] Menu assets loaded: " << (ctx->engine.assets_loaded() ? "yes" : "no")
               << '\n';
     std::cout << "[smashset] Language: " << ctx->engine.localization().language_code() << " ("

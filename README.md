@@ -37,14 +37,37 @@
 
 1. **Get the original game**: download your own copy of *SmashSet* v2.3 from the **⬇️ Download Original Game** link in the table above. Keep the `.zip` as-is or unpack it; both work.
 2. **Pick a version of SmashSet Forever**:
-   - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/> *(coming soon)*. Drag and drop your `SmashSet.zip` onto the page and press **Start Game**. Saves stay in your browser; use **Export Saves** / **Import Saves** to back them up or move them to the desktop version.
+   - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/> *(coming soon)*. Drag and drop your `SmashSet.zip` onto the page and press **Start Game**. Saves stay in your browser (see [Savedata](#savedata)).
    - **🖥️ Desktop**: download the latest package from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases) *(first release coming soon)*, or [build it yourself](BUILDING.md).
 3. **Desktop**: put the original `.zip` (any name, e.g. `smash23.zip`) or its extracted folder **next to `smashset.exe`** and double-click it. If nothing is found, the game window explains what to do. To use game data stored elsewhere:
    ```powershell
    smashset.exe --data-dir C:\Downloads\smash23.zip
    ```
 
-Your original `Save/*.sav` files are read and written in the original format, so existing *SmashSet* progress carries over. Controls, gamepads, and all command-line options are listed in [Command-Line Options & Controls](#command-line-options--controls).
+Where your progress is stored, and how to move it between versions, is explained in [Savedata](#savedata). Controls, gamepads, and all command-line options are listed in [Command-Line Options & Controls](#command-line-options--controls).
+
+---
+
+## Savedata
+
+Saves always use the original *SmashSet* formats (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`), plus
+`Forever.dat` for SmashSet Forever's own settings (language, fullscreen). The same files work on every platform, so you
+can move them freely between the desktop and web versions. Nothing is ever written inside your game `.zip`.
+
+| Platform | Where saves are stored |
+| :--- | :--- |
+| **Windows** (game from a `.zip`) | `%APPDATA%\smashset-forever\SmashSetForever\Save\` |
+| **Linux** (game from a `.zip`) | `~/.local/share/smashset-forever/SmashSetForever/Save/` |
+| **macOS** (game from a `.zip`) | `~/Library/Application Support/smashset-forever/SmashSetForever/Save/` |
+| **Desktop** (extracted game folder) | The `Save/` folder inside the game folder, exactly like the original game, so existing *SmashSet* progress carries over |
+| **Web** | Your browser's storage for the site (IndexedDB). It survives closing the page, but only in that browser on that device, and clearing the site's data erases it |
+
+- **Back up / move web saves**: use the **Saves** area of the web page. *Export* downloads a `.zip` with the save files;
+  *Import* loads them back. To continue on the desktop, unzip the export into one of the `Save` folders above (and the
+  other way round).
+- **Find the folder in use**: start `smashset.exe --console`; the log prints the save folder on startup.
+- Files appear when first needed: `Forever.dat` after you change a SmashSet Forever setting, `KeyItemSet.sav` after you
+  get or equip a Key Item.
 
 ---
 
