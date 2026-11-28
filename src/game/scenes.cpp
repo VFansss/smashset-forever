@@ -1,6 +1,7 @@
 #include "game/scenes.hpp"
 
 #include "core/build_info.hpp"
+#include "core/version_label.hpp"
 
 #include <algorithm>
 #include <string>
@@ -1673,7 +1674,7 @@ void MenuSession::render(Framebuffer& fb,
                     // Original version label (e.g. "ver.2.3") + our engine version, right-aligned to the
                     // original label's right edge (565 + 7 glyphs * 8 px).
                     const std::string label = std::string(localization.get(TextKey::TitleVersion)) +
-                                              " forever " + std::string(build_info::kAppVersion);
+                                              " forever " + std::string(build_info::kAppVersionLabel);
                     constexpr std::int32_t kRightEdge = 565 + 7 * 8;
                     draw_ui_text(fb,
                                  assets.mini_font,

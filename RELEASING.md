@@ -42,6 +42,13 @@ Fully automatic — nothing to configure: the pipeline marks the GitHub Release 
 a suffix (`v0.2.0-rc.1`) **or** the tagged commit is not on `master` (e.g. tagged on `dev`). Otherwise it is a normal
 "Latest" release.
 
+## Version label shown in the game
+
+The title screen and `--version` show `1.0.0` only for a build of the commit tagged `v1.0.0` (matching
+`config/project_info.json`) with no local changes. Any other build shows `1.0.0+<short commit>` (e.g. the web
+version deployed from `master`), plus `.dirty` when tracked files have uncommitted changes. Computed at build time by
+[`cmake/VersionLabel.cmake`](cmake/VersionLabel.cmake); without Git it falls back to the plain version.
+
 ## Rules
 
 - **Tag format**: `v` + exact version from `config/project_info.json` (e.g. `0.2.0` → `v0.2.0`).

@@ -55,6 +55,8 @@ jobs:
           - { name: macOS, os: macos-15, emsdk: "false", experimental: true }
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-tags: true  # version label: plain X.Y.Z only on the tagged release commit
       - uses: ./.github/actions/setup-build
         with:
           emsdk: ${{ matrix.emsdk }}

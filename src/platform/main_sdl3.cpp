@@ -25,6 +25,7 @@
 #include "core/audio_events.hpp"
 #include "core/binary_io.hpp"
 #include "core/build_info.hpp"
+#include "core/version_label.hpp"
 #include "core/engine.hpp"
 #include "core/input.hpp"
 #include "core/pe_icon.hpp"
@@ -138,7 +139,7 @@ AppContext* g_emscripten_ctx = nullptr;
 }
 
 void print_version_info() {
-    std::cout << smashset::build_info::kAppName << ' ' << smashset::build_info::kAppVersion
+    std::cout << smashset::build_info::kAppName << ' ' << smashset::build_info::kAppVersionLabel
               << " (" << smashset::build_info::kAppLicense << ")\n";
     if (smashset::is_private_bundle_enabled()) {
         std::cout << "PRIVATE BUILD — DO NOT REDISTRIBUTE\n";
@@ -560,7 +561,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->smoke_frames = opts.smoke_frames;
 
     std::cout << "[smashset] " << smashset::build_info::kAppName << ' '
-              << smashset::build_info::kAppVersion << " (" << smashset::build_info::kAppLicense
+              << smashset::build_info::kAppVersionLabel << " (" << smashset::build_info::kAppLicense
               << ")\n";
     if (smashset::is_private_bundle_enabled()) {
         std::cout << "[smashset] PRIVATE BUILD — DO NOT REDISTRIBUTE\n";

@@ -81,6 +81,22 @@ configure_file(
     @ONLY
 )
 
+# Player-facing version label (1.0.0 on tagged releases, 1.0.0+<commit>[.dirty] otherwise), refreshed on every
+# build so a new commit never shows a stale hash. See cmake/VersionLabel.cmake.
+set(SMASHSET_VERSION_LABEL_ARGS
+    -DVERSION=${SMASHSET_PROJECT_VERSION}
+    -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+    -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/core/version_label.hpp
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/VersionLabel.cmake
+)
+execute_process(COMMAND ${CMAKE_COMMAND} ${SMASHSET_VERSION_LABEL_ARGS})
+add_custom_target(smashset_version_label ALL
+    COMMAND ${CMAKE_COMMAND} ${SMASHSET_VERSION_LABEL_ARGS}
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/generated/core/version_label.hpp
+    COMMENT "Refreshing SmashSet Forever version label"
+    VERBATIM
+)
+
 function(smashset_apply_warnings target_name)
     if(MSVC)
         target_compile_options(${target_name} PRIVATE /W4)
@@ -153,6 +169,7 @@ add_library(smashset_core STATIC
     src/game/vs/vs_session.cpp
     src/translations/localization.cpp
 )
+add_dependencies(smashset_core smashset_version_label)
 target_include_directories(smashset_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_BINARY_DIR}/generated

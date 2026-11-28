@@ -32,6 +32,8 @@ jobs:
           - { name: macOS, os: macos-15, experimental: true }
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-tags: true  # version label: plain X.Y.Z only on the tagged release commit
       - uses: ./.github/actions/setup-build
       - name: Build tool unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
@@ -46,6 +48,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-tags: true  # version label: plain X.Y.Z only on the tagged release commit
       - uses: ./.github/actions/setup-build
         with:
           emsdk: "true"
