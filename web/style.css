@@ -197,6 +197,15 @@ button:disabled {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keep the game 4:3 in fullscreen (black bars on the sides) whatever size SDL gives its drawing buffer. */
+.canvas-stage:fullscreen #canvas {
+  width: min(100vw, calc(100vh * 4 / 3));
+  height: min(100vh, calc(100vw * 3 / 4));
 }
 
 /* SDL3 Emscripten requires <canvas> itself to have zero border and zero padding. */
