@@ -67,6 +67,8 @@ py build.py build -t wasm -c release --single-file   # -> build\wasm-release-sin
 
 - `py build.py sync` propagates [`config/project_info.json`](config/project_info.json) (version, links) into README,
   docs, CMake, and the web shell; `--check` fails if anything is stale.
+- `py build.py icons [windows|linux|macos|web|android]` regenerates platform icons from
+  [`media/logo.svg`](media/logo.svg) (pure Python, no extra tools). Outputs are committed; see [`media/README.md`](media/README.md).
 - `py build.py bump patch|minor|major` / `--set X.Y.Z` bumps the version. Release flow: [`RELEASING.md`](RELEASING.md).
 
 ## Plain CMake (without `build.py`)

@@ -39,3 +39,6 @@ __pycache__/
 Thumbs.db
 *.log
 *.dmp
+
+# Local tool caches
+.impeccable/

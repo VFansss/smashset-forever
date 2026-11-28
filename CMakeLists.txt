@@ -200,6 +200,13 @@ if(SMASHSET_BUILD_APP)
         SDL3::SDL3
     )
     smashset_apply_warnings(smashset)
+    if(WIN32)
+        # Embed the application icon (packaging/windows/smashset.ico, generated from media/logo.svg).
+        enable_language(RC)
+        set(SMASHSET_WINDOWS_ICON "${CMAKE_SOURCE_DIR}/packaging/windows/smashset.ico")
+        configure_file(packaging/windows/smashset.rc.in "${CMAKE_BINARY_DIR}/smashset.rc" @ONLY)
+        target_sources(smashset PRIVATE "${CMAKE_BINARY_DIR}/smashset.rc")
+    endif()
     if(EMSCRIPTEN)
         set_target_properties(smashset PROPERTIES
             OUTPUT_NAME "smashset"
