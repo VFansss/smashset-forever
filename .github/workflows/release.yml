@@ -48,8 +48,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux runner also builds the web package. Linux is experimental until its test failure is fixed (ROADMAP).
-          - { name: Linux + Web, os: ubuntu-24.04, emsdk: "true", experimental: true }
+          # The web build is NOT released: it is deployed to GitHub Pages by deploy-web.yml. Linux is experimental until its test failure is fixed (ROADMAP).
+          - { name: Linux, os: ubuntu-24.04, emsdk: "false", experimental: true }
           - { name: Windows, os: windows-2022, emsdk: "false", experimental: false }
           - { name: macOS, os: macos-15, emsdk: "false", experimental: true }
     steps:
@@ -79,10 +79,10 @@ jobs:
           pattern: packages-*
           path: packages
           merge-multiple: true
-      - name: Require Windows and Web packages
+      - name: Require the Windows package
         run: |
           ls -l packages
-          for kind in win-release wasm-release; do
+          for kind in win-release; do
             ls packages/*-"$kind".zip >/dev/null 2>&1 || { echo "::error::Missing $kind package"; exit 1; }
           done
       - name: Create release
