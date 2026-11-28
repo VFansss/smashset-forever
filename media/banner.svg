@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="SmashSet Forever">
+<title>SmashSet Forever</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#151c2c"/><stop offset="1" stop-color="#0b0f18"/>
+</linearGradient>
+<radialGradient id="glow" cx="0.24" cy="0.5" r="0.45">
+<stop offset="0" stop-color="#5a5ae8" stop-opacity="0.28"/><stop offset="1" stop-color="#5a5ae8" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="tgray11" gradientUnits="userSpaceOnUse" x1="170.00" y1="193.50" x2="214.72" y2="327.66"><stop offset="0" stop-color="#9696a4"/><stop offset="1" stop-color="#818091"/></linearGradient>
+<linearGradient id="fblue00" gradientUnits="userSpaceOnUse" x1="0.00" y1="101.78" x2="0.00" y2="193.50"><stop offset="0" stop-color="#5454ec"/><stop offset="1" stop-color="#4244d7"/></linearGradient>
+<linearGradient id="rblue00" gradientUnits="userSpaceOnUse" x1="0.00" y1="57.06" x2="0.00" y2="193.50"><stop offset="0" stop-color="#3e3fcb"/><stop offset="1" stop-color="#36369e"/></linearGradient>
+<linearGradient id="tblue00" gradientUnits="userSpaceOnUse" x1="125.28" y1="12.34" x2="170.00" y2="146.50"><stop offset="0" stop-color="#7f80f9"/><stop offset="1" stop-color="#5a5aea"/></linearGradient>
+<linearGradient id="fgreen10" gradientUnits="userSpaceOnUse" x1="0.00" y1="146.50" x2="0.00" y2="238.22"><stop offset="0" stop-color="#43c574"/><stop offset="1" stop-color="#38975b"/></linearGradient>
+<linearGradient id="rgreen10" gradientUnits="userSpaceOnUse" x1="0.00" y1="101.78" x2="0.00" y2="238.22"><stop offset="0" stop-color="#37a560"/><stop offset="1" stop-color="#2e804b"/></linearGradient>
+<linearGradient id="tgreen10" gradientUnits="userSpaceOnUse" x1="214.72" y1="57.06" x2="259.44" y2="191.22"><stop offset="0" stop-color="#78f8a8"/><stop offset="1" stop-color="#55eb8c"/></linearGradient>
+<linearGradient id="fpink01" gradientUnits="userSpaceOnUse" x1="0.00" y1="191.22" x2="0.00" y2="282.94"><stop offset="0" stop-color="#ea51b0"/><stop offset="1" stop-color="#bf3c8d"/></linearGradient>
+<linearGradient id="rpink01" gradientUnits="userSpaceOnUse" x1="0.00" y1="146.50" x2="0.00" y2="282.94"><stop offset="0" stop-color="#cd429b"/><stop offset="1" stop-color="#a5327c"/></linearGradient>
+<linearGradient id="tpink01" gradientUnits="userSpaceOnUse" x1="80.56" y1="101.78" x2="125.28" y2="235.94"><stop offset="0" stop-color="#fc7ecd"/><stop offset="1" stop-color="#f15eb9"/></linearGradient>
+</defs>
+<rect width="1280" height="360" rx="24" fill="url(#bg)"/>
+<rect width="1280" height="360" rx="24" fill="url(#glow)"/>
+<g transform="translate(150 30.0) scale(0.88235)">
+<polygon points="170.00,193.50 259.44,238.22 214.72,327.66 125.28,282.94" fill="url(#tgray11)" stroke="#767682" stroke-width="3.0" stroke-linejoin="round"/>
+<polygon points="80.56,101.78 170.00,146.50 170.00,193.50 80.56,148.78" fill="url(#fblue00)"/>
+<polygon points="214.72,57.06 170.00,146.50 170.00,193.50 214.72,104.06" fill="url(#rblue00)"/>
+<polygon points="125.28,12.34 214.72,57.06 170.00,146.50 80.56,101.78" fill="url(#tblue00)" stroke="#6a6bcb" stroke-width="3.0" stroke-linejoin="round"/>
+<polygon points="170.00,146.50 259.44,191.22 259.44,238.22 170.00,193.50" fill="url(#fgreen10)"/>
+<polygon points="304.16,101.78 259.44,191.22 259.44,238.22 304.16,148.78" fill="url(#rgreen10)"/>
+<polygon points="214.72,57.06 304.16,101.78 259.44,191.22 170.00,146.50" fill="url(#tgreen10)" stroke="#6bc98e" stroke-width="3.0" stroke-linejoin="round"/>
+<polygon points="35.84,191.22 125.28,235.94 125.28,282.94 35.84,238.22" fill="url(#fpink01)"/>
+<polygon points="170.00,146.50 125.28,235.94 125.28,282.94 170.00,193.50" fill="url(#rpink01)"/>
+<polygon points="80.56,101.78 170.00,146.50 125.28,235.94 35.84,191.22" fill="url(#tpink01)" stroke="#cb6da7" stroke-width="3.0" stroke-linejoin="round"/>
+</g>
+<g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<text x="510" y="160" font-size="92" font-weight="800" fill="#ffffff" letter-spacing="-1">SmashSet</text>
+<text x="510" y="248" font-size="92" font-weight="800" fill="#7f80f9" letter-spacing="-1">Forever</text>
+<rect x="514" y="276" width="70" height="10" rx="3" fill="#f877c9"/>
+<rect x="592" y="276" width="70" height="10" rx="3" fill="#6f6ff0"/>
+<rect x="670" y="276" width="70" height="10" rx="3" fill="#66f0a0"/>
+<rect x="748" y="276" width="70" height="10" rx="3" fill="#8f8fa2"/>
+<text x="514" y="322" font-size="23" font-weight="500" fill="#98a6c0">Open-source C++20 reimplementation of SmashSet (2000–2003)</text>
+</g>
+</svg>

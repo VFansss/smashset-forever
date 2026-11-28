@@ -5,6 +5,7 @@ artwork or our own screenshots — never original game assets.
 
 | File | Use |
 | :--- | :--- |
+| [`banner.svg`](banner.svg) | README header banner (logo + wordmark). Text uses system fonts (`Segoe UI` / `Helvetica Neue` / Arial). |
 | [`logo.svg`](logo.svg) | **Build source**: master logo (three isometric blocks + one floor tile). After editing it, run `py build.py icons` to regenerate every platform icon. |
 
 Generated icons (committed, do not edit by hand):
