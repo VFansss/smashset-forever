@@ -49,6 +49,13 @@ The title screen and `--version` show `1.0.0` only for a build of the commit tag
 version deployed from `master`), plus `.dirty` when tracked files have uncommitted changes. Computed at build time by
 [`cmake/VersionLabel.cmake`](cmake/VersionLabel.cmake); without Git it falls back to the plain version.
 
+## Release notes
+
+The release body is GitHub's generated notes (merged pull requests, new contributors, full changelog) followed by
+a **Direct commits on master** section: every non-merge commit pushed straight to `master` since the previous
+release tag, grouped into Features (`feat:`), Fixes (`fix:`) and Other. Preview it locally with
+`py build.py release-notes vX.Y.Z` (after tagging). The first release has no previous tag, so only GitHub's notes appear.
+
 ## Rules
 
 - **Tag format**: `v` + exact version from `config/project_info.json` (e.g. `0.2.0` → `v0.2.0`).

@@ -66,6 +66,30 @@ class WindowsExeDependencyTests(unittest.TestCase):
         build_tool.check_windows_exe_is_self_contained(exe)
 
 
+class ReleaseNotesTests(unittest.TestCase):
+    def test_direct_commits_grouped_by_conventional_type(self) -> None:
+        text = build_tool.render_direct_commit_notes(
+            [
+                ("aaa1111", "feat(web): add touch controls"),
+                ("bbb2222", "fix: link runtime statically"),
+                ("ccc3333", "docs: tweak README"),
+                ("ddd4444", "random message"),
+            ]
+        )
+        self.assertIn("## Direct commits on master", text)
+        self.assertIn("### Features
+
+- **web:** add touch controls (aaa1111)", text)
+        self.assertIn("### Fixes
+
+- link runtime statically (bbb2222)", text)
+        self.assertIn("### Other
+
+- docs: tweak README (ccc3333)
+- random message (ddd4444)", text)
+        self.assertEqual(build_tool.render_direct_commit_notes([]), "")
+
+
 class BuildToolTests(unittest.TestCase):
     def test_semver_bump_and_validation(self) -> None:
         self.assertEqual(build_tool.bump_semver("0.1.0", "patch"), "0.1.1")

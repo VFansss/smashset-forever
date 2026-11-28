@@ -1005,6 +1005,60 @@ def cmd_icons(args: argparse.Namespace) -> int:
     return 0
 
 
+COMMIT_SUBJECT_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?(?P<bang>!)?: (?P<subject>.+)$")
+RELEASE_NOTE_GROUPS = (("feat", "Features"), ("fix", "Fixes"))
+
+
+def _git_lines(args: list[str], root: pathlib.Path = REPO_ROOT) -> list[str]:
+    completed = subprocess.run(["git", *args], cwd=str(root), capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        raise BuildToolError(f"git {' '.join(args)} failed: {completed.stderr.strip()}")
+    return [line for line in completed.stdout.splitlines() if line.strip()]
+
+
+def previous_release_tag(tag: str, root: pathlib.Path = REPO_ROOT) -> str | None:
+    """Latest v* tag reachable from `tag` (excluding it); stable releases skip pre-release tags."""
+    stable = "-" not in tag
+    for candidate in _git_lines(["tag", "--list", "v*", "--merged", tag, "--sort=-v:refname"], root):
+        if candidate == tag or (stable and "-" in candidate):
+            continue
+        return candidate
+    return None
+
+
+def render_direct_commit_notes(commits: list[tuple[str, str]]) -> str:
+    """Markdown section for (short_hash, subject) commits pushed straight to master, grouped by type."""
+    if not commits:
+        return ""
+    groups: dict[str, list[str]] = {title: [] for _, title in RELEASE_NOTE_GROUPS}
+    groups["Other"] = []
+    titles = dict(RELEASE_NOTE_GROUPS)
+    for short_hash, subject in commits:
+        match = COMMIT_SUBJECT_RE.match(subject)
+        if match and match.group("type") in titles:
+            scope = match.group("scope")
+            text = match.group("subject")
+            line = f"- {'**' + scope + ':** ' if scope else ''}{text} ({short_hash})"
+            groups[titles[match.group("type")]].append(line)
+        else:
+            groups["Other"].append(f"- {subject} ({short_hash})")
+    out = ["## Direct commits on master", ""]
+    for title, lines in groups.items():
+        if lines:
+            out += [f"### {title}", "", *lines, ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def cmd_release_notes(args: argparse.Namespace) -> int:
+    prev = previous_release_tag(args.tag)
+    if prev is None:
+        return 0  # First release: GitHub's generated notes are enough.
+    lines = _git_lines(["log", "--first-parent", "--no-merges", "--format=%h%x09%s", f"{prev}..{args.tag}"])
+    commits = [tuple(line.split("\t", 1)) for line in lines if "\t" in line]
+    sys.stdout.write(render_direct_commit_notes(commits))  # type: ignore[arg-type]
+    return 0
+
+
 def cmd_check_version(args: argparse.Namespace) -> int:
     info = load_project_info()
     version, pre = check_release_tag(args.tag, info)
@@ -1662,6 +1716,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Platforms to generate (default: all).",
     )
     p_icons.set_defaults(func=cmd_icons)
+
+    p_notes = sub.add_parser(
+        "release-notes",
+        help="Print a Markdown section listing commits pushed directly to master since the previous release tag.",
+    )
+    p_notes.add_argument("tag", help="Release tag, e.g. v1.0.1.")
+    p_notes.set_defaults(func=cmd_release_notes)
 
     p_check = sub.add_parser(
         "check-version", help="Fail unless a release tag (vX.Y.Z) matches config/project_info.json."

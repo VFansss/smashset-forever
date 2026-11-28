@@ -91,6 +91,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history + tags for the direct-commit notes
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - uses: actions/download-artifact@v4
         with:
           pattern: packages-*
@@ -108,9 +114,14 @@ jobs:
         run: |
           flags=()
           if [[ "${{ needs.check.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+          # GitHub's generated notes (merged PRs, new contributors, full changelog) + commits pushed
+          # straight to master since the previous release, grouped by Conventional Commit type.
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$RELEASE_TAG" --jq .body > notes.md
+          direct="$(python build.py release-notes "$RELEASE_TAG")"
+          if [[ -n "$direct" ]]; then printf '\n\n%s\n' "$direct" >> notes.md; fi
           gh release create "$RELEASE_TAG" packages/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "SmashSet Forever $RELEASE_TAG" \
-            --generate-notes \
+            --notes-file notes.md \
             "${flags[@]}"
