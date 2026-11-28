@@ -82,3 +82,10 @@
 
 - [ ] Add Android SDL3 packaging (`android/`), `SAF` file picker / first-run `.zip` import with info links, and touch/controller mapping.
 
+## Phase B — CI/CD, Web Hosting & Releases
+
+- [x] Named build profiles in [`config/build_profiles.json`](../config/build_profiles.json) (`py build.py profiles`, `py build.py build --profile <name>`) so local and CI builds stay explicit and minimal.
+- [ ] CI workflow (`ci-test` profile): host **Release-only** build + unit tests on push/PR. Debug builds are local-only and excluded from CI.
+- [ ] GitHub Pages deploy workflow on push to `master` (`ci-web` profile): multi-file WASM release only; single-file builds are excluded from Pages.
+- [ ] Tag-driven GitHub Release workflow (`vX.Y.Z` tag on `master`, `release` profile): verify tag matches `config/project_info.json`, attach asset-free packages (including the offline single-file HTML).
+- [ ] Make the repository public after the pre-publication audit items are resolved.

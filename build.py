@@ -27,6 +27,7 @@ import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent
 PROJECT_INFO_PATH = REPO_ROOT / "config" / "project_info.json"
+BUILD_PROFILES_PATH = REPO_ROOT / "config" / "build_profiles.json"
 
 AUTO_META_BEGIN = "<!-- BEGIN:AUTO_PROJECT_META -->"
 AUTO_META_END = "<!-- END:AUTO_PROJECT_META -->"
@@ -697,9 +698,7 @@ def stage_wasm_site(
             count=1,
         )
 
-        out_html = site_dir / "smashset.html"
-        out_html.write_text(html_text, encoding="utf-8", newline="\n")
-        shutil.copy2(out_html, site_dir / "index.html")
+        (site_dir / "index.html").write_text(html_text, encoding="utf-8", newline="\n")
         return site_dir
 
     shutil.copy2(index_src, site_dir / "index.html")
@@ -1013,7 +1012,7 @@ def build_single_target(
         )
         print(f"[build.py] Staged WASM web shell: {site_dir.relative_to(REPO_ROOT)}")
         if single_file:
-            print(f"[build.py] Offline HTML ready: {(site_dir / 'smashset.html').relative_to(REPO_ROOT)}")
+            print(f"[build.py] Offline HTML ready: {(site_dir / 'index.html').relative_to(REPO_ROOT)}")
         else:
             print(f"[build.py] Serve locally with: py build.py serve -c {config}")
 
@@ -1070,6 +1069,100 @@ def run_smoke_check(
     run_cmd(cmd)
 
 
+PROFILE_STEP_KEYS = {"target", "config", "test", "smoke", "package", "single_file"}
+
+
+@dataclass(frozen=True)
+class ProfileStep:
+    target: str
+    config: str
+    test: bool = False
+    smoke: bool = False
+    package: bool = False
+    single_file: bool = False
+
+
+def load_build_profiles(path: pathlib.Path = BUILD_PROFILES_PATH) -> dict[str, tuple[str, list[ProfileStep]]]:
+    """Parses config/build_profiles.json into {name: (description, steps)}."""
+    if not path.is_file():
+        raise BuildToolError(f"Build profiles file not found: {path}")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    profiles = raw.get("profiles")
+    if not isinstance(profiles, dict) or not profiles:
+        raise BuildToolError(f"'profiles' in {path.name} must be a non-empty object.")
+    result: dict[str, tuple[str, list[ProfileStep]]] = {}
+    for name, body in profiles.items():
+        steps_raw = body.get("steps") if isinstance(body, dict) else None
+        if not isinstance(steps_raw, list) or not steps_raw:
+            raise BuildToolError(f"Profile '{name}' must define a non-empty 'steps' array.")
+        steps: list[ProfileStep] = []
+        for idx, step in enumerate(steps_raw):
+            if not isinstance(step, dict):
+                raise BuildToolError(f"Profile '{name}' step {idx} must be an object.")
+            unknown = set(step) - PROFILE_STEP_KEYS
+            if unknown:
+                raise BuildToolError(f"Profile '{name}' step {idx} has unknown keys: {sorted(unknown)}")
+            target = str(step.get("target", "")).strip().lower()
+            if target == "host":
+                target = default_host_target()
+            if target not in TARGET_SPECS:
+                raise BuildToolError(f"Profile '{name}' step {idx} has unknown target '{target}'.")
+            config = str(step.get("config", "release")).strip().lower()
+            if config not in ("debug", "release"):
+                raise BuildToolError(f"Profile '{name}' step {idx} config must be 'debug' or 'release'.")
+            single_file = bool(step.get("single_file", False))
+            if single_file and target != "wasm":
+                raise BuildToolError(f"Profile '{name}' step {idx}: single_file requires target 'wasm'.")
+            steps.append(
+                ProfileStep(
+                    target=target,
+                    config=config,
+                    test=bool(step.get("test", False)),
+                    smoke=bool(step.get("smoke", False)),
+                    package=bool(step.get("package", False)),
+                    single_file=single_file,
+                )
+            )
+        result[name] = (str(body.get("description", "")), steps)
+    return result
+
+
+def run_build_profile(info: ProjectInfo, name: str, path: pathlib.Path = BUILD_PROFILES_PATH) -> int:
+    profiles = load_build_profiles(path)
+    if name not in profiles:
+        raise BuildToolError(f"Unknown build profile '{name}'. Available: {', '.join(sorted(profiles))}")
+    _, steps = profiles[name]
+    built = 0
+    for step in steps:
+        incompat = check_target_host_compatibility(step.target)
+        if incompat is not None:
+            print(f"[build.py] Profile '{name}': skipping {step.target}-{step.config}: {incompat}")
+            continue
+        build_single_target(
+            info=info,
+            target=step.target,
+            config=step.config,
+            run_tests=step.test,
+            run_smoke=step.smoke,
+            do_package=step.package,
+            private_bundle=None,
+            single_file=step.single_file,
+        )
+        built += 1
+    if built == 0:
+        raise BuildToolError(f"Profile '{name}' has no steps buildable on this host.")
+    return 0
+
+
+def cmd_profiles(_args: argparse.Namespace) -> int:
+    for name, (desc, steps) in load_build_profiles().items():
+        print(f"{name:<10} {desc}")
+        for step in steps:
+            flags = [k for k in ("test", "smoke", "package", "single_file") if getattr(step, k)]
+            print(f"           - {step.target}-{step.config}" + (f" [{', '.join(flags)}]" if flags else ""))
+    return 0
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     if args.private_bundle and args.package:
         raise BuildToolError(
@@ -1077,6 +1170,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         )
     info = load_project_info()
     sync_markdown_files(info, check_only=False)
+    if args.profile:
+        if args.private_bundle:
+            raise BuildToolError("--profile cannot be combined with --private-bundle.")
+        return run_build_profile(info, args.profile)
     is_all = args.target.strip().lower() == "all"
     targets = resolve_targets(args.target)
     if args.single_file and not is_all and any(t != "wasm" for t in targets):
@@ -1182,7 +1279,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     handler = functools.partial(WasmRequestHandler, directory=str(site_dir))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
-    entry_page = "smashset.html" if args.single_file else "index.html"
+    entry_page = "index.html"
     print(f"[build.py] Serving {site_dir} at http://127.0.0.1:{args.port}/{entry_page}")
     print("[build.py] Press Ctrl+C to stop.")
     try:
@@ -1426,7 +1523,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="For wasm only: bundle WASM/JS/CSS into a single offline HTML file (-sSINGLE_FILE=1).",
     )
+    p_build.add_argument(
+        "--profile",
+        help="Run a named step list from config/build_profiles.json (overrides -t/-c/--test/--package).",
+    )
     p_build.set_defaults(func=cmd_build)
+
+    p_profiles = sub.add_parser("profiles", help="List build profiles defined in config/build_profiles.json.")
+    p_profiles.set_defaults(func=cmd_profiles)
 
     p_serve = sub.add_parser("serve", help="Serve a staged WASM web build over local HTTP.")
     p_serve.add_argument("-c", "--config", choices=["debug", "release"], default="release", help="WASM build config.")

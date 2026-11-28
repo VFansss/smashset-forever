@@ -67,7 +67,7 @@ For quick local double-click testing via `file://` without running an HTTP serve
 
 ```powershell
 py build.py build -t wasm -c release --single-file
-# Output: build\wasm-release-singlefile\site\smashset.html
+# Output: build\wasm-release-singlefile\site\index.html
 ```
 
 Standard HTTP mode (`py build.py serve`) remains recommended for normal play and hosting because `IndexedDB` persistence (`IDBFS`) and streaming `.wasm` compilation are most reliable under `http://` / `https://` origins.

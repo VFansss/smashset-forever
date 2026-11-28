@@ -1,0 +1,39 @@
+{
+  "$comment": "Named build profiles for `py build.py build --profile <name>`. Each step maps to one build_single_target() call. Steps whose target cannot be built on the current host are skipped with a notice.",
+  "profiles": {
+    "dev": {
+      "description": "Local everyday loop: host debug build + unit tests.",
+      "steps": [
+        { "target": "host", "config": "debug", "test": true }
+      ]
+    },
+    "dev-web": {
+      "description": "Local browser iteration: multi-file WASM release (serve with `py build.py serve`).",
+      "steps": [
+        { "target": "wasm", "config": "release" }
+      ]
+    },
+    "ci-test": {
+      "description": "CI gate on every push/PR: host release build + unit tests.",
+      "steps": [
+        { "target": "host", "config": "release", "test": true }
+      ]
+    },
+    "ci-web": {
+      "description": "CI GitHub Pages deploy: multi-file WASM release only (no debug, no single-file).",
+      "steps": [
+        { "target": "wasm", "config": "release" }
+      ]
+    },
+    "release": {
+      "description": "Tagged release: asset-free packages for every target buildable on this host.",
+      "steps": [
+        { "target": "win", "config": "release", "test": true, "package": true },
+        { "target": "linux", "config": "release", "test": true, "package": true },
+        { "target": "macos", "config": "release", "test": true, "package": true },
+        { "target": "wasm", "config": "release", "package": true },
+        { "target": "wasm", "config": "release", "single_file": true, "package": true }
+      ]
+    }
+  }
+}

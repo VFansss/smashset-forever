@@ -16,6 +16,31 @@ if str(REPO_ROOT) not in sys.path:
 import build as build_tool  # noqa: E402
 
 
+class BuildProfileTests(unittest.TestCase):
+    def test_repository_profiles_parse(self) -> None:
+        profiles = build_tool.load_build_profiles()
+        for required in ("dev", "ci-test", "ci-web", "release"):
+            self.assertIn(required, profiles)
+        _, web_steps = profiles["ci-web"]
+        self.assertEqual(
+            [(s.target, s.config, s.single_file) for s in web_steps], [("wasm", "release", False)]
+        )
+
+    def test_invalid_profiles_rejected(self) -> None:
+        bad_cases = [
+            '{"profiles": {}}',
+            '{"profiles": {"x": {"steps": [{"target": "amiga"}]}}}',
+            '{"profiles": {"x": {"steps": [{"target": "win", "single_file": true}]}}}',
+            '{"profiles": {"x": {"steps": [{"target": "win", "typo": true}]}}}',
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "profiles.json"
+            for text in bad_cases:
+                path.write_text(text, encoding="utf-8")
+                with self.assertRaises(build_tool.BuildToolError, msg=text):
+                    build_tool.load_build_profiles(path)
+
+
 class BuildToolTests(unittest.TestCase):
     def test_semver_bump_and_validation(self) -> None:
         self.assertEqual(build_tool.bump_semver("0.1.0", "patch"), "0.1.1")
@@ -263,12 +288,12 @@ class BuildToolTests(unittest.TestCase):
                 root=root,
                 single_file=True,
             )
-            html = (sf_site / "smashset.html").read_text(encoding="utf-8")
+            html = (sf_site / "index.html").read_text(encoding="utf-8")
             self.assertNotIn('<script src="./smashset.js">', html)
             self.assertNotIn('<link rel="stylesheet"', html)
             self.assertIn("window.SMASHSET_PROJECT_INFO =", html)
             self.assertIn("<\\/script>", html)
-            self.assertEqual(sorted(p.name for p in sf_site.iterdir()), ["index.html", "smashset.html"])
+            self.assertEqual(sorted(p.name for p in sf_site.iterdir()), ["index.html"])
 
             pkg_zip = build_tool.package_public_release(
                 info=info,
@@ -281,7 +306,7 @@ class BuildToolTests(unittest.TestCase):
             with zipfile.ZipFile(pkg_zip, "r") as zf:
                 self.assertEqual(
                     sorted(zf.namelist()),
-                    ["ASSETS.md", "LICENSE", "README.md", "THIRD_PARTY_LICENSES.md", "index.html", "smashset.html"],
+                    ["ASSETS.md", "LICENSE", "README.md", "THIRD_PARTY_LICENSES.md", "index.html"],
                 )
 
     def test_interactive_menu_wasm_single_file_and_serve(self) -> None:

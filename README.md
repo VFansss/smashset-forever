@@ -86,6 +86,9 @@ py build.py build -t win -c release --test --smoke --package
 py build.py build -t wasm -c release
 py build.py serve -c release --port 8080
 
+# Run a named build profile from config/build_profiles.json (list them with `py build.py profiles`):
+py build.py build --profile dev
+
 # Or build a standalone offline HTML file (openable directly via file:// without a server):
 py build.py build -t wasm -c release --single-file
 ```
