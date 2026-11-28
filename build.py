@@ -885,6 +885,32 @@ def cmd_bump(args: argparse.Namespace) -> int:
     return 0
 
 
+def check_release_tag(tag: str, info: ProjectInfo) -> str:
+    """Returns the version if `tag` is exactly 'v' + config/project_info.json version, else raises."""
+    tag = tag.strip()
+    if tag.startswith("refs/tags/"):
+        tag = tag[len("refs/tags/"):]
+    if not tag.startswith("v"):
+        raise BuildToolError(f"Release tag '{tag}' must look like vX.Y.Z.")
+    tag_version = tag[1:]
+    parse_semver(tag_version)
+    if tag_version != info.version:
+        raise BuildToolError(
+            f"Release tag '{tag}' does not match config/project_info.json version '{info.version}'. "
+            "Run 'py build.py bump ...', commit, and tag that commit instead."
+        )
+    return tag_version
+
+
+def cmd_check_version(args: argparse.Namespace) -> int:
+    info = load_project_info()
+    version = check_release_tag(args.tag, info)
+    if sync_markdown_files(info, check_only=True):
+        raise BuildToolError("Synced docs are out of date; run 'py build.py sync' and commit before releasing.")
+    print(f"[build.py] Release tag OK: v{version} matches config/project_info.json.")
+    return 0
+
+
 def build_single_target(
     info: ProjectInfo,
     target: str,
@@ -1504,6 +1530,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_bump.add_argument("--set", dest="set_version", help="Explicit version string X.Y.Z.")
     p_bump.add_argument("--no-sync", action="store_true", help="Skip updating markdown docs after bump.")
     p_bump.set_defaults(func=cmd_bump)
+
+    p_check = sub.add_parser(
+        "check-version", help="Fail unless a release tag (vX.Y.Z) matches config/project_info.json."
+    )
+    p_check.add_argument("tag", help="Tag name or ref, e.g. v0.2.0 or refs/tags/v0.2.0.")
+    p_check.set_defaults(func=cmd_check_version)
 
     p_build = sub.add_parser("build", help="Configure and build one or more targets cleanly.")
     p_build.add_argument(

@@ -16,6 +16,16 @@ if str(REPO_ROOT) not in sys.path:
 import build as build_tool  # noqa: E402
 
 
+class ReleaseTagTests(unittest.TestCase):
+    def test_tag_must_match_project_version(self) -> None:
+        info = build_tool.load_project_info()
+        self.assertEqual(build_tool.check_release_tag(f"v{info.version}", info), info.version)
+        self.assertEqual(build_tool.check_release_tag(f"refs/tags/v{info.version}", info), info.version)
+        for bad in (info.version, "v999.0.0", "vfoo", "release-1"):
+            with self.assertRaises(build_tool.BuildToolError, msg=bad):
+                build_tool.check_release_tag(bad, info)
+
+
 class BuildProfileTests(unittest.TestCase):
     def test_repository_profiles_parse(self) -> None:
         profiles = build_tool.load_build_profiles()

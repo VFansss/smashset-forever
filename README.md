@@ -150,6 +150,7 @@ Useful CLI options:
 
 ## Documentation
 
+- [`RELEASING.md`](RELEASING.md) — How to cut a release (version bump, `vX.Y.Z` tag, automatic pipeline)
 - [`AGENTS.md`](AGENTS.md) — Rules, legal/reimplementation policy, branch workflow, and toolchain guide
 - [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) — Complete third-party library inventory, copyright notices, and licenses
 - [`docs/ASSETS.md`](docs/ASSETS.md) — User-supplied assets, archive links, `.zip` loading, and private-build policy
