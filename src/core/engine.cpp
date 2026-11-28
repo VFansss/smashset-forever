@@ -565,8 +565,8 @@ void Engine::render_diagnostic_fallback() noexcept {
 
     if (text_renderer_ != nullptr && !missing_assets_message_.empty()) {
         // Player-facing help panel over the diagnostic pattern: where to put the original game data.
-        framebuffer_.fill_rect(Rect{24, 128, framebuffer_.width() - 48, 224}, Color32{230, 234, 242, 255});
-        framebuffer_.fill_rect(Rect{26, 130, framebuffer_.width() - 52, 220}, Color32{12, 16, 24, 255});
+        framebuffer_.fill_rect(Rect{24, 128, framebuffer_.width() - 48, 240}, Color32{230, 234, 242, 255});
+        framebuffer_.fill_rect(Rect{26, 130, framebuffer_.width() - 52, 236}, Color32{12, 16, 24, 255});
         std::int32_t y = 148;
         for (std::size_t i = 0; i < missing_assets_message_.size(); ++i) {
             const Color32 color = (i == 0U) ? Color32{255, 220, 80, 255} : Color32{230, 234, 242, 255};
