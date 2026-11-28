@@ -686,6 +686,24 @@ TEST_CASE("Title EXIT item quits cleanly and ESC focuses EXIT without quitting")
     CHECK(has_audio_cmd(audio, smashset::AudioCommand::stop_music()));
 }
 
+TEST_CASE("SAVEDATA opens from the title without replacing the EXIT shortcut") {
+    smashset::Engine engine;
+    engine.set_save_data_available(true);
+    engine.init_synthetic(make_synthetic_menu_assets());
+    advance_ticks(engine, smashset::InputState{}, 10);
+
+    tap_key(engine, smashset::dik::kEscape);
+    CHECK(engine.current_cursor() == 5U);
+    CHECK(!engine.quit_requested());
+    tap_key(engine, smashset::dik::kUp);
+    CHECK(engine.current_cursor() == 4U);
+    tap_key(engine, smashset::dik::kReturn);
+    CHECK(engine.current_scene() == smashset::SceneId::Title);
+    CHECK(engine.take_save_data_request());
+    CHECK(!engine.take_save_data_request());
+    CHECK(!engine.quit_requested());
+}
+
 namespace {
 
 class RecordingTextRenderer final : public smashset::ITextRenderer {

@@ -756,7 +756,7 @@
   function refreshSaveSummary() {
     if (!wasmModule || !saveStorageReady) return;
     const summary = wasmModule.ccall("smashset_web_save_summary", "string", [], []);
-    const [modes, items] = summary.split("\n\n");
+    const [modes, items] = summary.trim().split("\n\n");
     writeList(dom.saveModes, modes ? modes.split("\n") : ["Unavailable"]);
     writeList(dom.saveItems, items ? items.split("\n") : ["None yet"]);
   }

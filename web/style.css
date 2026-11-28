@@ -939,6 +939,10 @@ kbd {
 }
 
 @media (max-width: 640px) {
+  .saves {
+    margin-block: 0 24px;
+  }
+
   .memory-card-preview {
     grid-template-columns: 1fr;
   }
