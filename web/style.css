@@ -869,6 +869,58 @@ kbd {
   scroll-margin-top: 16px;
 }
 
+.mobile-android {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mobile-android {
+    display: block;
+  }
+
+  .mobile-android-card {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--panel-line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    text-align: center;
+  }
+
+  .mobile-android-card p {
+    margin: 0;
+    font-weight: 750;
+  }
+
+  .mobile-android-link {
+    min-height: 44px;
+    padding-inline: 16px;
+    border-radius: 999px;
+    background: var(--blue);
+    font-size: 0.84rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .mobile-android-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-block: 10px;
+    color: var(--ink-2);
+    font-size: 0.85rem;
+  }
+
+  .mobile-android-divider::before,
+  .mobile-android-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--panel-line);
+  }
+}
+
 .memory-card-preview {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
