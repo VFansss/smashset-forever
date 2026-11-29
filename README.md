@@ -167,12 +167,14 @@ These tools are not part of the game, but SmashSet Forever owes them a lot:
 
 ### AI-assisted development
 
-The project credits **Claude Opus 5.5** and **Gemini** for work committed before
+The project credits **Gemini** for work committed before
 **27 November 2026 at 21:20 CET**. **Gemini Neon 4** handled orchestration, and
 **Gemini Hydrogen** handled execution.
 
 **OpenAI Sol 6.2** contributed to the development of several features, including
 **Memory Card** audio save transfer.
+
+**Claude Opus 5.5** has also been used for several developments, like the Android app and several other core features.
 
 ---
 
