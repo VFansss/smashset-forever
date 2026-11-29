@@ -1,10 +1,11 @@
 # Save Data & Configuration Specification — SmashSet Forever
 
-This document specifies the binary layout of the original *SmashSet* (`SmashSet.exe`, v2.3) save files under `Save/`, the separate **SmashSet Forever** configuration file (`Save/Forever.dat`), and how Debug Unlock Mode protects user save files.
+This document covers the [original SmashSet save formats](#original-smashset-save-formats)
+and the [save features added by SmashSet Forever](#smashset-forever-additions).
 
 ---
 
-## 1. Original Save Compatibility & Non-Pollution Policy
+## Original SmashSet save formats
 
 > [!IMPORTANT]
 > **Project Goal & Invariant**: **SmashSet Forever** MUST remain **100% read/write compatible** with original *SmashSet* `Save/*.sav` files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, and `Ranking.sav`).
@@ -13,11 +14,7 @@ This document specifies the binary layout of the original *SmashSet* (`SmashSet.
 
 All multi-byte integers in original `.sav` files use **little-endian** byte order.
 
----
-
-## 2. Original Binary Save Files (`Save/*.sav`)
-
-### 2.1 `Save/GameData.sav` — **13 bytes**
+### `Save/GameData.sav` — **13 bytes**
 Verified in `CGameData` constructor (`0x00407cd0`), serializer (`0x00407d70`), and loader (`0x00407e5d`).
 
 | Offset | Size | Type | Field | Default / Notes |
@@ -29,7 +26,7 @@ Verified in `CGameData` constructor (`0x00407cd0`), serializer (`0x00407d70`), a
 
 ---
 
-### 2.2 `Save/KeyConf.sav` — **16 bytes**
+### `Save/KeyConf.sav` — **16 bytes**
 Verified in `CKeyConfig` defaults (`0x0040bc1d`), serializer (`0x0040ba50`), and loader (`0x0040baf8`). Stores raw DirectInput (`DIK_*`) scancodes.
 
 | Offset | Size | Type | Field | Default Scancodes |
@@ -41,7 +38,7 @@ Verified in `CKeyConfig` defaults (`0x0040bc1d`), serializer (`0x0040ba50`), and
 
 ---
 
-### 2.3 `Save/KeyItemSet.sav` — **169 bytes**
+### `Save/KeyItemSet.sav` — **169 bytes**
 Verified in `CKeyItemManager` (`0x004226e0`), serializer (`0x00423e11`), and loader (`0x00424092`).
 
 | Offset | Size | Type | Field | Notes |
@@ -53,9 +50,6 @@ Verified in `CKeyItemManager` (`0x004226e0`), serializer (`0x00423e11`), and loa
 | `0xA0..0xA2` | 3 | `uint8[3]` | `hidden_barrier_found` | One-time stage pickup flags (`0x00422640`) for Barrier spots |
 | `0xA3..0xA5` | 3 | `uint8[3]` | `hidden_recover3_found` | One-time stage pickup flags (`0x00422660`) for Recover3 spots |
 | `0xA6..0xA8` | 3 | `uint8[3]` | `hidden_machinegun_found` | One-time stage pickup flags (`0x00422680`) for MachineGun spots |
-
-> [!NOTE]
-> **Control Difference in SmashSet Forever**: Original `SmashSet.exe` binds hotbar slot assignment inside `CKeyItemScene` (`0x0042454f`) to `F1`–`F8` and number keys `1`–`8`. **SmashSet Forever** binds **only keyboard number keys `1`–`8`** (`DIK_1..DIK_8`) to hotbar slots `0..7`, keeping function keys free for engine shortcuts such as `F2` (live EN/JA language toggle). Both keys persist cleanly to the exact same `equipped_slots[0..7]` array in `KeyItemSet.sav`.
 
 #### Catalog Order (`0..29`)
 
@@ -94,7 +88,7 @@ Verified in `CKeyItemManager` (`0x004226e0`), serializer (`0x00423e11`), and loa
 
 ---
 
-### 2.4 `Save/Ranking.sav` — **180 bytes**
+### `Save/Ranking.sav` — **180 bytes**
 Verified in `0x0040c534` (Save), `0x0040c624` (Load), and `0x0040bff3` (mode record write). Contains **4 consecutive 45-byte records** in mode order:
 
 1. `[0]` `TRIAL` (`0x00..0x2C`)
@@ -115,7 +109,9 @@ Layout of each 45-byte (`0x2D`) entry:
 
 ---
 
-## 3. SmashSet Forever Extension File (`Save/Forever.dat`)
+## SmashSet Forever additions
+
+### Engine settings in `Save/Forever.dat`
 
 All persistent settings introduced by **SmashSet Forever** live exclusively in **`Save/Forever.dat`**, leaving all `.sav` files untouched on disk.
 
@@ -135,7 +131,15 @@ Currently supported keys:
 
 ---
 
-## 4. Debug Unlock Mode (`--debug` / `smashdebug`)
+### Key Item hotbar controls
+
+Original `SmashSet.exe` binds hotbar slot assignment inside `CKeyItemScene` (`0x0042454f`)
+to `F1`–`F8` and number keys `1`–`8`. SmashSet Forever uses number keys `1`–`8`
+(`DIK_1..DIK_8`) for the keyboard binding, keeping function keys free for shortcuts such
+as `F2` for the language toggle. Both games store assignments in `equipped_slots[0..7]`
+in `KeyItemSet.sav`.
+
+### Debug Unlock Mode (`--debug` / `smashdebug`)
 
 For development and playtesting, **SmashSet Forever** includes a one-way in-memory **Debug Unlock Mode**:
 
@@ -150,7 +154,7 @@ For development and playtesting, **SmashSet Forever** includes a one-way in-memo
   - **One-way for the session**: once enabled, debug mode cannot be deactivated until exiting the application.
   - **Disk Save Protection**: while debug mode is active, **all writes to `Save/GameData.sav`, `Save/KeyItemSet.sav`, and `Save/Forever.dat` are suppressed**, ensuring real player save files are never overwritten with unlocked debug state.
 
-## 5. Memory Card audio transfer
+### Memory Card audio transfer
 
 Open **SAVEDATA** on the title screen or **Memory Card** in the web portal before Play.
 Choose **Receive audio** on one device, then **Send audio** on the other. Keep the speaker
@@ -160,6 +164,8 @@ Stop the sender when the receiving device shows the save preview. The receiver c
 signal and shows changes to unlocks, records, and items before asking to overwrite the save.
 Audio transfers preserve the destination's `KeyConf.sav` and `Forever.dat`. The web portal's
 **File** tab can back up or import both.
+
+#### Transfer format
 
 The transfer contains the 362 original bytes of `GameData.sav`, `KeyItemSet.sav`, and
 `Ranking.sav`, in that order. The frame header contains ASCII `SSMC` (4 bytes), version
@@ -179,7 +185,7 @@ gap. The receiver listens for up to 45 seconds per attempt. A restore keeps a pe
 journal until all three files have been replaced, so an interrupted restore can be
 completed when the save next opens.
 
-### Testing the acoustic path
+#### Testing the acoustic path
 
 The [Audio Probe](../web/audio-probe.html) ships at `/audio-probe.html` on the web build.
 It plays the two high-frequency tones repeatedly at low gain and reports each tone
