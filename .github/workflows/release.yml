@@ -154,13 +154,28 @@ jobs:
         run: |
           flags=()
           if [[ "${{ needs.check.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
-          # GitHub's generated notes (merged PRs, new contributors, full changelog) + commits pushed
-          # straight to master since the previous release, grouped by Conventional Commit type.
-          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$RELEASE_TAG" --jq .body > notes.md
-          direct="$(python build.py release-notes "$RELEASE_TAG")"
-          if [[ -n "$direct" ]]; then printf '\n\n%s\n' "$direct" >> notes.md; fi
           shopt -s nullglob
           assets=(packages/*.zip packages/*.apk)
+          downloads="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          {
+            printf '## Which file should I download?\n\n'
+            printf 'Choose the package for your device from **Assets**. The **Source code** archives are for building the game yourself.\n\n'
+            for apk in packages/*-android-universal-release.apk; do
+              printf -- '- **Android (10 or newer):** Download [%s](%s/%s). The universal APK works on supported Android devices, including handhelds. Open it to install, then select your original game ZIP on first launch.\n' "${apk##*/}" "$downloads" "${apk##*/}"
+            done
+            for zip in packages/*-win-release.zip; do
+              printf -- '- **Windows:** Download [%s](%s/%s). Extract it, place your original game ZIP next to `smashset.exe`, and run the executable.\n' "${zip##*/}" "$downloads" "${zip##*/}"
+            done
+            for zip in packages/*-macos-release.zip; do
+              printf -- '- **macOS (beta):** Download and extract [%s](%s/%s). Follow the desktop setup instructions below.\n' "${zip##*/}" "$downloads" "${zip##*/}"
+            done
+            printf '\nThe packages contain the engine. You also need the original **SmashSet v2.3** game ZIP. See [How to Play](https://github.com/%s/blob/%s/README.md#how-to-play) for the original game and setup instructions.\n\n' "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+          } > notes.md
+          # GitHub's generated notes (merged PRs, new contributors, full changelog) + commits pushed
+          # straight to master since the previous release, grouped by Conventional Commit type.
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$RELEASE_TAG" --jq .body >> notes.md
+          direct="$(python build.py release-notes "$RELEASE_TAG")"
+          if [[ -n "$direct" ]]; then printf '\n\n%s\n' "$direct" >> notes.md; fi
           gh release create "$RELEASE_TAG" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
