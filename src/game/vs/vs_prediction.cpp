@@ -8,7 +8,6 @@
 namespace smashset {
 
 namespace {
-constexpr int kBallLookahead = 100;
 constexpr int kItemLookahead = 76;
 }  // namespace
 
@@ -20,13 +19,14 @@ bool vs_ball_can_damage(const Ball& ball, int player) noexcept {
     return ball.owner == 1 - player || ball.owner == 3;
 }
 
-std::optional<VsArrival> predict_vs_ball(const VsSession& match, Ball ball, int player) noexcept {
+std::optional<VsArrival> predict_vs_ball(const VsSession& match, Ball ball, int player,
+                                         int horizon) noexcept {
     if (!vs_velocity_towards_player(ball.vx, player)) {
         return std::nullopt;
     }
     // Follow a single ball over the current field. Interactions that change the field
     // or involve another moving object are picked up on the next observation.
-    for (int tick = 1; tick <= kBallLookahead; ++tick) {
+    for (int tick = 1; tick <= horizon; ++tick) {
         const auto hit = match.trace_tiles(ball.x, ball.y, ball.vx, ball.vy, ball.radius);
         ball.x += ball.vx;
         ball.y += ball.vy;

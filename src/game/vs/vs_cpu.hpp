@@ -37,6 +37,7 @@ private:
     int gun_ready_at_ = 0;
     double form_ = 0.0;
     double next_form_ = 0.0;
+    double tracking_bias_ = 0.0;
     VsCpuIntent intent_;
     bool reverse_input_ = false;
 };

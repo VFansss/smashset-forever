@@ -17,10 +17,16 @@ constexpr double kShotSpeed = 8.5;
 struct Profile {
     double average;
     double variation;
+    int observation_interval;
+    int defense_horizon;
+    double tracking_error;
 };
 
-// Average decision quality and maximum form swing, from Easy to Hard.
-constexpr std::array<Profile, 3> kProfiles{{{0.42, 0.23}, {0.66, 0.15}, {0.88, 0.07}}};
+constexpr std::array<Profile, 3> kProfiles{{
+    {0.37, 0.23, 16, 28, 28.0},
+    {0.54, 0.17, 11, 42, 21.0},
+    {0.88, 0.07, 2, 100, 3.0},
+}};
 
 const PaddleState& paddle(const VsSession& match, int player) noexcept {
     return player == 0 ? match.p1_paddle() : match.p2_paddle();
@@ -31,13 +37,13 @@ struct BallPlan {
     std::optional<VsArrival> attack;
 };
 
-BallPlan forecast_balls(const VsSession& match, int player) noexcept {
+BallPlan forecast_balls(const VsSession& match, int player, int horizon) noexcept {
     BallPlan plan;
     for (const Ball& ball : match.balls()) {
         if (!ball.alive) {
             continue;
         }
-        if (const auto arrival = predict_vs_ball(match, ball, player)) {
+        if (const auto arrival = predict_vs_ball(match, ball, player, horizon)) {
             auto& target = vs_ball_can_damage(ball, player) ? plan.defend : plan.attack;
             if (!target || arrival->ticks < target->ticks) {
                 target = arrival;
@@ -154,21 +160,22 @@ std::optional<GunPlan> plan_gun(const VsSession& match, int player, double skill
 }
 
 VsCpuIntent choose_intent(const VsSession& match, int player, double skill,
-                                 double position_error, bool gun_ready) noexcept {
+                         double position_error, int defense_horizon, bool gun_ready) noexcept {
     const auto& bar = paddle(match, player);
     const auto& opponent = paddle(match, 1 - player);
     const double open_y = opponent.y < kMiddleY ? 105.0 : 27.0;
     const double smash_angle = aim_angle(player, 140.0, open_y - bar.y);
+    const bool blinded = bar.is_gauge_active(GaugeKind::Blind);
     if (bar.serve_timer > 0) {
         return {std::nullopt, smash_angle, false};
     }
 
-    const auto balls = forecast_balls(match, player);
-    const auto guard = bar.is_gauge_active(GaugeKind::Barrier) ? std::nullopt : balls.defend;
+    const auto balls = forecast_balls(match, player, defense_horizon);
+    auto guard = bar.is_gauge_active(GaugeKind::Barrier) ? std::nullopt : balls.defend;
     const bool urgent = guard && guard->ticks <= 22 + 12 * skill;
     const bool can_toggle = !bar.is_gauge_active(GaugeKind::Lock);
 
-    if (bar.is_gauge_active(GaugeKind::MachineGun) && !urgent && gun_ready) {
+    if (!blinded && bar.is_gauge_active(GaugeKind::MachineGun) && !urgent && gun_ready) {
         if (const auto shot = plan_gun(match, player, skill)) {
             if (std::abs(shot->y - bar.y) < 4.0) {
                 if (bar.sight.visible) {
@@ -181,7 +188,7 @@ VsCpuIntent choose_intent(const VsSession& match, int player, double skill,
                 return {shot->y, std::nullopt, false};
             }
         }
-    } else if (match.rule() != VsRule::Survival &&
+    } else if (!blinded && match.rule() != VsRule::Survival &&
                !bar.is_gauge_active(GaugeKind::MachineGun)) {
         const auto contact = guard ? guard : balls.attack;
         if (contact && contact->ticks <= 24 && contact->ticks >= 3 &&
@@ -199,8 +206,13 @@ VsCpuIntent choose_intent(const VsSession& match, int player, double skill,
         return {std::nullopt, std::nullopt, can_toggle};
     }
     const double preferred = guard ? guard->y : (balls.attack ? balls.attack->y : kMiddleY);
-    const double biased_target = preferred + position_error;
-    const double target = (guard && guard->ticks <= 12) || match.items().empty()
+    const double biased_target = (guard || balls.attack || blinded)
+        ? preferred + position_error
+        : preferred;
+    if (guard) {
+        guard->y = biased_target;
+    }
+    const double target = blinded || (guard && guard->ticks <= 12) || match.items().empty()
         ? biased_target
         : choose_position(match, player, biased_target, guard, skill);
     return {std::clamp(target, paddle_min_y(bar), paddle_max_y(bar)), std::nullopt, false};
@@ -215,6 +227,7 @@ void VsCpu::reset(VsDifficulty difficulty, std::uint32_t seed) noexcept {
     next_read_ = 0;
     form_ = static_cast<double>(rng_.next_sym(100)) / 100.0;
     next_form_ = form_;
+    tracking_bias_ = form_;
     intent_ = {};
     reverse_input_ = false;
     gun_burst_ticks_ = 0;
@@ -235,6 +248,9 @@ VsPaddleCommands VsCpu::decide(const VsSession& match, int player) noexcept {
         next_form_ = static_cast<double>(rng_.next_sym(100)) / 100.0;
     }
     form_ += (next_form_ - form_) * 0.008;
+    if (ticks_ % 48 == 0) {
+        tracking_bias_ = static_cast<double>(rng_.next_sym(100)) / 100.0;
+    }
 
     if (ticks_ >= next_read_) {
         const auto profile = kProfiles[static_cast<std::size_t>(difficulty_)];
@@ -243,15 +259,21 @@ VsPaddleCommands VsCpu::decide(const VsSession& match, int player) noexcept {
         const double fatigue = std::clamp((active_ticks - 2400) / 7200.0, 0.0, 1.0) * 0.09;
         const double skill = std::clamp(profile.average + form_ * profile.variation - fatigue,
                                         0.10, 0.97);
-        const int blind_delay = bar.is_gauge_active(GaugeKind::Blind) ? 8 : 0;
-        next_read_ = ticks_ + 2 + static_cast<int>(10.0 * (1.0 - skill)) + blind_delay;
-        const double error = form_ * (1.0 - skill) * 13.0;
+        const bool blinded = bar.is_gauge_active(GaugeKind::Blind);
+        const bool switched = bar.is_gauge_active(GaugeKind::Switch);
+        const int handicap_delay = (blinded ? 20 : 0) + (switched ? 8 : 0);
+        const int horizon = blinded ? 14 : profile.defense_horizon;
+        next_read_ = ticks_ + profile.observation_interval +
+                     static_cast<int>(10.0 * (1.0 - skill)) + handicap_delay;
+        const double error_scale = profile.tracking_error + (blinded ? 18.0 : 0.0) +
+                                   (switched ? 6.0 : 0.0);
+        const double error = tracking_bias_ * error_scale * (1.5 - skill);
         const auto burst_limit = 28 + static_cast<int>(skill * 40.0);
         if (ticks_ >= gun_ready_at_ && gun_burst_ticks_ >= burst_limit) {
             gun_ready_at_ = ticks_ + 12 + static_cast<int>((1.0 - skill) * 24.0);
         }
-        intent_ = choose_intent(match, player, skill, error, ticks_ >= gun_ready_at_);
-        reverse_input_ = bar.is_gauge_active(GaugeKind::Switch);
+        intent_ = choose_intent(match, player, skill, error, horizon, ticks_ >= gun_ready_at_);
+        reverse_input_ = switched;
     }
 
     // Hold the goal until the next observation, but steer towards it every tick.

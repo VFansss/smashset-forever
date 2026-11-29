@@ -353,6 +353,7 @@ void MenuSession::enter_vs_menu(const MenuAssets& assets,
         items.emplace_back(MenuItem{"VS 2P", 0, false});
     }
     items.emplace_back(MenuItem{"VS CPU", 0, false});
+    items.emplace_back(MenuItem{"EXIT", 0, false});
     menu_.configure(320, 240, saved_window_rect_, std::move(items),
                     vs_local_available_ && vs_cpu_ ? 1U : 0U);
     ensure_music(MusicTrack::Select, game_data, audio_out);
@@ -1128,7 +1129,9 @@ void MenuSession::tick_vs_menu(const KeyStateTracker& keys,
     if (opening_escape) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
     }
-    if (res.cancelled || opening_escape) {
+    const bool exit_vs = !setup && res.confirmed_index &&
+                         *res.confirmed_index == (vs_local_available_ ? 2U : 1U);
+    if (res.cancelled || opening_escape || exit_vs) {
         saved_window_rect_ = menu_.current_window_rect();
         if (setup) {
             enter_vs_menu(assets, game_data, audio_out);
@@ -1279,8 +1282,12 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     // Web/Android: BACKSPACE also opens the pause menu / leaves KEY-ITEM (ESC may be kept by the browser).
-    const KeyStateTracker escape_keys =
-        backspace_back_enabled_ ? keys.with_alias(dik::kBackspace, dik::kEscape) : keys;
+    const bool vs_scene = scene_ == SceneId::VsMenu || scene_ == SceneId::VsSetup ||
+                          scene_ == SceneId::VsRule || scene_ == SceneId::VsDifficulty ||
+                          scene_ == SceneId::VsGame;
+    const KeyStateTracker escape_keys = (backspace_back_enabled_ || vs_scene)
+        ? keys.with_alias(dik::kBackspace, dik::kEscape)
+        : keys;
 
     if (scene_ == SceneId::Trial) {
         TrialUpdateResult trial_res;
@@ -1369,7 +1376,7 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     if (scene_ == SceneId::VsMenu || scene_ == SceneId::VsSetup) {
-        tick_vs_menu(keys,
+        tick_vs_menu(escape_keys,
                      key_config,
                      assets,
                      gameplay_assets,
@@ -1382,12 +1389,12 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     if (scene_ == SceneId::VsDifficulty) {
-        const auto res = menu_.tick(keys, key_config, audio_out);
+        const auto res = menu_.tick(escape_keys, key_config, audio_out);
         if (res.confirmed_index) {
             vs_difficulty_ = static_cast<VsDifficulty>(*res.confirmed_index);
         }
         if (res.confirmed_index || res.cancelled ||
-            (!menu_.is_open() && keys.just_pressed(dik::kEscape))) {
+            (!menu_.is_open() && escape_keys.just_pressed(dik::kEscape))) {
             saved_window_rect_ = menu_.current_window_rect();
             enter_vs_setup(game_data, localization, audio_out);
         }
@@ -1395,7 +1402,7 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     if (scene_ == SceneId::VsRule) {
-        tick_vs_rule(keys, key_config, game_data, localization, audio_out);
+        tick_vs_rule(escape_keys, key_config, game_data, localization, audio_out);
         return;
     }
 

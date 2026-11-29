@@ -247,7 +247,14 @@ TEST_CASE("VS can expose CPU only and select a difficulty") {
     REQUIRE(eng.current_scene() == SceneId::VsMenu);
     advance(eng, {}, 10);
     tap(eng, dik::kDown);
-    CHECK(eng.current_cursor() == 0U);
+    CHECK(eng.current_cursor() == 1U);  // EXIT is the only row after VS CPU.
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::Title);
+    advance(eng, {}, 16);
+    tap(eng, dik::kDown);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsMenu);
+    advance(eng, {}, 16);
     tap(eng, dik::kReturn);
     REQUIRE(eng.current_scene() == SceneId::VsSetup);
     advance(eng, {}, 10);
@@ -264,6 +271,56 @@ TEST_CASE("VS can expose CPU only and select a difficulty") {
     tap(eng, dik::kReturn);
     REQUIRE(eng.current_scene() == SceneId::VsGame);
     CHECK(eng.vs_session().has_cpu());
+}
+
+TEST_CASE("VS menu exits through EXIT, Backspace, or controller Back") {
+    using namespace smashset;
+    Engine eng;
+    const auto open_vs = [&] {
+        eng.init_synthetic(make_menu_assets(), default_game_data(), default_ranking_data(),
+                           default_key_config(), 0x5653474DU);
+        advance(eng, {}, 16);
+        tap(eng, dik::kDown);
+        tap(eng, dik::kReturn);
+        REQUIRE(eng.current_scene() == SceneId::VsMenu);
+        advance(eng, {}, 16);
+    };
+    open_vs();
+    tap(eng, dik::kUp);  // Wrap from VS 2P to EXIT.
+    CHECK(eng.current_cursor() == 2U);
+    tap(eng, dik::kReturn);
+    CHECK(eng.current_scene() == SceneId::Title);
+    open_vs();
+    tap(eng, dik::kBackspace);
+    CHECK(eng.current_scene() == SceneId::Title);
+    open_vs();
+    InputState back;
+    back.pads[0].cancel = true;
+    advance(eng, back, 1);
+    CHECK(eng.current_scene() == SceneId::Title);
+}
+
+TEST_CASE("BALLOON keeps the CPU from opening its GUN sight") {
+    using namespace smashset;
+    Engine eng;
+    enter_vs_game_with_rule(eng, VsRule::Gun, true);
+    advance(eng, {}, 190);
+    auto& gun = eng.mutable_vs_session();
+    auto& cpu = gun.mutable_p2_paddle();
+    cpu.y = 54.0;
+    cpu.vy = 0.0;
+    cpu.sight.visible = false;
+    cpu.gauges[static_cast<std::size_t>(GaugeKind::Blind)].remaining = 120;
+    gun.mutable_balls()[0].alive = false;
+    auto& ball = gun.mutable_balls()[1];
+    ball.x = 55.0;
+    ball.y = 54.0;
+    ball.vx = 0.5;
+    ball.vy = 0.0;
+    for (int i = 0; i < 36; ++i) {
+        advance(eng, {}, 1);
+        CHECK(!cpu.sight.visible);
+    }
 }
 
 TEST_CASE("VsMenu, VsRule cursor persistence, and NORMAL / SPEED / GUN / SURVIVAL / PANIC mechanics") {
