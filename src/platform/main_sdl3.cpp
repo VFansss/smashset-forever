@@ -576,6 +576,7 @@ EM_JS(void, smashset_sync_memory_card, (int reset), {
 
 void close_savedata(AppContext& ctx) {
     ctx.save_audio.cancel();
+    ctx.savedata_reset_at.reset();
     ctx.savedata_open = false;
     if (ctx.engine.game_data().bgm_enabled) {
         ctx.music_player->resume();
@@ -621,9 +622,9 @@ void update_savedata(AppContext& ctx) {
         if (pressed(3)) {
             ctx.savedata_reset_at.reset();
         } else if (pressed(2) && SDL_GetTicks() >= *ctx.savedata_reset_at) {
-            ctx.savedata_reset_at.reset();
             const auto reset = ctx.engine.reset_savegame();
             if (!reset) {
+                ctx.savedata_reset_at.reset();
                 ctx.savedata_notice = reset.error();
             } else {
 #ifdef __EMSCRIPTEN__
@@ -713,7 +714,22 @@ void render_savedata(AppContext& ctx) {
     using AudioState = smashset::platform::SaveModemAudio::State;
     std::vector<std::string> lines{"SAVEDATA", ""};
     const auto state = ctx.save_audio.state();
-    if (state == AudioState::Received) {
+    if (ctx.savedata_reset_at) {
+        lines.emplace_back("DANGER - Reset Savegame");
+        lines.emplace_back("");
+        lines.emplace_back("Erases all progress, unlocks, items, and records.");
+        lines.emplace_back("Keeps key settings and Forever.dat.");
+        lines.emplace_back("");
+        const auto now = SDL_GetTicks();
+        if (ctx.savedata_syncing) {
+            lines.push_back(ctx.savedata_notice);
+        } else if (now < *ctx.savedata_reset_at) {
+            const auto seconds = (*ctx.savedata_reset_at - now + 999) / 1000;
+            lines.emplace_back("Confirm in " + std::to_string(seconds) + "s. Back to cancel.");
+        } else {
+            lines.emplace_back("Press Confirm again to reset. Back to cancel.");
+        }
+    } else if (state == AudioState::Received) {
         lines.emplace_back("Changes to this save:");
         if (ctx.savedata_changes.empty()) {
             lines.emplace_back("No changes to unlocks, records or items.");
@@ -729,6 +745,7 @@ void render_savedata(AppContext& ctx) {
     } else if (state == AudioState::Sending || state == AudioState::Listening) {
         lines.push_back(ctx.save_audio.message());
         if (state == AudioState::Sending) {
+            lines.emplace_back("");
             lines.emplace_back("Near-ultrasonic signal. You may not hear it.");
             lines.emplace_back("Set media volume to maximum. Lower it if it crackles.");
             lines.emplace_back("Bring the speaker close to the receiving microphone.");
@@ -761,21 +778,9 @@ void render_savedata(AppContext& ctx) {
         lines.emplace_back("");
         option(3, "Exit");
         lines.emplace_back("");
-        if (ctx.savedata_reset_at) {
-            lines.emplace_back("Erases all progress, unlocks, items, and records.");
-            lines.emplace_back("Keeps key settings and Forever.dat.");
-            const auto now = SDL_GetTicks();
-            if (now < *ctx.savedata_reset_at) {
-                const auto seconds = (*ctx.savedata_reset_at - now + 999) / 1000;
-                lines.emplace_back("Confirm in " + std::to_string(seconds) + "s. Back to cancel.");
-            } else {
-                lines.emplace_back("Press Confirm again to reset. Back to cancel.");
-            }
-        } else {
-            lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
-            if (ctx.savedata_volume_reminder) {
-                lines.emplace_back("Remember to lower the media volume.");
-            }
+        lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
+        if (ctx.savedata_volume_reminder) {
+            lines.emplace_back("Remember to lower the media volume.");
         }
     }
     ctx.engine.draw_savedata_panel(lines);
@@ -1550,6 +1555,9 @@ EMSCRIPTEN_KEEPALIVE void smashset_web_memory_card_synced(int ok, int reset) {
         if (ok && reset) {
             close_savedata(*g_emscripten_ctx);
             return;
+        }
+        if (reset) {
+            g_emscripten_ctx->savedata_reset_at.reset();
         }
         g_emscripten_ctx->savedata_notice = ok ? "Memory Card restored." :
                                                 "Browser storage failed. Try again.";

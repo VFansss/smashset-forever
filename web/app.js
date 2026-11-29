@@ -781,12 +781,14 @@
     if (!canManageSaves()) return;
     saveBusy = true;
     dom.saveNotice.classList.add("hidden");
+    dom.btnResetSave.hidden = true;
     dom.saveResetConfirm.hidden = false;
     dom.btnConfirmReset.disabled = true;
     const deadline = performance.now() + 15000;
     const updateCountdown = () => {
       const seconds = Math.ceil((deadline - performance.now()) / 1000);
-      dom.saveResetCountdown.textContent = seconds > 0 ? `Confirm in ${seconds}s.` : "Ready to confirm.";
+      dom.saveResetCountdown.textContent = seconds > 0 ?
+        `Confirm in ${seconds}s. Select Cancel to go back.` : "Select Confirm reset to continue, or Cancel.";
       if (seconds <= 0) {
         clearInterval(resetConfirmation.timer);
         dom.btnConfirmReset.disabled = false;
@@ -815,6 +817,7 @@
       showSaveNotice("Could not save the reset: " + error.message, true);
     } finally {
       saveBusy = false;
+      dom.btnResetSave.hidden = false;
       refreshLaunchButtons();
       dom.btnResetSave.focus();
     }
@@ -993,9 +996,13 @@
         current.source.buffer = buffer;
         current.source.loop = true;
         current.source.connect(current.context.destination);
-        showSaveNotice("Sending a near-ultrasonic signal. You may not hear it. " +
-          "Set media volume to maximum. Lower it if it crackles. " +
-          "Bring the speaker close to the receiving microphone. Cancel to stop sending.");
+        showSaveNotice([
+          "Repeating Memory Card signal.", "",
+          "Near-ultrasonic signal. You may not hear it.",
+          "Set media volume to maximum. Lower it if it crackles.",
+          "Bring the speaker close to the receiving microphone.", "",
+          "Select Cancel transfer to stop sending.",
+        ].join("\n"));
         current.source.start();
         current.playing = true;
         return;
@@ -1021,7 +1028,7 @@
           void confirmAudioSave(current);
         } else {
           const status = wasmModule._smashset_web_save_signal_locked()
-            ? "Signal locked. Receiving data…" : "Searching for signal…";
+            ? "Signal locked. Receiving data..." : "Searching for signal...";
           if (dom.micLock.textContent !== status) dom.micLock.textContent = status;
         }
       };
@@ -1054,6 +1061,10 @@
 
   // Saves section tabs (WAI-ARIA tabs pattern: click, Left/Right/Home/End, automatic activation).
   function selectTab(tab, focus = false) {
+    if (resetConfirmation && tab.id !== "tab-reset") {
+      void finishResetSavegame(false);
+      focus = true;
+    }
     for (const t of dom.tabs) {
       const selected = t === tab;
       t.setAttribute("aria-selected", selected ? "true" : "false");

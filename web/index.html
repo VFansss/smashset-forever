@@ -239,12 +239,15 @@
           </div>
         </div>
 
-        <div class="tabs" role="tablist" aria-label="Ways to move your saves">
+        <div class="tabs" role="tablist" aria-label="Manage savedata">
           <button id="tab-sound" class="tab" role="tab" type="button" aria-selected="true" aria-controls="panel-sound">
             <svg class="icon" aria-hidden="true"><use href="#i-sound" /></svg><span>Sound</span>
           </button>
           <button id="tab-file" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-file" tabindex="-1">
             <svg class="icon" aria-hidden="true"><use href="#i-file" /></svg><span>File</span>
+          </button>
+          <button id="tab-reset" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-reset" tabindex="-1">
+            Reset savegame
           </button>
         </div>
 
@@ -290,17 +293,19 @@
           </div>
         </div>
 
-        <div class="save-reset save-col">
-          <h3>DANGER - Reset Savegame</h3>
-          <div class="memory-card-actions">
-            <button id="btn-reset-save" type="button" class="btn-quiet" disabled>Reset savegame</button>
-          </div>
-          <div id="save-reset-confirm" hidden>
-            <p>Erases all progress, unlocks, items, and records. Keeps key settings and <code>Forever.dat</code>.</p>
-            <p id="save-reset-countdown" role="timer"></p>
+        <div id="panel-reset" class="tab-panel" role="tabpanel" aria-labelledby="tab-reset" tabindex="0" hidden>
+          <div class="save-col">
+            <h3>DANGER - Reset Savegame</h3>
+            <p>Erases all progress, unlocks, items, and records.<br />Keeps key settings and <code>Forever.dat</code>.</p>
             <div class="memory-card-actions">
-              <button id="btn-cancel-reset" type="button" class="btn-quiet">Cancel</button>
-              <button id="btn-confirm-reset" type="button" class="btn-blue" disabled>Confirm reset</button>
+              <button id="btn-reset-save" type="button" class="btn-quiet" disabled>Reset savegame</button>
+            </div>
+            <div id="save-reset-confirm" hidden>
+              <p id="save-reset-countdown" role="timer"></p>
+              <div class="memory-card-actions">
+                <button id="btn-cancel-reset" type="button" class="btn-quiet">Cancel</button>
+                <button id="btn-confirm-reset" type="button" class="btn-blue" disabled>Confirm reset</button>
+              </div>
             </div>
           </div>
         </div>
