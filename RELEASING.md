@@ -31,7 +31,7 @@ itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 | :--- | :--- | :--- |
 | Push / PR on any branch | CI (`ci-test` profile) | Release build + unit tests. Nothing published. |
 | Push to `master` | CI, then Deploy Web | When CI is green, Deploy Web publishes the site CI already built to GitHub Pages (**by design**: the web version is always cutting edge, desktop releases follow tags). Redeploy by hand: Actions -> Deploy Web -> Run workflow. |
-| Push of a tag `vX.Y.Z` | Release (`release` + `release-android` profiles) | GitHub Release with asset-free desktop packages: Windows zip (required); macOS best-effort until verified; Linux disabled while in alpha (commented out in `release.yml`); the signed Android APK when the signing secrets are set (see below). The web build is never released; it lives on GitHub Pages. |
+| Push of a tag `vX.Y.Z` | Release (`release` + `release-android` profiles) | GitHub Release with asset-free desktop packages: Windows zip (required); macOS best-effort until verified; Linux disabled while in alpha (commented out in `release.yml`); the signed universal Android APK (required; needs the signing secrets, see below). The web build is never released; it lives on GitHub Pages. |
 | Push of a tag `vX.Y.Z-rc.N`, or any `v*` tag on a commit not on `master` (e.g. a `dev` branch) | Release | Same packages, published as a GitHub **pre-release** (preview). |
 
 Debug builds and the offline single-file HTML are **local-only** (`py build.py build -t wasm -c release --single-file`):
@@ -64,8 +64,9 @@ gh secret set SMASHSET_ANDROID_KEY_ALIAS --repo VFansss/smashset-forever --body 
 gh secret set SMASHSET_ANDROID_KEY_PASSWORD --repo VFansss/smashset-forever        # prompts for the value
 ```
 
-Without them the release is still published, without an APK (the workflow logs a warning). Local signed builds
-use the same names as environment variables; see [`android/README.md`](android/README.md#release-signing).
+The APK (`smashset-forever-X.Y.Z-android-universal-release.apk`) is a **required** release asset, like the
+Windows zip: without the secrets the Android job fails and nothing is published. Local signed builds use the
+same names as environment variables; see [`android/README.md`](android/README.md#release-signing).
 
 ## Version label shown in the game
 

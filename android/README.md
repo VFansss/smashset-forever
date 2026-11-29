@@ -162,5 +162,5 @@ certificate SHA-256 must be the same for every release.
 **CI.** The tag-driven release workflow uses the repository secrets `SMASHSET_ANDROID_KEYSTORE_BASE64` (the
 keystore file, base64-encoded), `SMASHSET_ANDROID_KEYSTORE_PASSWORD`, `SMASHSET_ANDROID_KEY_ALIAS` and
 `SMASHSET_ANDROID_KEY_PASSWORD` (see [`RELEASING.md`](../RELEASING.md#android-signing-secrets)). It decodes the
-keystore into a temporary file for the build and deletes it afterwards. Until the secrets exist, releases are
-published without an APK.
+keystore into a temporary file for the build and deletes it afterwards. The universal APK is a required release
+asset (`smashset-forever-X.Y.Z-android-universal-release.apk`): without the secrets no release is published.

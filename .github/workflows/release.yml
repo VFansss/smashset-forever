@@ -83,7 +83,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Build Android
+    name: Build Android (universal APK)
     needs: check
     runs-on: ubuntu-24.04
     steps:
@@ -91,23 +91,19 @@ jobs:
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: ./.github/actions/setup-android
-      # The release key lives only in repository secrets (see android/README.md). Without them the release
-      # is published without an APK instead of shipping one that could never be updated.
+      # The release key lives only in repository secrets (see RELEASING.md). Every release ships the APK, so
+      # missing secrets fail the job (and the release) instead of publishing an APK that could never be updated.
       - name: Release signing key
-        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.SMASHSET_ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [[ -z "$KEYSTORE_BASE64" ]]; then
-            echo "::warning::Android signing secrets are not set: this release has no APK (see android/README.md)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::Android signing secrets are not set (see RELEASING.md, Android signing secrets)."
+            exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "SMASHSET_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-      - name: Signed release APK (profile release-android)
-        if: steps.signing.outputs.enabled == 'true'
+      - name: Signed universal release APK + Android lint (profile release-android)
         env:
           SMASHSET_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SMASHSET_ANDROID_KEYSTORE_PASSWORD }}
           SMASHSET_ANDROID_KEY_ALIAS: ${{ secrets.SMASHSET_ANDROID_KEY_ALIAS }}
@@ -116,17 +112,18 @@ jobs:
       - name: Remove the decoded key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
+      - uses: ./.github/actions/finish-build
       - uses: actions/upload-artifact@v4
-        if: steps.signing.outputs.enabled == 'true'
         with:
           name: packages-Android
-          path: dist/${{ needs.check.outputs.version }}/*.apk
+          path: dist/${{ needs.check.outputs.version }}/*-android-universal-release.apk
           if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
     needs: [check, build, android]
-    # Publish even if experimental jobs (Linux, macOS) or Android failed; required packages are checked below.
+    # Publish even if experimental jobs (Linux, macOS) failed; the required packages (Windows, Android) are
+    # checked below, so a failed required job stops the release.
     if: ${{ !cancelled() && needs.check.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
@@ -143,12 +140,14 @@ jobs:
           pattern: packages-*
           path: packages
           merge-multiple: true
-      - name: Require the Windows package
+      - name: Require the Windows and Android packages
         run: |
           ls -l packages
           for kind in win-release; do
             ls packages/*-"$kind".zip >/dev/null 2>&1 || { echo "::error::Missing $kind package"; exit 1; }
           done
+          ls packages/*-android-universal-release.apk >/dev/null 2>&1 \
+            || { echo "::error::Missing android-universal-release APK"; exit 1; }
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}

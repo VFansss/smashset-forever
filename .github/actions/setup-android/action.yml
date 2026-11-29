@@ -1,5 +1,5 @@
 name: Setup SmashSet Forever Android build
-description: Python, JDK 21 and a cached Gradle for the Android build in android/. The runner's preinstalled Android SDK is used (ANDROID_HOME); the Android Gradle Plugin installs the pinned NDK, CMake and platform from android/app/build.gradle.kts on first use.
+description: Python, JDK 21, a cached Gradle, ccache for the NDK compiler and the shared dependency-source cache, for the Android build in android/. The runner's preinstalled Android SDK is used (ANDROID_HOME); the Android Gradle Plugin installs the pinned NDK, CMake and platform from android/app/build.gradle.kts on first use. Pair with ./.github/actions/finish-build at the end of the job.
 
 runs:
   using: composite
@@ -18,7 +18,7 @@ runs:
       shell: bash
       run: echo "SMASHSET_ANDROID_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
-    # Caches the Gradle distribution and dependencies, keyed on the wrapper and build scripts.
+    # Gradle distribution, dependencies and build cache, keyed on the wrapper and build scripts.
     - uses: gradle/actions/setup-gradle@v4
       with:
         build-root-directory: android
@@ -28,3 +28,40 @@ runs:
       run: |
         echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
         test -n "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+
+    # --- Native build caches (saved by ./.github/actions/finish-build) --------------------------------
+    # ccache: the Android Gradle Plugin runs CMake with the job's environment, so the *_COMPILER_LAUNCHER
+    # variables put the NDK clang behind ccache, for every ABI. Separate "android" cache line.
+    - name: Install ccache
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache
+
+    - name: Configure ccache
+      shell: bash
+      run: |
+        echo "SMASHSET_CACHE_FLAVOUR=android" >> "$GITHUB_ENV"
+        echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+        echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+        echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+        echo "CCACHE_MAXSIZE=600M" >> "$GITHUB_ENV"
+        echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+        echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+
+    - name: Restore ccache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ runner.os }}-android-${{ github.sha }}
+        restore-keys: ccache-${{ runner.os }}-android-
+
+    # Dependency sources (SDL3, TinySoundFont), shared with the other jobs: with SMASHSET_DEPS_SRC_DIR set,
+    # CMakeLists.txt uses them instead of cloning SDL3 once per ABI.
+    - name: Point CMake at cached dependency sources
+      shell: bash
+      run: echo "SMASHSET_DEPS_SRC_DIR=$RUNNER_TEMP/deps-src" >> "$GITHUB_ENV"
+
+    - name: Restore dependency sources
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/deps-src
+        key: deps-src-${{ hashFiles('CMakeLists.txt') }}

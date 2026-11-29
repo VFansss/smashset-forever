@@ -64,6 +64,7 @@ jobs:
       - uses: ./.github/actions/setup-android
       - name: Debug APK + Android lint (profile ci-android)
         run: python build.py build --profile ci-android
+      - uses: ./.github/actions/finish-build
       # Installable debug build for 64-bit ARM phones and handhelds, handy for testing a branch.
       - uses: actions/upload-artifact@v4
         with:

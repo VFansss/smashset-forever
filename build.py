@@ -933,7 +933,8 @@ def package_public_release(
                 + "."
             )
         assert_apk_is_asset_free(apk)
-        apk_out = root / "dist" / info.version / f"{info.slug}-{info.version}-android-{config}.apk"
+        # Named like the other packages (<slug>-<version>-<target>-<config>), the target saying it runs on every ABI.
+        apk_out = root / "dist" / info.version / f"{info.slug}-{info.version}-android-universal-{config}.apk"
         apk_out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(apk, apk_out)
         shutil.rmtree(dist_dir, ignore_errors=True)

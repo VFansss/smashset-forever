@@ -495,7 +495,7 @@ class AndroidBuildToolTests(unittest.TestCase):
             signing = {name: "x" for name in build_tool.ANDROID_SIGNING_ENV}
             with mock.patch.dict("os.environ", signing, clear=True):
                 out = build_tool.package_public_release(info, "android", "release", bin_dir, root=root)
-            self.assertEqual(out.name, f"{info.slug}-{info.version}-android-release.apk")
+            self.assertEqual(out.name, f"{info.slug}-{info.version}-android-universal-release.apk")
             self.assertTrue(out.is_file())
 
             for bad in ("assets/Data/BMP/Palette", "assets/SmashSet.zip", "assets/Title.mid"):
