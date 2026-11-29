@@ -186,6 +186,11 @@ public:
         return session_.message_log();
     }
 
+    /// Icon of the Key Item equipped in hotbar slot `slot` (0-7), as the TRIAL hotbar shows it (the
+    /// used-up variant once a TRIAL run has no charges left), or nullptr for an empty slot. Used by
+    /// hosts that draw their own slot previews (Android touch controls).
+    [[nodiscard]] const BmpImage* key_item_slot_icon(std::size_t slot) const noexcept;
+
     [[nodiscard]] std::vector<AudioCommand> take_audio_commands();
 
     [[nodiscard]] std::optional<std::filesystem::path> resolve_asset(

@@ -43,7 +43,8 @@ struct PlayerPadInput {
     bool lang_toggle = false;  // BACK / Select (Live EN/JA toggle, equivalent to F2)
 
     // Direct Key Item chords (Android layout and touch controls): while one group is held, the next
-    // direction press uses that group's slot (Up/Right/Down/Left = 1-4 or 5-8) instead of moving.
+    // direction press uses that group's slot (Down/Right/Up/Left = 1-4 or 5-8, counterclockwise from
+    // the bottom) instead of moving.
     bool item_group_low = false;   // X: slots 1-4
     bool item_group_high = false;  // Y: slots 5-8
     /// True when this pad picks Key Items with the chords above (no LB/RB hotbar cursor).

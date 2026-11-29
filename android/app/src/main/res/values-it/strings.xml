@@ -1,17 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="onboarding_title">I file del gioco</string>
-    <string name="onboarding_body">SmashSet Forever ha bisogno della tua copia del gioco originale (SmashSet ver.2.3, freeware giapponese del 2000–2003). Scarica lo .zip originale e poi sceglilo qui sotto. Viene copiato solo dentro l\'app, nulla viene caricato online.</string>
-    <string name="onboarding_pick">Scegli lo .zip del gioco</string>
-    <string name="onboarding_play">Gioca</string>
-    <string name="onboarding_links_title">Dove trovare il gioco originale</string>
-    <string name="onboarding_current">File del gioco pronti: %1$s</string>
-    <string name="onboarding_copying">Copia dei file del gioco…</string>
-    <string name="onboarding_invalid">Questo file non è il gioco SmashSet: nello .zip manca Data/BMP/Palette.</string>
-    <string name="onboarding_error">Impossibile leggere il file: %1$s</string>
-    <string name="onboarding_no_browser">Nessuna app può aprire questo link.</string>
-    <string name="onboarding_legal">Progetto open source indipendente e non ufficiale (AGPL-3.0). Non affiliato con l\'autore originale; nessun file del gioco originale è incluso.</string>
-    <string name="onboarding_version">Versione %1$s</string>
+    <string name="launcher_tagline">Lo spacca-blocchi freeware del 2000–2003, ricostruito open source</string>
+
+    <string name="step_get_title">Procurati il gioco</string>
+    <string name="step_get_body">L\'originale è gratuito. Scarica SmashSet v2.3 come zip:</string>
+    <string name="step_choose_title">Sceglilo</string>
+    <string name="step_choose_button">Scegli SmashSet.zip</string>
+    <string name="step_choose_hint">Nessun file scelto. Va bene qualsiasi nome, es. smash23.zip.</string>
+    <string name="step_play_title">Gioca</string>
+    <string name="input_hint">Comandi touch ai lati dell\'immagine, oppure un controller.</string>
+
+    <string name="play">Gioca</string>
+    <string name="play_again">Gioca ancora</string>
+    <string name="ready_archive">File del gioco: %1$s</string>
+    <string name="change_files">Cambia i file del gioco</string>
+    <string name="exit_title">Grazie per aver giocato</string>
+    <string name="exit_body">Il gioco si è chiuso e i tuoi progressi sono salvati.</string>
+
+    <string name="copying">Copia dei file del gioco…</string>
+    <string name="invalid_zip">Questo file non è il gioco SmashSet: nello .zip manca Data/BMP/Palette.</string>
+    <string name="read_error">Impossibile leggere il file: %1$s</string>
+    <string name="no_browser">Nessuna app può aprire questo link.</string>
+    <string name="privacy">Lo zip viene aperto dentro l\'app e non viene mai caricato online. File del gioco e salvataggi restano su questo dispositivo.</string>
+    <string name="legal">Progetto open source indipendente e non ufficiale (AGPL-3.0). Non affiliato con l\'autore originale; nessun file del gioco originale è incluso.</string>
+    <string name="version">Versione %1$s</string>
+
     <string name="shortcut_change_files_short">File del gioco</string>
     <string name="shortcut_change_files_long">Cambia i file del gioco</string>
 </resources>

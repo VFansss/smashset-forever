@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "core/asset_locator.hpp"
@@ -104,8 +105,42 @@ struct AppContext {
     // shown again on the next touch.
     smashset::TouchControls touch;
     bool touch_visible = true;
+    // Key Item icons for the touch radial, uploaded once per original image.
+    std::vector<std::pair<const smashset::BmpImage*, SDL_Texture*>> icon_textures;
 #endif
 };
+
+#ifdef __ANDROID__
+/// SDL texture for an original Key Item icon (black is the transparent colour key, as in the game).
+[[nodiscard]] SDL_Texture* icon_texture(AppContext& ctx, const smashset::BmpImage* image) {
+    if (image == nullptr || image->width <= 0 || image->height <= 0) {
+        return nullptr;
+    }
+    for (const auto& [source, texture] : ctx.icon_textures) {
+        if (source == image) {
+            return texture;
+        }
+    }
+    std::vector<smashset::Color32> pixels(image->pixels);
+    for (auto& px : pixels) {
+        if (px.r == 0 && px.g == 0 && px.b == 0) {
+            px.a = 0;
+        }
+    }
+    SDL_Texture* texture = SDL_CreateTexture(
+        ctx.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, image->width, image->height);
+    if (texture != nullptr) {
+        SDL_UpdateTexture(texture,
+                          nullptr,
+                          pixels.data(),
+                          image->width * static_cast<int>(sizeof(smashset::Color32)));
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    }
+    ctx.icon_textures.emplace_back(image, texture);
+    return texture;
+}
+#endif
 
 #ifdef __EMSCRIPTEN__
 AppContext* g_emscripten_ctx = nullptr;
@@ -606,6 +641,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     // Keep the system Back button/gesture inside the game (mapped to ESC) instead of closing the activity.
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    // The game activity is started again in the same process (EXIT -> app menu -> Play, or a new game
+    // archive); without this SDL would end the whole process instead.
+    SDL_SetHint(SDL_HINT_ANDROID_ALLOW_RECREATE_ACTIVITY, "1");
 #endif
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init(VIDEO) failed: %s", SDL_GetError());
@@ -953,6 +991,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED: {
+            ctx->touch.set_time_ms(SDL_GetTicks());
             int out_w = 0;
             int out_h = 0;
             SDL_GetRenderOutputSize(ctx->renderer, &out_w, &out_h);
@@ -1019,6 +1058,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
 
     ctx->gamepad_manager.poll(ctx->input.pads);
 #ifdef __ANDROID__
+    ctx->touch.set_time_ms(SDL_GetTicks());
     {
         // The touch controls act as part of P1's pad.
         const smashset::PlayerPadInput t = ctx->touch.pad();
@@ -1099,7 +1139,13 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         }
         ctx->touch.set_layout(w, h, px_per_dp);
         if (ctx->touch_visible) {
-            smashset::platform::render_touch_overlay(ctx->renderer, ctx->touch);
+            smashset::platform::SlotIconTextures icons{};
+            if (ctx->touch.item_radial().has_value()) {
+                for (std::size_t slot = 0; slot < icons.size(); ++slot) {
+                    icons[slot] = icon_texture(*ctx, ctx->engine.key_item_slot_icon(slot));
+                }
+            }
+            smashset::platform::render_touch_overlay(ctx->renderer, ctx->touch, icons);
         }
     }
 #else
@@ -1160,6 +1206,13 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
         std::error_code ec;
         std::filesystem::remove_all(ctx->temp_midi_dir, ec);
     }
+#ifdef __ANDROID__
+    for (const auto& entry : ctx->icon_textures) {
+        if (entry.second != nullptr) {
+            SDL_DestroyTexture(entry.second);
+        }
+    }
+#endif
     if (ctx->texture != nullptr) {
         SDL_DestroyTexture(ctx->texture);
     }

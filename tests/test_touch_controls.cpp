@@ -56,9 +56,12 @@ TEST_CASE("Touch controls: Up/Down and Back/Forward zones, sliding between them"
     CHECK(controls.pad().up);
     CHECK(!controls.pad().item_group_low);
 
+    controls.set_time_ms(5000);
     controls.finger_down(2, kW - 100.0F, kH * 0.9F);  // right bottom = Forward
     controls.finger_down(3, kW - 100.0F, kH * 0.5F);  // right middle = Back
     CHECK(controls.pad().action);
+    CHECK(!controls.pad().cancel);  // Back needs a 1 s hold
+    controls.set_time_ms(6000);
     CHECK(controls.pad().cancel);
     CHECK(controls.pad().up);
 
@@ -94,7 +97,7 @@ TEST_CASE("Touch controls: hold an item button and drag once to pick a slot dire
     controls.finger_move(7, 130.0F, kH * 0.15F + 5.0F);
     CHECK(!controls.pad().right);
 
-    // Drag right: slot 2 direction, latched for the rest of this touch.
+    // Drag right: slot 2 direction (counterclockwise from slot 1 at the bottom), latched.
     controls.finger_move(7, 120.0F + 80.0F, kH * 0.15F + 10.0F);
     pad = controls.pad();
     CHECK(pad.item_group_low);
@@ -108,11 +111,48 @@ TEST_CASE("Touch controls: hold an item button and drag once to pick a slot dire
     CHECK(!controls.pad().item_group_low);
     CHECK(!controls.item_radial().has_value());
 
-    // Right top = items 5-8, drag up = slot 5 direction.
+    // Right top = items 5-8: drag down = slot 5, the first of the group.
     controls.finger_down(8, kW - 120.0F, kH * 0.2F);
-    controls.finger_move(8, kW - 120.0F, kH * 0.2F - 90.0F);
+    controls.finger_move(8, kW - 120.0F, kH * 0.2F + 90.0F);
     pad = controls.pad();
     CHECK(pad.item_group_high);
-    CHECK(pad.up);
+    CHECK(pad.down);
     CHECK(controls.item_radial()->high_group);
+    CHECK(controls.item_radial()->selected == TouchControls::Direction::Down);
+    CHECK(static_cast<int>(TouchControls::Direction::Down) == 0);
+    CHECK(static_cast<int>(TouchControls::Direction::Up) == 2);
+}
+
+TEST_CASE("Touch controls: Back acts only after a 1 second hold and shows its progress") {
+    TouchControls controls = make_controls();
+    const auto back = [&controls]() { return controls.buttons()[4]; };
+    REQUIRE(back().button == TouchControls::Button::Back);
+
+    controls.set_time_ms(10000);
+    controls.finger_down(1, kW - 100.0F, kH * 0.5F);
+    CHECK(back().hold_progress == 0.0F);
+    controls.set_time_ms(10500);
+    CHECK(!controls.pad().cancel);
+    CHECK(back().hold_progress == 0.5F);
+    controls.set_time_ms(11000);
+    CHECK(controls.pad().cancel);
+    CHECK(back().hold_progress == 1.0F);
+
+    // A quick touch (an edge swipe for the system bars) never acts.
+    controls.finger_up(1);
+    controls.finger_down(2, kW - 20.0F, kH * 0.5F);
+    controls.set_time_ms(11300);
+    controls.finger_up(2);
+    CHECK(!controls.pad().cancel);
+
+    // Sliding from Forward onto Back starts the hold from there; other buttons act at once.
+    controls.finger_down(3, kW - 100.0F, kH * 0.9F);
+    CHECK(controls.pad().action);
+    CHECK(controls.buttons()[5].hold_progress == 0.0F);
+    controls.set_time_ms(12000);
+    controls.finger_move(3, kW - 100.0F, kH * 0.5F);
+    controls.set_time_ms(12900);
+    CHECK(!controls.pad().cancel);
+    controls.set_time_ms(13000);
+    CHECK(controls.pad().cancel);
 }

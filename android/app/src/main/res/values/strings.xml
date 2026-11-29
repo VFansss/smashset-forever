@@ -1,18 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">SmashSet Forever</string>
-    <string name="onboarding_title">Your game files</string>
-    <string name="onboarding_body">SmashSet Forever needs your own copy of the original game (SmashSet ver.2.3, Japanese freeware from 2000–2003). Download the original .zip, then choose it below. It is copied into the app only, nothing is uploaded.</string>
-    <string name="onboarding_pick">Choose game .zip</string>
-    <string name="onboarding_play">Play</string>
-    <string name="onboarding_links_title">Where to get the original game</string>
-    <string name="onboarding_current">Game files ready: %1$s</string>
-    <string name="onboarding_copying">Copying the game files…</string>
-    <string name="onboarding_invalid">This file is not the SmashSet game: Data/BMP/Palette was not found in the .zip.</string>
-    <string name="onboarding_error">The file could not be read: %1$s</string>
-    <string name="onboarding_no_browser">No app can open this link.</string>
-    <string name="onboarding_legal">Unofficial, independent open-source project (AGPL-3.0). Not affiliated with the original author; no original game files are included.</string>
-    <string name="onboarding_version">Version %1$s</string>
+    <string name="launcher_tagline">The 2000–2003 freeware block-smasher, rebuilt open source</string>
+
+    <string name="step_get_title">Get the game</string>
+    <string name="step_get_body">The original is free. Download SmashSet v2.3 as a zip:</string>
+    <string name="step_choose_title">Choose it</string>
+    <string name="step_choose_button">Choose SmashSet.zip</string>
+    <string name="step_choose_hint">Nothing selected yet. Any name works, e.g. smash23.zip.</string>
+    <string name="step_play_title">Play</string>
+    <string name="input_hint">Touch controls beside the picture, or a controller.</string>
+
+    <string name="play">Play</string>
+    <string name="play_again">Play again</string>
+    <string name="ready_archive">Game files: %1$s</string>
+    <string name="change_files">Change game files</string>
+    <string name="exit_title">Thanks for playing</string>
+    <string name="exit_body">The game closed and your progress is saved.</string>
+
+    <string name="copying">Copying the game files…</string>
+    <string name="invalid_zip">This file is not the SmashSet game: Data/BMP/Palette was not found in the .zip.</string>
+    <string name="read_error">The file could not be read: %1$s</string>
+    <string name="no_browser">No app can open this link.</string>
+    <string name="privacy">The zip is opened inside the app and never uploaded. Game files and saves stay on this device.</string>
+    <string name="legal">Unofficial, independent open-source project (AGPL-3.0). Not affiliated with the original author; no original game files are included.</string>
+    <string name="version">Version %1$s</string>
+
     <string name="shortcut_change_files_short">Game files</string>
     <string name="shortcut_change_files_long">Change game files</string>
 </resources>

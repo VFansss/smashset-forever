@@ -131,8 +131,9 @@ Useful CLI options:
 - `--soundfont <path.sf2>`: Load a Roland GS/GM SoundFont (`.sf2`) via **TinySoundFont** (also configurable via `SMASHSET_SOUNDFONT`; on WebAssembly, **GeneralUser GS** is fetched and cached automatically in IndexedDB with zero user action).
 
 ### Controls, Gamepads & Debug Overlays
-- **Android**: touch controls in the side bands (▲/▼ move, ▶ forward/aim, ✕ back, hold **1-4** / **5-8** and drag
-  to use a Key Item) or a controller: **B** forward, **A** back, **X** / **Y** + direction for Key Items 1–4 / 5–8.
+- **Android**: touch controls in the side bands (▲/▼ move, ▶ forward/aim, hold ✕ for back, hold **1-4** / **5-8**
+  and drag to use a Key Item: down is 1 / 5, then counterclockwise) or a controller: **B** forward, **A** back,
+  **X** / **Y** + direction for Key Items 1–4 / 5–8. In-game **EXIT** returns to the app menu.
   Full table in [`android/README.md`](android/README.md#controls).
 - **Keyboard** (remappable in `KEY CONF`): `↑` / `↓` move the paddle and menu cursor, `SPACE` toggles the aim sight (move it with `↑` / `↓` while ON), `ENTER` confirms, `ESC` goes back / pauses, `1`–`8` use Key Items, `F2` toggles the UI language. On **Web/Android**, `BACKSPACE` also goes back from `OPTION`, `KEY CONF`, and `KEY-ITEM`, and opens the in-game pause menu (and `OPTION` gets a **Back** row), since browsers may keep `ESC` for leaving fullscreen.
 - **Keyboard-Free 2-Player Gamepad Support**: Plug in up to two controllers via `SdlGamepadManager` (`src/platform/input/sdl_gamepad_manager.cpp`, powered by SDL3's cross-platform Gamepad API for **Windows, Linux, macOS, Browser/WASM, and Android** with hot-plug and automatic focus-loss input clearing):

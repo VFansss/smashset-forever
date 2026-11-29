@@ -16,8 +16,9 @@ Android 10 (API 29) or newer and runs on phones, tablets and Android handhelds (
    lists the download links from `project_info.json`; tapping one opens the browser. The archive is checked
    (`Data/BMP/Palette` at its root or in one top-level folder) and copied into app storage
    (`files/game/SmashSet.zip`). Nothing is extracted or uploaded.
-2. **Later runs** go straight to the game. To pick another archive, long-press the app icon and choose
-   **Change game files**.
+2. **Later runs** go straight to the game. Leaving the game with its own **EXIT** returns to the app menu
+   ("Thanks for playing", **Play again**, **Change game files**). The menu follows the web portal's design
+   (`web/DESIGN.md`). Long-pressing the app icon also offers **Change game files**.
 3. **Saves** use the original formats in app storage (`files/Save/`), are flushed whenever the app goes to the
    background, and are included in Android backup (the game archive is not).
 4. **Not on Android (yet)**: VS mode and `OPTION -> Full Screen` are hidden (the app is always full screen).
@@ -31,13 +32,15 @@ physical controller or keyboard is used and come back on the next touch.
 | :--- | :--- | :--- |
 | Move paddle / menu cursor | Left band: **▲** / **▼** (slide between them) | D-pad / left stick |
 | Forward: confirm, open the aim sight | Right band, bottom: **▶** | **B** |
-| Back: menus back, pause menu | Right band, middle: **✕** (or the system Back) | **A** (or the system Back) |
-| Key Items 1–4 | Left band, top: hold **1-4** and drag Up/Right/Down/Left | Hold **X** + Up/Right/Down/Left |
-| Key Items 5–8 | Right band, top: hold **5-8** and drag Up/Right/Down/Left | Hold **Y** + Up/Right/Down/Left |
+| Back: menus back, pause menu | Right band, middle: hold **✕** for 1 s (it fills up; or the system Back) | **A** (or the system Back) |
+| Key Items 1–4 | Left band, top: hold **1-4** and drag Down/Right/Up/Left | Hold **X** + Down/Right/Up/Left |
+| Key Items 5–8 | Right band, top: hold **5-8** and drag Down/Right/Up/Left | Hold **Y** + Down/Right/Up/Left |
 | Pause / language | — | **START** / **SELECT** |
 
-In KEY-ITEM the same item gestures assign the selected item to slots 1–8. Shoulder buttons and triggers are
-not used yet.
+Slots go counterclockwise from the bottom: Down is the first slot of the group (1 or 5), then Right, Up and
+Left. While an item button is held, the radial shows each slot's equipped Key Item icon. ✕ needs a 1 second
+hold so a swipe from the screen edge (to show the system bars) never triggers it. In KEY-ITEM the same item
+gestures assign the selected item to slots 1–8. Shoulder buttons and triggers are not used yet.
 
 ## Development setup (command line only, no Android Studio)
 

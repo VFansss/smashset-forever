@@ -1,15 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Same palette as the web portal (web/style.css). -->
+<!-- The web portal palette (web/DESIGN.md, "The Pause Screen"). -->
 <resources>
     <color name="ground">#A3A3B0</color>
+    <color name="ground_dot">#9696A4</color>
     <color name="ground_edge">#767682</color>
     <color name="panel">#E6E8EE</color>
     <color name="panel_line">#7E7E8C</color>
+    <color name="pause_frame">#00A6DB</color>
+    <color name="pause_fill">#CDE5EF</color>
     <color name="ink">#14151D</color>
     <color name="ink_2">#2A2B38</color>
     <color name="ink_3">#3A4250</color>
+    <color name="block_pink">#F15EB9</color>
+    <color name="block_pink_hi">#FC7ECD</color>
+    <color name="block_pink_front">#EA51B0</color>
+    <color name="block_pink_side">#BF3C8D</color>
+    <color name="block_green">#55EB8C</color>
+    <color name="block_green_hi">#78F8A8</color>
+    <color name="block_green_front">#43C574</color>
+    <color name="block_green_side">#37A560</color>
+    <color name="block_blue">#5A5AEA</color>
+    <color name="block_blue_hi">#7F80F9</color>
+    <color name="block_blue_front">#5454EC</color>
+    <color name="block_blue_side">#3E3FCB</color>
     <color name="play">#DA1570</color>
     <color name="play_press">#A10E51</color>
+    <color name="play_tint">#FBE3EE</color>
+    <color name="play_ink">#A8104F</color>
     <color name="action">#0E74C6</color>
     <color name="action_press">#095997</color>
     <color name="ok_ink">#17663F</color>

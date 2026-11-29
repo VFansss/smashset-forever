@@ -407,16 +407,17 @@ void Engine::apply_gamepad_inputs(const InputState& input,
     apply_axes_and_action(p1, key_config_.p1);
     apply_axes_and_action(p2, key_config_.p2);
 
-    // Item chords press the slot's number key once (Up/Right/Down/Left = 1-4 with X, 5-8 with Y), which
-    // uses the item in TRIAL and assigns the selected item in KEY-ITEM, exactly like keys 1-8.
+    // Item chords press the slot's number key once (Down/Right/Up/Left, counterclockwise from the bottom,
+    // = 1-4 with X and 5-8 with Y), which uses the item in TRIAL and assigns the selected item in KEY-ITEM,
+    // exactly like keys 1-8.
     const auto apply_item_chord = [&](const PlayerPadInput& pad, const PlayerPadInput& prev) {
         if (pad.item_group_low == pad.item_group_high) {
             return;  // none held, or both (ambiguous)
         }
         const std::size_t base = pad.item_group_low ? 0U : 4U;
-        const std::array<bool, 4> pressed{rising(pad.up, prev.up),
+        const std::array<bool, 4> pressed{rising(pad.down, prev.down),
                                           rising(pad.right, prev.right),
-                                          rising(pad.down, prev.down),
+                                          rising(pad.up, prev.up),
                                           rising(pad.left, prev.left)};
         for (std::size_t dir = 0; dir < pressed.size(); ++dir) {
             if (pressed[dir]) {
@@ -541,6 +542,23 @@ void Engine::tick(const InputState& input) {
         gameplay_assets_ = load_gameplay_assets(*asset_source_);
     }
     flush_save_requests(save_requests);
+}
+
+const BmpImage* Engine::key_item_slot_icon(std::size_t slot) const noexcept {
+    if (slot >= kKeyItemSlotCount) {
+        return nullptr;
+    }
+    const std::int32_t item = key_item_set_.equipped_slots[slot];
+    if (item < 0 || static_cast<std::size_t>(item) >= kKeyItemCount) {
+        return nullptr;
+    }
+    const auto index = static_cast<std::size_t>(item);
+    if (session_.current_scene() == SceneId::Trial &&
+        session_.trial_session().remaining_charges()[index] <= 0 &&
+        assets_.key_item_equipped_icons[index].has_value()) {
+        return &*assets_.key_item_equipped_icons[index];
+    }
+    return assets_.key_item_icons[index].has_value() ? &*assets_.key_item_icons[index] : nullptr;
 }
 
 void Engine::render() {

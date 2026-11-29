@@ -89,6 +89,7 @@ TouchControls::ButtonVisual TouchControls::layout_of(Button button) const noexce
         break;
     }
     visual.pressed = is_held(button);
+    visual.hold_progress = hold_progress(button);
     return visual;
 }
 
@@ -120,6 +121,7 @@ void TouchControls::finger_down(std::int64_t finger, float x, float y) noexcept 
     slot->button = hit_test(x, y);
     slot->start_x = x;
     slot->start_y = y;
+    slot->zone_since_ms = now_ms_;
 }
 
 void TouchControls::update_drag(Finger& finger, float x, float y) const noexcept {
@@ -134,7 +136,7 @@ void TouchControls::update_drag(Finger& finger, float x, float y) const noexcept
     if (std::fabs(dx) > std::fabs(dy)) {
         finger.drag = dx > 0.0F ? Direction::Right : Direction::Left;
     } else {
-        finger.drag = dy > 0.0F ? Direction::Down : Direction::Up;
+        finger.drag = dy > 0.0F ? Direction::Down : Direction::Up;  // screen y grows downwards
     }
 }
 
@@ -151,10 +153,15 @@ void TouchControls::finger_move(std::int64_t finger, float x, float y) noexcept 
     // wherever it drifts horizontally; the item zone above clamps to the middle button.
     const bool left_side = *slot->button == Button::Up || *slot->button == Button::Down;
     const bool lower = y / height_ >= kMiddleZoneEnd;
+    Button zone = Button::Up;
     if (left_side) {
-        slot->button = lower ? Button::Down : Button::Up;
+        zone = lower ? Button::Down : Button::Up;
     } else {
-        slot->button = lower ? Button::Forward : Button::Back;
+        zone = lower ? Button::Forward : Button::Back;
+    }
+    if (zone != *slot->button) {
+        slot->button = zone;
+        slot->zone_since_ms = now_ms_;  // a hold restarts when the finger slides onto the button
     }
 }
 
@@ -170,6 +177,27 @@ bool TouchControls::is_held(Button button) const noexcept {
     return std::any_of(fingers_.begin(), fingers_.end(), [button](const Finger& finger) {
         return finger.active && finger.button == button;
     });
+}
+
+bool TouchControls::fires(const Finger& finger) const noexcept {
+    if (finger.button != Button::Back) {
+        return true;
+    }
+    return now_ms_ >= finger.zone_since_ms && now_ms_ - finger.zone_since_ms >= kBackHoldMs;
+}
+
+float TouchControls::hold_progress(Button button) const noexcept {
+    if (button != Button::Back) {
+        return 0.0F;
+    }
+    float best = 0.0F;
+    for (const Finger& finger : fingers_) {
+        if (finger.active && finger.button == button && now_ms_ >= finger.zone_since_ms) {
+            const auto held = static_cast<float>(now_ms_ - finger.zone_since_ms);
+            best = std::max(best, std::min(1.0F, held / static_cast<float>(kBackHoldMs)));
+        }
+    }
+    return best;
 }
 
 bool TouchControls::any_finger_down() const noexcept {
@@ -191,7 +219,7 @@ PlayerPadInput TouchControls::pad() const noexcept {
             pad.down = true;
             break;
         case Button::Back:
-            pad.cancel = true;
+            pad.cancel = fires(finger) || pad.cancel;
             break;
         case Button::Forward:
             pad.action = true;
@@ -205,14 +233,14 @@ PlayerPadInput TouchControls::pad() const noexcept {
             }
             if (finger.drag.has_value()) {
                 switch (*finger.drag) {
-                case Direction::Up:
-                    pad.up = true;
+                case Direction::Down:
+                    pad.down = true;
                     break;
                 case Direction::Right:
                     pad.right = true;
                     break;
-                case Direction::Down:
-                    pad.down = true;
+                case Direction::Up:
+                    pad.up = true;
                     break;
                 case Direction::Left:
                     pad.left = true;

@@ -18,13 +18,18 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import io.github.vfansss.smashsetforever.ui.BrickRowView
+import io.github.vfansss.smashsetforever.ui.DottedGroundDrawable
+import io.github.vfansss.smashsetforever.ui.StageDrawable
+import io.github.vfansss.smashsetforever.ui.StepMarkDrawable
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
- * Entry point. When the game archive is already imported it starts the game right away; otherwise (or when
- * opened from the "Change game files" shortcut) it shows the first-run screen: pick the original .zip with the
- * system file picker (no storage permission needed) and open the download links from config/project_info.json.
+ * The app menu, styled like the web portal. When the game archive is already imported, opening the app goes
+ * straight to the game; this screen shows up on the first run (three steps: get the zip, choose it, play),
+ * after leaving the game with EXIT ("Thanks for playing" + PLAY), and from the "Change game files" shortcut
+ * (which opens the system file picker right away; no storage permission is needed).
  */
 class LauncherActivity : Activity() {
 
@@ -33,33 +38,32 @@ class LauncherActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
-    private lateinit var pickButton: Button
-    private lateinit var playButton: Button
+    private lateinit var setupGroup: View
+    private lateinit var readyGroup: View
+    private val busyButtons = mutableListOf<Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         publishShortcut()
 
-        val changeRequested = intent?.action == ACTION_CHANGE_GAME_FILES
+        val action = intent?.action
+        val changeRequested = action == ACTION_CHANGE_GAME_FILES
+        val backFromGame = action == ACTION_GAME_EXITED
         if (changeRequested) {
             getSystemService(ShortcutManager::class.java)?.reportShortcutUsed(SHORTCUT_ID)
         }
-        if (savedInstanceState == null && !changeRequested && GameFiles.isReady(this)) {
+        if (savedInstanceState == null && !changeRequested && !backFromGame && GameFiles.isReady(this)) {
             startGame()
             return
         }
 
         setContentView(R.layout.activity_launcher)
-        status = findViewById(R.id.status)
-        progress = findViewById(R.id.progress)
-        pickButton = findViewById(R.id.pick)
-        playButton = findViewById(R.id.play)
-
-        pickButton.setOnClickListener { openPicker() }
-        playButton.setOnClickListener { startGame() }
-        findViewById<TextView>(R.id.version).text = getString(R.string.onboarding_version, BuildConfig.VERSION_NAME)
-        populateLinks(findViewById(R.id.links))
-        refreshReadyState()
+        window.decorView.background = DottedGroundDrawable(this)
+        bindViews()
+        render(backFromGame)
+        if (changeRequested && savedInstanceState == null) {
+            openPicker()
+        }
     }
 
     override fun onDestroy() {
@@ -67,12 +71,46 @@ class LauncherActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun refreshReadyState() {
+    private fun bindViews() {
+        // Keep the column readable on wide screens (tablets, landscape handhelds): at most ~760 dp.
+        val column = findViewById<LinearLayout>(R.id.column)
+        val extra = ((resources.configuration.screenWidthDp - 760).coerceAtLeast(0) / 2)
+        column.setPaddingRelative(dp(16 + extra), column.paddingTop, dp(16 + extra), column.paddingBottom)
+
+        findViewById<View>(R.id.stage).background = StageDrawable(this)
+        findViewById<BrickRowView>(R.id.bricks_b).offset = 2
+        findViewById<View>(R.id.mark_1).background = StepMarkDrawable.pink(this)
+        findViewById<View>(R.id.mark_2).background = StepMarkDrawable.green(this)
+        findViewById<View>(R.id.mark_3).background = StepMarkDrawable.blue(this)
+
+        status = findViewById(R.id.status)
+        progress = findViewById(R.id.progress)
+        setupGroup = findViewById(R.id.setup_group)
+        readyGroup = findViewById(R.id.ready_group)
+
+        val pick = findViewById<Button>(R.id.pick)
+        val change = findViewById<Button>(R.id.change)
+        val play = findViewById<Button>(R.id.play)
+        pick.setOnClickListener { openPicker() }
+        change.setOnClickListener { openPicker() }
+        play.setOnClickListener { startGame() }
+        busyButtons += listOf(pick, change, play)
+
+        findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
+        populateLinks(findViewById(R.id.links))
+    }
+
+    /** First run: the three steps. Archive ready: one large PLAY (plus "Thanks for playing" after EXIT). */
+    private fun render(backFromGame: Boolean) {
         val ready = GameFiles.isReady(this)
-        playButton.visibility = if (ready) View.VISIBLE else View.GONE
-        if (ready) {
-            showStatus(getString(R.string.onboarding_current, GameFiles.sourceName(this) ?: "SmashSet.zip"), ok = true)
-        }
+        setupGroup.visibility = if (ready) View.GONE else View.VISIBLE
+        readyGroup.visibility = if (ready) View.VISIBLE else View.GONE
+        if (!ready) return
+        findViewById<View>(R.id.exit_title).visibility = if (backFromGame) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.exit_body).visibility = if (backFromGame) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.play).setText(if (backFromGame) R.string.play_again else R.string.play)
+        findViewById<TextView>(R.id.ready_archive).text =
+            getString(R.string.ready_archive, GameFiles.sourceName(this) ?: "SmashSet.zip")
     }
 
     private fun openPicker() {
@@ -85,7 +123,7 @@ class LauncherActivity : Activity() {
             @Suppress("DEPRECATION") // Platform Activity API; no AndroidX dependency on purpose.
             startActivityForResult(intent, REQUEST_PICK_ZIP)
         } catch (_: ActivityNotFoundException) {
-            showStatus(getString(R.string.onboarding_error, "no file picker"), ok = false)
+            showStatus(getString(R.string.read_error, "no file picker"), ok = false)
         }
     }
 
@@ -102,7 +140,7 @@ class LauncherActivity : Activity() {
 
     private fun importZip(uri: Uri) {
         setBusy(true)
-        showStatus(getString(R.string.onboarding_copying), ok = true)
+        showStatus(getString(R.string.copying), ok = true)
         val app = applicationContext
         io.execute {
             val result = try {
@@ -127,12 +165,8 @@ class LauncherActivity : Activity() {
         setBusy(false)
         when (result) {
             GameFiles.ImportResult.Ok -> startGame(restart = true)
-            GameFiles.ImportResult.NotSmashSet -> showStatus(getString(R.string.onboarding_invalid), ok = false)
-            is GameFiles.ImportResult.Failed ->
-                showStatus(getString(R.string.onboarding_error, result.reason), ok = false)
-        }
-        if (result != GameFiles.ImportResult.Ok) {
-            playButton.visibility = if (GameFiles.isReady(this)) View.VISIBLE else View.GONE
+            GameFiles.ImportResult.NotSmashSet -> showStatus(getString(R.string.invalid_zip), ok = false)
+            is GameFiles.ImportResult.Failed -> showStatus(getString(R.string.read_error, result.reason), ok = false)
         }
     }
 
@@ -143,15 +177,14 @@ class LauncherActivity : Activity() {
 
     private fun setBusy(busy: Boolean) {
         progress.visibility = if (busy) View.VISIBLE else View.GONE
-        pickButton.isEnabled = !busy
-        playButton.isEnabled = !busy
+        busyButtons.forEach { it.isEnabled = !busy }
     }
 
     private fun showStatus(text: String, ok: Boolean) {
         status.visibility = View.VISIBLE
         status.text = text
         status.setTextColor(getColor(if (ok) R.color.ok_ink else R.color.warn_ink))
-        status.setBackgroundColor(getColor(if (ok) R.color.ok_tint else R.color.warn_tint))
+        status.setBackgroundResource(if (ok) R.drawable.notice_ok else R.drawable.notice_warn)
     }
 
     /** Download links first, then the historical official pages, as listed in project_info.json. */
@@ -165,13 +198,11 @@ class LauncherActivity : Activity() {
         } catch (_: Exception) {
             emptyList()
         }
-        val margin = dp(8)
         for (link in links) {
             val url = link.optString("url")
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                setBackgroundResource(R.drawable.link_row)
+                setPadding(0, dp(10), 0, dp(4))
                 isClickable = true
                 isFocusable = true
                 contentDescription = link.optString("name")
@@ -179,18 +210,19 @@ class LauncherActivity : Activity() {
             }
             row.addView(TextView(this).apply {
                 text = link.optString("name")
-                setTextColor(getColor(R.color.action))
+                setTextColor(getColor(R.color.ink))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                paint.isUnderlineText = true
-            })
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setBackgroundResource(R.drawable.link_underline)
+                setPadding(0, 0, 0, dp(3))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             row.addView(TextView(this).apply {
                 text = link.optString("note")
                 setTextColor(getColor(R.color.ink_3))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(0, dp(3), 0, 0)
             })
-            container.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = margin })
+            container.addView(row)
         }
     }
 
@@ -198,7 +230,7 @@ class LauncherActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.onboarding_no_browser, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -215,7 +247,7 @@ class LauncherActivity : Activity() {
         finish()
     }
 
-    /** Long-press launcher shortcut that reopens this screen to pick another archive. */
+    /** Long-press launcher shortcut that opens the file picker to choose another archive. */
     private fun publishShortcut() {
         val manager = getSystemService(ShortcutManager::class.java) ?: return
         val shortcut = ShortcutInfo.Builder(this, SHORTCUT_ID)
@@ -233,10 +265,12 @@ class LauncherActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private companion object {
-        const val REQUEST_PICK_ZIP = 1
-        const val SHORTCUT_ID = "change-game-files"
-        const val ACTION_CHANGE_GAME_FILES = "io.github.vfansss.smashsetforever.action.CHANGE_GAME_FILES"
-        val ZIP_MIME_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+    companion object {
+        /** Sent by [GameActivity] when the player leaves the game with EXIT. */
+        const val ACTION_GAME_EXITED = "io.github.vfansss.smashsetforever.action.GAME_EXITED"
+        private const val ACTION_CHANGE_GAME_FILES = "io.github.vfansss.smashsetforever.action.CHANGE_GAME_FILES"
+        private const val REQUEST_PICK_ZIP = 1
+        private const val SHORTCUT_ID = "change-game-files"
+        private val ZIP_MIME_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
     }
 }

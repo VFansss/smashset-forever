@@ -156,24 +156,34 @@ void draw_glyph(SDL_Renderer* r, const TouchControls::ButtonVisual& b) {
 
 }  // namespace
 
-void render_touch_overlay(SDL_Renderer* renderer, const TouchControls& controls) {
+void render_touch_overlay(SDL_Renderer* renderer,
+                          const TouchControls& controls,
+                          const SlotIconTextures& slot_icons) {
     if (renderer == nullptr) {
         return;
     }
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
     for (const auto& b : controls.buttons()) {
-        fill_circle(renderer, b.cx, b.cy, b.radius, b.pressed ? kFillPressed : kFill);
+        const bool hold_button = b.button == TouchControls::Button::Back;
+        fill_circle(renderer, b.cx, b.cy, b.radius, b.pressed && !hold_button ? kFillPressed : kFill);
+        if (hold_button && b.hold_progress > 0.0F) {
+            // Hold to act: the button fills from the centre outwards, then flashes full when it fires.
+            const bool fired = b.hold_progress >= 1.0F;
+            fill_circle(renderer, b.cx, b.cy, b.radius * b.hold_progress,
+                        fired ? Rgba{255, 255, 255, 170} : kFillPressed);
+        }
         stroke_circle(renderer, b.cx, b.cy, b.radius, std::max(2.0F, b.radius * 0.06F), kLine);
         draw_glyph(renderer, b);
     }
 
     if (const auto radial = controls.item_radial(); radial.has_value()) {
-        // Four slots around the held button, in slot order: Up, Right, Down, Left.
+        // Four slots around the held button, in slot order: Down, Right, Up, Left (counterclockwise
+        // from the bottom, matching TouchControls::Direction).
         constexpr std::array<std::array<float, 2>, 4> kOffsets{
-            {{0.0F, -1.0F}, {1.0F, 0.0F}, {0.0F, 1.0F}, {-1.0F, 0.0F}}};
+            {{0.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, -1.0F}, {-1.0F, 0.0F}}};
         const int first_slot = radial->high_group ? 5 : 1;
-        const float slot_radius = radial->radius * 0.30F;
+        const float slot_radius = radial->radius * 0.32F;
         for (std::size_t i = 0; i < kOffsets.size(); ++i) {
             const float sx = radial->cx + kOffsets[i][0] * radial->radius;
             const float sy = radial->cy + kOffsets[i][1] * radial->radius;
@@ -184,7 +194,17 @@ void render_touch_overlay(SDL_Renderer* renderer, const TouchControls& controls)
             stroke_circle(renderer, sx, sy, slot_radius, std::max(2.0F, slot_radius * 0.12F),
                           selected ? kSelected : (radial->high_group ? kItemsHigh : kItemsLow));
             const char digit[2] = {static_cast<char>('0' + first_slot + static_cast<int>(i)), '\0'};
-            draw_text(renderer, digit, sx, sy, slot_radius * 0.9F, selected ? kSelected : kGlyph);
+            const std::size_t slot_index = static_cast<std::size_t>(first_slot - 1) + i;
+            if (SDL_Texture* icon = slot_icons[slot_index]; icon != nullptr) {
+                // The equipped Key Item's own icon, with the slot number as a small corner badge.
+                const float side = slot_radius * 1.3F;
+                const SDL_FRect dst{sx - side / 2.0F, sy - side / 2.0F, side, side};
+                SDL_RenderTexture(renderer, icon, nullptr, &dst);
+                draw_text(renderer, digit, sx - slot_radius * 0.72F, sy - slot_radius * 0.72F,
+                          slot_radius * 0.5F, selected ? kSelected : kGlyph);
+            } else {
+                draw_text(renderer, digit, sx, sy, slot_radius * 0.9F, selected ? kSelected : kGlyph);
+            }
         }
     }
 }

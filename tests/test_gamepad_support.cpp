@@ -439,8 +439,8 @@ void tap_chord_pad(smashset::Engine& engine, void (*set_fn)(smashset::PlayerPadI
 
 TEST_CASE("Android layout: X/Y + direction use Key Items 1-8 in Trial without moving the paddle") {
     smashset::KeyItemSet owned = smashset::default_key_item_set();
-    owned.owned_counts[0] = 2;  // Barrier -> slot 1 (X + Up)
-    owned.owned_counts[1] = 2;  // Recover1 -> slot 5 (Y + Up)
+    owned.owned_counts[0] = 2;  // Barrier -> slot 1 (X + Down)
+    owned.owned_counts[1] = 2;  // Recover1 -> slot 5 (Y + Down)
     owned.equipped_slots = {0, -1, -1, -1, 1, -1, -1, -1};
 
     smashset::Engine eng;
@@ -478,18 +478,18 @@ TEST_CASE("Android layout: X/Y + direction use Key Items 1-8 in Trial without mo
     }
 
     const double paddle_y = ts.paddle().y;
-    chord_p1(eng, false, [](auto& p) { p.up = true; });  // X + Up = slot 1
+    chord_p1(eng, false, [](auto& p) { p.down = true; });  // X + Down = slot 1
     CHECK(ts.paddle().is_gauge_active(smashset::GaugeKind::Barrier));
     CHECK(ts.remaining_charges()[0] == 1);
     CHECK(ts.paddle().y == paddle_y);
 
-    chord_p1(eng, true, [](auto& p) { p.up = true; });  // Y + Up = slot 5
+    chord_p1(eng, true, [](auto& p) { p.down = true; });  // Y + Down = slot 5
     CHECK(ts.paddle().life == 4);
     CHECK(ts.remaining_charges()[1] == 1);
     CHECK(ts.paddle().y == paddle_y);
 
-    // Empty slots (X + Down = slot 3) do nothing; Up without a group moves the paddle as usual.
-    chord_p1(eng, false, [](auto& p) { p.down = true; });
+    // Empty slots (X + Up = slot 3) do nothing, and the chord does not move the paddle.
+    chord_p1(eng, false, [](auto& p) { p.up = true; });
     CHECK(ts.paddle().y == paddle_y);
     CHECK(!eng.pad_hotbar_cursor_visible());
 }
@@ -529,5 +529,7 @@ TEST_CASE("Android layout: X/Y + direction assign the selected Key Item to slots
     CHECK(eng.key_item_cursor() == 1U);
     chord_p1(eng, true, [](auto& p) { p.left = true; });  // Y + Left = slot 8
     CHECK(eng.key_item_set().equipped_slots[7] == 1);
+    CHECK(eng.key_item_slot_icon(7) != nullptr);  // hosts can draw the equipped icon in slot 8
+    CHECK(eng.key_item_slot_icon(2) == nullptr);  // slot 3 is empty
     CHECK(eng.pad_hotbar_slot() == 0U);  // no LB/RB-style slot cycling on chord pads
 }
