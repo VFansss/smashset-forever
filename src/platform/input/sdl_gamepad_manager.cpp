@@ -3,25 +3,6 @@
 #include <iostream>
 
 namespace smashset::platform {
-namespace {
-
-/// Face button that carries `label` on this controller (SDL reports positions; labels differ between
-/// Xbox-, Nintendo- and PlayStation-style pads). Falls back to the Xbox position when the label is unknown.
-[[nodiscard]] SDL_GamepadButton face_button_with_label(SDL_Gamepad* gp,
-                                                       SDL_GamepadButtonLabel label,
-                                                       SDL_GamepadButton xbox_position) noexcept {
-    for (const SDL_GamepadButton button : {SDL_GAMEPAD_BUTTON_SOUTH,
-                                           SDL_GAMEPAD_BUTTON_EAST,
-                                           SDL_GAMEPAD_BUTTON_WEST,
-                                           SDL_GAMEPAD_BUTTON_NORTH}) {
-        if (SDL_GetGamepadButtonLabel(gp, button) == label) {
-            return button;
-        }
-    }
-    return xbox_position;
-}
-
-}  // namespace
 
 bool SdlGamepadManager::init() {
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
@@ -76,20 +57,6 @@ void SdlGamepadManager::poll(std::array<PlayerPadInput, kMaxPlayers>& out) const
         pad.left = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || (lx < -kAxisDeadzone);
         pad.right =
             SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || (lx > kAxisDeadzone);
-        if (layout_ == PadLayout::Android) {
-            const auto held = [gp](SDL_GamepadButtonLabel label, SDL_GamepadButton fallback) {
-                return SDL_GetGamepadButton(gp, face_button_with_label(gp, label, fallback));
-            };
-            pad.action = held(SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_EAST);
-            pad.cancel = held(SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_SOUTH);
-            pad.item_group_low = held(SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_WEST);
-            pad.item_group_high = held(SDL_GAMEPAD_BUTTON_LABEL_Y, SDL_GAMEPAD_BUTTON_NORTH);
-            pad.chord_items = true;
-            pad.pause = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_START);
-            pad.lang_toggle = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_BACK);
-            continue;
-        }
-
         pad.action = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_SOUTH) ||
                      SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_NORTH);
         pad.cancel = SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_EAST);

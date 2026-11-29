@@ -403,7 +403,7 @@ TEST_CASE("Trial gameplay uses LB/RB and X/RT to cycle & activate hotbar without
 
 namespace {
 
-/// One Android-layout item chord: hold the group button, press a direction, release both.
+/// One touch item chord: hold the group button, press a direction, release both.
 void chord_p1(smashset::Engine& engine, bool high_group, void (*dir_fn)(smashset::PlayerPadInput&)) {
     smashset::InputState hold;
     hold.pads[0].connected = true;
@@ -437,10 +437,10 @@ void tap_chord_pad(smashset::Engine& engine, void (*set_fn)(smashset::PlayerPadI
 
 }  // namespace
 
-TEST_CASE("Android layout: X/Y + direction use Key Items 1-8 in Trial without moving the paddle") {
+TEST_CASE("Touch item chords: group + direction use Key Items 1-8 in Trial without moving the paddle") {
     smashset::KeyItemSet owned = smashset::default_key_item_set();
-    owned.owned_counts[0] = 2;  // Barrier -> slot 1 (X + Down)
-    owned.owned_counts[1] = 2;  // Recover1 -> slot 5 (Y + Down)
+    owned.owned_counts[0] = 2;  // Barrier -> slot 1 (1-4 + Down)
+    owned.owned_counts[1] = 2;  // Recover1 -> slot 5 (5-8 + Down)
     owned.equipped_slots = {0, -1, -1, -1, 1, -1, -1, -1};
 
     smashset::Engine eng;
@@ -478,23 +478,23 @@ TEST_CASE("Android layout: X/Y + direction use Key Items 1-8 in Trial without mo
     }
 
     const double paddle_y = ts.paddle().y;
-    chord_p1(eng, false, [](auto& p) { p.down = true; });  // X + Down = slot 1
+    chord_p1(eng, false, [](auto& p) { p.down = true; });  // 1-4 + Down = slot 1
     CHECK(ts.paddle().is_gauge_active(smashset::GaugeKind::Barrier));
     CHECK(ts.remaining_charges()[0] == 1);
     CHECK(ts.paddle().y == paddle_y);
 
-    chord_p1(eng, true, [](auto& p) { p.down = true; });  // Y + Down = slot 5
+    chord_p1(eng, true, [](auto& p) { p.down = true; });  // 5-8 + Down = slot 5
     CHECK(ts.paddle().life == 4);
     CHECK(ts.remaining_charges()[1] == 1);
     CHECK(ts.paddle().y == paddle_y);
 
-    // Empty slots (X + Up = slot 3) do nothing, and the chord does not move the paddle.
+    // Empty slots (1-4 + Up = slot 3) do nothing, and the chord does not move the paddle.
     chord_p1(eng, false, [](auto& p) { p.up = true; });
     CHECK(ts.paddle().y == paddle_y);
     CHECK(!eng.pad_hotbar_cursor_visible());
 }
 
-TEST_CASE("Android layout: X/Y + direction assign the selected Key Item to slots 1-8 in KEY-ITEM") {
+TEST_CASE("Touch item chords: group + direction assign the selected Key Item to slots 1-8 in KEY-ITEM") {
     smashset::KeyItemSet owned = smashset::default_key_item_set();
     owned.owned_counts[0] = 3;  // Barrier
     owned.owned_counts[1] = 5;  // Recover1
@@ -521,13 +521,13 @@ TEST_CASE("Android layout: X/Y + direction assign the selected Key Item to slots
     REQUIRE(eng.current_scene() == smashset::SceneId::KeyItem);
     CHECK(eng.key_item_cursor() == 0U);
 
-    chord_p1(eng, false, [](auto& p) { p.right = true; });  // X + Right = slot 2
+    chord_p1(eng, false, [](auto& p) { p.right = true; });  // 1-4 + Right = slot 2
     CHECK(eng.key_item_set().equipped_slots[1] == 0);
     CHECK(eng.key_item_cursor() == 0U);  // the chord did not move the grid cursor
 
     tap_chord_pad(eng, [](auto& p) { p.down = true; });  // Recover1
     CHECK(eng.key_item_cursor() == 1U);
-    chord_p1(eng, true, [](auto& p) { p.left = true; });  // Y + Left = slot 8
+    chord_p1(eng, true, [](auto& p) { p.left = true; });  // 5-8 + Left = slot 8
     CHECK(eng.key_item_set().equipped_slots[7] == 1);
     CHECK(eng.key_item_slot_icon(7) != nullptr);  // hosts can draw the equipped icon in slot 8
     CHECK(eng.key_item_slot_icon(2) == nullptr);  // slot 3 is empty

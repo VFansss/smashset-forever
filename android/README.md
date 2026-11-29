@@ -28,19 +28,18 @@ Android 10 (API 29) or newer and runs on phones, tablets and Android handhelds (
 The 4:3 picture is letterboxed; on wide screens the side bands hold the touch controls. They hide while a
 physical controller or keyboard is used and come back on the next touch.
 
-| Action | Touch | Controller (by button label) |
+| Action | Touch | Controller (same as the web and desktop versions) |
 | :--- | :--- | :--- |
 | Move paddle / menu cursor | Left band: **▲** / **▼** (slide between them) | D-pad / left stick |
-| Forward: confirm, open the aim sight | Right band, bottom: **▶** | **B** |
-| Back: menus back, pause menu | Right band, middle: hold **✕** for 1 s (it fills up; or the system Back) | **A** (or the system Back) |
-| Key Items 1–4 | Left band, top: hold **1-4** and drag Down/Right/Up/Left | Hold **X** + Down/Right/Up/Left |
-| Key Items 5–8 | Right band, top: hold **5-8** and drag Down/Right/Up/Left | Hold **Y** + Down/Right/Up/Left |
+| Forward: confirm, open the aim sight | Right band, bottom: **▶** | **A** |
+| Back: menus back, pause menu | Right band, middle: hold **✕** for half a second (marked HOLD, it fills up; or the system Back) | **B** (or the system Back) |
+| Key Items | Hold **1-4** (left) or **5-8** (right) and drag Down/Right/Up/Left | **LB** / **RB** move the yellow hotbar cursor, **X** / **RT** use the item (in KEY-ITEM: assign the selected item to that slot) |
 | Pause / language | — | **START** / **SELECT** |
 
-Slots go counterclockwise from the bottom: Down is the first slot of the group (1 or 5), then Right, Up and
-Left. While an item button is held, the radial shows each slot's equipped Key Item icon. ✕ needs a 1 second
+Touch slots go counterclockwise from the bottom: Down is the first slot of the group (1 or 5), then Right, Up
+and Left. While an item button is held, the radial shows each slot's equipped Key Item icon. ✕ needs a short
 hold so a swipe from the screen edge (to show the system bars) never triggers it. In KEY-ITEM the same item
-gestures assign the selected item to slots 1–8. Shoulder buttons and triggers are not used yet.
+gestures assign the selected item to slots 1–8.
 
 ## Development setup (command line only, no Android Studio)
 

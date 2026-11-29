@@ -74,11 +74,7 @@ struct AppContext {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     SDL_Texture* texture = nullptr;
-#ifdef __ANDROID__
-    smashset::platform::SdlGamepadManager gamepad_manager{smashset::platform::PadLayout::Android};
-#else
     smashset::platform::SdlGamepadManager gamepad_manager;
-#endif
 
     smashset::Engine engine;
     smashset::InputState input;
@@ -1071,7 +1067,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         p1.cancel = p1.cancel || t.cancel;
         p1.item_group_low = p1.item_group_low || t.item_group_low;
         p1.item_group_high = p1.item_group_high || t.item_group_high;
-        p1.chord_items = true;
+        // A physical controller keeps the web/desktop layout (A confirm, B back, LB/RB move the yellow
+        // hotbar cursor, X/RT use or assign); touch alone picks Key Items with its item chords.
+        p1.chord_items = !p1.connected;
     }
 #endif
 

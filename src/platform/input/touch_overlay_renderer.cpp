@@ -144,6 +144,8 @@ void draw_glyph(SDL_Renderer* r, const TouchControls::ButtonVisual& b) {
                    stroke, kGlyph);
         thick_line(r, {b.cx + g * 0.75F, b.cy - g * 0.75F}, {b.cx - g * 0.75F, b.cy + g * 0.75F},
                    stroke, kGlyph);
+        // Back acts only after a short hold: say so right under the button.
+        draw_text(r, "HOLD", b.cx, b.cy + b.radius * 1.28F, b.radius * 0.26F, kLine);
         break;
     case TouchControls::Button::ItemsLow:
         draw_text(r, "1-4", b.cx, b.cy, b.radius * 0.45F, kItemsLow);

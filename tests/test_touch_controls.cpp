@@ -60,8 +60,8 @@ TEST_CASE("Touch controls: Up/Down and Back/Forward zones, sliding between them"
     controls.finger_down(2, kW - 100.0F, kH * 0.9F);  // right bottom = Forward
     controls.finger_down(3, kW - 100.0F, kH * 0.5F);  // right middle = Back
     CHECK(controls.pad().action);
-    CHECK(!controls.pad().cancel);  // Back needs a 1 s hold
-    controls.set_time_ms(6000);
+    CHECK(!controls.pad().cancel);  // Back needs a short hold
+    controls.set_time_ms(5500);
     CHECK(controls.pad().cancel);
     CHECK(controls.pad().up);
 
@@ -123,7 +123,7 @@ TEST_CASE("Touch controls: hold an item button and drag once to pick a slot dire
     CHECK(static_cast<int>(TouchControls::Direction::Up) == 2);
 }
 
-TEST_CASE("Touch controls: Back acts only after a 1 second hold and shows its progress") {
+TEST_CASE("Touch controls: Back acts only after a half-second hold and shows its progress") {
     TouchControls controls = make_controls();
     const auto back = [&controls]() { return controls.buttons()[4]; };
     REQUIRE(back().button == TouchControls::Button::Back);
@@ -131,17 +131,17 @@ TEST_CASE("Touch controls: Back acts only after a 1 second hold and shows its pr
     controls.set_time_ms(10000);
     controls.finger_down(1, kW - 100.0F, kH * 0.5F);
     CHECK(back().hold_progress == 0.0F);
-    controls.set_time_ms(10500);
+    controls.set_time_ms(10250);
     CHECK(!controls.pad().cancel);
     CHECK(back().hold_progress == 0.5F);
-    controls.set_time_ms(11000);
+    controls.set_time_ms(10500);
     CHECK(controls.pad().cancel);
     CHECK(back().hold_progress == 1.0F);
 
     // A quick touch (an edge swipe for the system bars) never acts.
     controls.finger_up(1);
     controls.finger_down(2, kW - 20.0F, kH * 0.5F);
-    controls.set_time_ms(11300);
+    controls.set_time_ms(10800);
     controls.finger_up(2);
     CHECK(!controls.pad().cancel);
 
@@ -151,8 +151,8 @@ TEST_CASE("Touch controls: Back acts only after a 1 second hold and shows its pr
     CHECK(controls.buttons()[5].hold_progress == 0.0F);
     controls.set_time_ms(12000);
     controls.finger_move(3, kW - 100.0F, kH * 0.5F);
-    controls.set_time_ms(12900);
+    controls.set_time_ms(12400);
     CHECK(!controls.pad().cancel);
-    controls.set_time_ms(13000);
+    controls.set_time_ms(12500);
     CHECK(controls.pad().cancel);
 }

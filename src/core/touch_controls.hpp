@@ -28,7 +28,7 @@ public:
     enum class Direction : std::uint8_t { Down, Right, Up, Left };
 
     /// How long Back must be held before it acts.
-    static constexpr std::uint64_t kBackHoldMs = 1000;
+    static constexpr std::uint64_t kBackHoldMs = 500;
 
     struct ButtonVisual {
         Button button = Button::Up;
