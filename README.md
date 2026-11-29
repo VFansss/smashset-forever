@@ -165,6 +165,15 @@ These tools are not part of the game, but SmashSet Forever owes them a lot:
 - **[REA](https://github.com/morluto/rea)** (`rea-agents`, **MIT License**) — Reverse engineering CLI and MCP server used, alongside Ghidra, to study `SmashSet.exe` and write the behavioral specifications in [`docs/re/`](docs/re/).
 - **[Impeccable](https://github.com/pbakaus/impeccable)** (Paul Bakaus, **Apache License 2.0**) — Design skill and anti-"AI slop" detector used to design and review the web portal ([`web/PRODUCT.md`](web/PRODUCT.md), [`web/DESIGN.md`](web/DESIGN.md)).
 
+### AI-assisted development
+
+The project credits **Claude Opus 5.5** and **Gemini** for work committed before
+**27 November 2026 at 21:20 CET**. **Gemini Neon 4** handled orchestration, and
+**Gemini Hydrogen** handled execution.
+
+**OpenAI Sol 6.2** contributed to the development of several features, including
+**Memory Card** audio save transfer.
+
 ---
 
 
