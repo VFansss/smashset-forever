@@ -157,11 +157,13 @@ For development and playtesting, **SmashSet Forever** includes a one-way in-memo
 ### Memory Card audio transfer
 
 Open **SAVEDATA** on the title screen or **Memory Card** in the web portal before Play.
-Choose **Receive audio** on one device, then **Send audio** on the other. Keep the speaker
-and microphone close. The microphone meter shows whether audio is reaching the receiver.
+Choose **Receive audio** on one device, then **Send audio** on the other. Bring the
+sending speaker close to the receiving microphone and raise the media volume as long
+as the speakers sound clean. The microphone meter shows the incoming level.
 The sender repeats the signal until canceled, so the receiver can join after playback starts.
-Stop the sender when the receiving device shows the save preview. The receiver checks the
-signal and shows changes to unlocks, records, and items before asking to overwrite the save.
+Stop the sender when the receiving device shows the save preview, then lower its media
+volume. The receiver checks the signal and shows changes to unlocks, records, and items
+before asking to overwrite the save.
 Audio transfers preserve the destination's `KeyConf.sav` and `Forever.dat`. The web portal's
 **File** tab can back up or import both.
 
@@ -174,16 +176,15 @@ Codec 1 uses literals and encodes repeated bytes or a literal `FF` as `FF count 
 The sender uses the smaller body. A little-endian CRC32 of the header and body closes the
 frame. The receiver requires exactly 362 decoded bytes and validates the original save formats.
 
-The modem sends at 200 bit/s at 48 kHz with 1200 Hz for zero and 2400 Hz for one. Receivers
-also accept 400 bit/s from earlier builds and indicate when they detect synchronization.
-The experimental high-frequency option uses 18.4 kHz and 18.8 kHz at 200 bit/s. Receivers
-check both bands automatically. The web developer panel links to an Audio Probe that
-repeats the two high-frequency tones for testing the speaker-to-microphone path.
+The modem sends at 200 bit/s at 48 kHz with 18.4 kHz for zero and 18.8 kHz for one.
+Receivers can also decode the 1200 Hz and 2400 Hz signals sent by older builds at 200
+or 400 bit/s. The web developer panel links to an Audio Probe that repeats the two
+high-frequency tones for testing the speaker-to-microphone path.
 The sender transmits 160 alternating bits, starting with zero, then the MSB-first sync
 word `92E59A6C` and the frame, MSB first per byte. Each repetition includes a 500 ms silent
-gap. The receiver listens for up to 45 seconds per attempt. A restore keeps a pending
-journal until all three files have been replaced, so an interrupted restore can be
-completed when the save next opens.
+gap. The receiver listens for up to 45 seconds per attempt and reports a timeout on
+screen. A restore keeps a pending journal until all three files have been replaced, so an
+interrupted restore can be completed when the save next opens.
 
 #### Testing the acoustic path
 

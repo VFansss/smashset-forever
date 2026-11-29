@@ -93,6 +93,7 @@ struct AppContext {
     bool savedata_syncing = false;
     bool web_close_requested = false;
     int savedata_selection = 0;
+    bool savedata_volume_reminder = false;
     std::size_t savedata_page = 0;
     std::array<bool, 4> savedata_keys{};
     std::vector<std::string> savedata_changes;
@@ -615,15 +616,14 @@ void update_savedata(AppContext& ctx) {
         ctx.savedata_changes = SaveTransferManager::describe_changes(
             ctx.engine.memory_card(), incoming.value());
         ctx.savedata_page = 0;
-    } else if (state == AudioState::Failed && previous != state) {
-        ctx.sound_player->play(smashset::SfxId::Cat2);
     }
 
     if (pressed(3)) {
         if (state == AudioState::Sending || state == AudioState::Listening ||
             state == AudioState::Received) {
             ctx.save_audio.cancel();
-            ctx.savedata_notice = "Transfer canceled.";
+            ctx.savedata_notice = state == AudioState::Sending ? "Sending stopped." :
+                                                               "Transfer canceled.";
         } else {
             ctx.save_audio.cancel();
             ctx.savedata_open = false;
@@ -657,16 +657,16 @@ void update_savedata(AppContext& ctx) {
         }
     } else if (state != AudioState::Sending && state != AudioState::Listening) {
         if (pressed(0) || pressed(1)) {
-            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 3 : 1)) % 4;
+            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 2 : 1)) % 3;
         }
         if (pressed(2)) {
             ctx.savedata_notice.clear();
+            ctx.savedata_volume_reminder = false;
             ctx.sound_player->stop_all();
-            if (ctx.savedata_selection <= 1) {
-                const auto band = ctx.savedata_selection == 0 ? smashset::SaveAudioBand::Audible :
-                                                               smashset::SaveAudioBand::HighFrequency;
-                (void)ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()), band);
-            } else if (ctx.savedata_selection == 2) {
+            if (ctx.savedata_selection == 0) {
+                ctx.savedata_volume_reminder =
+                    ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()));
+            } else if (ctx.savedata_selection == 1) {
 #ifdef __ANDROID__
                 request_savedata_microphone(ctx);
 #else
@@ -703,7 +703,11 @@ void render_savedata(AppContext& ctx) {
         lines.emplace_back("Confirm: overwrite save     Back: cancel");
     } else if (state == AudioState::Sending || state == AudioState::Listening) {
         lines.push_back(ctx.save_audio.message());
-        if (state == AudioState::Listening) {
+        if (state == AudioState::Sending) {
+            lines.emplace_back("Turn media volume up to maximum if it sounds clean.");
+            lines.emplace_back("Bring the speaker close to the receiving microphone.");
+            lines.emplace_back("");
+        } else {
             const auto level = ctx.save_audio.microphone_db();
             if (level) {
                 const auto bars = static_cast<std::size_t>((*level + 60) / 5);
@@ -717,12 +721,15 @@ void render_savedata(AppContext& ctx) {
         }
         lines.emplace_back("Back: cancel");
     } else {
-        constexpr std::array labels{"Send audio", "Send high-frequency audio", "Receive audio", "Back"};
+        constexpr std::array labels{"Send audio", "Receive audio", "Back"};
         for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
             lines.push_back(std::string(i == ctx.savedata_selection ? "> " : "  ") + labels[i]);
         }
         lines.emplace_back("");
         lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
+        if (ctx.savedata_volume_reminder) {
+            lines.emplace_back("Remember to lower the media volume.");
+        }
     }
     ctx.engine.draw_savedata_panel(lines);
 }
@@ -1324,6 +1331,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         if (ctx->engine.take_save_data_request() && !ctx->engine.debug_mode()) {
             ctx->savedata_open = true;
             ctx->savedata_notice.clear();
+            ctx->savedata_volume_reminder = false;
             ctx->savedata_keys = savedata_controls(*ctx);
             ctx->music_player->pause();
             ctx->sound_player->stop_all();

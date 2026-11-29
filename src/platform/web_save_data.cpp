@@ -61,13 +61,12 @@ EMSCRIPTEN_KEEPALIVE const char* smashset_web_save_summary() {
     return description.c_str();
 }
 
-EMSCRIPTEN_KEEPALIVE int smashset_web_prepare_save_audio(int high_frequency) {
+EMSCRIPTEN_KEEPALIVE int smashset_web_prepare_save_audio() {
     const auto snapshot = SaveTransferManager::load(kSaveRoot);
     if (!snapshot) {
         return 0;
     }
-    const auto band = high_frequency ? SaveAudioBand::HighFrequency : SaveAudioBand::Audible;
-    outgoing = modulate_save_transfer(SaveTransferManager::serialize(snapshot.value()), band);
+    outgoing = modulate_save_transfer(SaveTransferManager::serialize(snapshot.value()));
     return static_cast<int>(outgoing.size());
 }
 

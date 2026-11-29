@@ -40,11 +40,11 @@ bool SaveModemAudio::fail(std::string message) {
     return false;
 }
 
-bool SaveModemAudio::send(const SaveTransferManager::Payload& payload, SaveAudioBand band) {
+bool SaveModemAudio::send(const SaveTransferManager::Payload& payload) {
     if (!open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, State::Sending)) {
         return false;
     }
-    outgoing_ = modulate_save_transfer(payload, band);
+    outgoing_ = modulate_save_transfer(payload);
     if (!SDL_PutAudioStreamData(stream_.get(), outgoing_.data(), static_cast<int>(
             outgoing_.size() * sizeof(float))) || !SDL_ResumeAudioStreamDevice(stream_.get())) {
         return fail("Could not play the Memory Card signal.");

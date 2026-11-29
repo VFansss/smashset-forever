@@ -283,12 +283,8 @@ static std::vector<float> modulate(const SaveTransferManager::Payload& payload,
     return pcm;
 }
 
-std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload,
-                                         SaveAudioBand band) {
-    if (band == SaveAudioBand::HighFrequency) {
-        return modulate(payload, kSaveModemSymbolSamples, kHighFrequencyTones, 0.12);
-    }
-    return modulate(payload, kSaveModemSymbolSamples, kAudibleTones, 0.65);
+std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload) {
+    return modulate(payload, kSaveModemSymbolSamples, kHighFrequencyTones, 0.12);
 }
 
 std::vector<float> modulate_legacy_save_transfer(const SaveTransferManager::Payload& payload) {

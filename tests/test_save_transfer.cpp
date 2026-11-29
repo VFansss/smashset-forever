@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
+#include <numbers>
 
 #include "core/binary_io.hpp"
 #include "core/save_transfer.hpp"
@@ -20,7 +22,7 @@ TEST_CASE("Memory Card preserves all save bytes over weak chunked PCM") {
     auto pcm = modulate_save_transfer(payload);
     pcm.insert(pcm.begin(), 1379, 0.0F);
     for (std::size_t i = 0; i < pcm.size(); ++i) {
-        pcm[i] = pcm[i] * 0.00865F + (static_cast<float>((i * 13) % 31) - 15) * 0.00018F;
+        pcm[i] = pcm[i] * 0.04685F + (static_cast<float>((i * 13) % 31) - 15) * 0.00018F;
     }
     SaveModemReceiver receiver;
     for (std::size_t i = 0; i < pcm.size(); i += 517) {
@@ -45,24 +47,21 @@ TEST_CASE("Memory Card recognizes synchronization and accepts legacy senders") {
     CHECK(receiver.consume(std::span{pcm}.subspan(prefix)) == payload);
 }
 
-TEST_CASE("Memory Card receives a high-frequency save without selecting a band") {
-    SaveTransferSnapshot snapshot{default_game_data(), default_key_item_set(), default_ranking_data()};
-    snapshot.items.owned_counts[0] = 4;
-    const auto payload = SaveTransferManager::serialize(snapshot);
-    auto pcm = modulate_save_transfer(payload, SaveAudioBand::HighFrequency);
-    pcm.insert(pcm.begin(), 971, 0.0F);
-    for (std::size_t i = 0; i < pcm.size(); ++i) {
-        pcm[i] = pcm[i] * 0.045F + (static_cast<float>((i * 17) % 37) - 18) * 0.00012F;
-    }
-    SaveModemReceiver receiver;
-    for (std::size_t i = 0; i < pcm.size(); i += 1024) {
-        if (auto result = receiver.consume(
-                std::span{pcm}.subspan(i, std::min<std::size_t>(1024, pcm.size() - i)))) {
-            CHECK(*result == payload);
-            return;
+TEST_CASE("Memory Card transmits only the high-frequency tones") {
+    const auto pcm = modulate_save_transfer({});
+    const auto correlation = [](std::span<const float> symbol, double hz) {
+        double sum = 0.0;
+        for (std::size_t i = 0; i < symbol.size(); ++i) {
+            sum += symbol[i] * std::sin(2 * std::numbers::pi * hz * i / kSaveModemSampleRate);
         }
-    }
-    CHECK(false);
+        return std::abs(sum);
+    };
+    const auto first = std::span{pcm}.first(kSaveModemSymbolSamples);
+    const auto second = std::span{pcm}.subspan(kSaveModemSymbolSamples, kSaveModemSymbolSamples);
+    CHECK(correlation(first, 18'400.0) > 10.0);
+    CHECK(correlation(second, 18'800.0) > 10.0);
+    CHECK(correlation(first, 1'200.0) < 0.001);
+    CHECK(correlation(second, 2'400.0) < 0.001);
 }
 
 TEST_CASE("Memory Card bounds incompressible frames and rejects corruption") {
@@ -93,14 +92,16 @@ TEST_CASE("Memory Card receives a maximum-size frame with clock drift and a refl
         payload[i] = static_cast<std::uint8_t>(43 * i + 7);
     }
     const auto sent = modulate_save_transfer(payload);
+    auto reflected = sent;
+    for (std::size_t i = 0; i < sent.size(); ++i) {
+        reflected[i] = sent[i] * 0.65F + (i >= 63 ? sent[i - 63] * 0.20F : 0.0F);
+    }
     std::vector<float> received(273, 0.0F);
     constexpr double step = 1.00016;
     for (double pos = 0; pos + 1 < sent.size(); pos += step) {
         const auto index = static_cast<std::size_t>(pos);
-        const auto direct = sent[index] + (sent[index + 1] - sent[index]) *
-                                            static_cast<float>(pos - index);
-        const auto reflected = index >= 63 ? sent[index - 63] : 0.0F;
-        received.push_back(direct * 0.65F + reflected * 0.20F);
+        received.push_back(std::lerp(reflected[index], reflected[index + 1],
+                                     static_cast<float>(pos - index)));
     }
     SaveModemReceiver modem;
     CHECK(modem.consume(received) == payload);

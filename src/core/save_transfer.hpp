@@ -40,10 +40,8 @@ inline constexpr int kSaveModemSampleRate = 48000;
 inline constexpr std::size_t kSaveModemSymbolSamples = 240;
 inline constexpr std::size_t kSaveModemLegacySymbolSamples = 120;
 
-enum class SaveAudioBand { Audible, HighFrequency };
-
 [[nodiscard]] std::vector<float> modulate_save_transfer(
-    const SaveTransferManager::Payload& payload, SaveAudioBand band = SaveAudioBand::Audible);
+    const SaveTransferManager::Payload& payload);
 [[nodiscard]] std::vector<float> modulate_legacy_save_transfer(
     const SaveTransferManager::Payload& payload);
 

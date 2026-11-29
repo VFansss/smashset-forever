@@ -42,7 +42,6 @@
     saveConfirm: document.getElementById("save-confirm"),
     saveChanges: document.getElementById("save-changes"),
     btnSendSave: document.getElementById("btn-send-save"),
-    saveHighFrequency: document.getElementById("save-high-frequency"),
     btnReceiveSave: document.getElementById("btn-receive-save"),
     btnCancelTransfer: document.getElementById("btn-cancel-transfer"),
     micMonitor: document.getElementById("mic-monitor"),
@@ -578,7 +577,6 @@
       button.disabled = !ready;
     }
     dom.btnCancelTransfer.hidden = !transfer;
-    dom.saveHighFrequency.disabled = !ready;
     dom.micMonitor.hidden = !transfer?.listen;
     dom.playReason.textContent = !dom.btnStart.disabled
       ? ""
@@ -822,15 +820,17 @@
     return wasmModule._smashset_web_submit_save_samples(count);
   }
 
-  function finishTransfer(current, notice, warning = false, cue) {
-    stopTransfer(current, cue === undefined);
+  function finishTransfer(current, notice, warning = false) {
+    const wasSending = current.playing;
+    stopTransfer(current);
     if (transfer !== current) return;
     transfer = null;
     saveBusy = false;
     wasmModule._smashset_web_cancel_save_receiver();
     refreshLaunchButtons();
-    if (notice) showSaveNotice(notice, warning);
-    if (cue !== undefined) void playSaveCue(current.context, cue);
+    if (notice) {
+      showSaveNotice(wasSending ? notice + " Remember to lower the media volume." : notice, warning);
+    }
   }
 
   async function confirmOverwrite(changes) {
@@ -934,7 +934,7 @@
       await current.context.resume();
       if (transfer !== current) return;
       if (!listen) {
-        const size = wasmModule._smashset_web_prepare_save_audio(dom.saveHighFrequency.checked ? 1 : 0);
+        const size = wasmModule._smashset_web_prepare_save_audio();
         if (!size) throw new Error("The save could not be read.");
         const offset = wasmModule._smashset_web_save_audio_samples() / 4;
         const buffer = current.context.createBuffer(1, size, MODEM_SAMPLE_RATE);
@@ -943,7 +943,8 @@
         current.source.buffer = buffer;
         current.source.loop = true;
         current.source.connect(current.context.destination);
-        showSaveNotice("Repeating Memory Card signal. Cancel to stop sending.");
+        showSaveNotice("Sending. Turn media volume up to maximum if it sounds clean. " +
+          "Bring the speaker close to the receiving microphone. Cancel to stop sending.");
         current.source.start();
         current.playing = true;
         return;
@@ -978,7 +979,7 @@
         const message = !current.receivedSamples ? "No microphone samples. Check input and permissions."
           : !current.heardInput ? "Microphone is silent. Check mute and the selected input."
           : "Sound detected, but no valid Memory Card signal. Move the devices closer and retry.";
-        finishTransfer(current, message, true, false);
+        finishTransfer(current, message, true);
       }, 45000);
       showSaveNotice("Listening. Choose Send on the other device.");
     } catch (error) {
@@ -1175,7 +1176,7 @@
     dom.btnReceiveSave.addEventListener("click", () => void startAudioTransfer(true));
     dom.btnSendSave.addEventListener("click", () => void startAudioTransfer(false));
     dom.btnCancelTransfer.addEventListener("click", () => {
-      if (transfer) finishTransfer(transfer, "Transfer canceled.");
+      if (transfer) finishTransfer(transfer, transfer.playing ? "Sending stopped." : "Transfer canceled.");
     });
     dom.btnImportSaves.addEventListener("click", () => {
       if (canManageSaves()) dom.importSavesInput.click();
