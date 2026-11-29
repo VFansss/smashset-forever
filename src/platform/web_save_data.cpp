@@ -129,6 +129,12 @@ EMSCRIPTEN_KEEPALIVE const char* smashset_web_apply_memory_card() {
     return description.c_str();
 }
 
+EMSCRIPTEN_KEEPALIVE const char* smashset_web_reset_savegame() {
+    const auto result = SaveTransferManager::restore(kSaveRoot, SaveTransferManager::default_payload());
+    description = result ? "" : result.error();
+    return description.c_str();
+}
+
 EMSCRIPTEN_KEEPALIVE void smashset_web_cancel_save_receiver() {
     receiver.reset();
     received.reset();

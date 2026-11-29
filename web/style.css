@@ -920,6 +920,17 @@ kbd {
   display: none;
 }
 
+.save-reset {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #3e3fcb40;
+}
+
+#save-reset-confirm:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+
 .mic-monitor {
   margin-top: 16px;
   font-size: 0.9rem;

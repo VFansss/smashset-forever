@@ -470,7 +470,7 @@ void MenuSession::push_title_description(std::size_t cursor, const Localization&
             break;
         case TitleEntry::SaveData:
             log_.push_blank_lines(3);
-            log_.push_line("Send or receive a Memory Card over audio.", TextColor::White);
+            log_.push_line("Send, receive, or reset savedata.", TextColor::White);
             log_.push_blank_lines(3);
             return;
         case TitleEntry::Exit:

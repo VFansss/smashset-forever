@@ -98,6 +98,7 @@ public:
     }
     bool take_save_data_request() noexcept { return session_.take_save_data_request(); }
     [[nodiscard]] Result<bool> restore_memory_card(const SaveTransferManager::Payload& payload);
+    [[nodiscard]] Result<bool> reset_savegame();
     [[nodiscard]] SaveTransferSnapshot memory_card() const {
         return {game_data_, key_item_set_, ranking_};
     }

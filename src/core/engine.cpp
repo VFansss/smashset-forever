@@ -320,6 +320,10 @@ Result<bool> Engine::restore_memory_card(const SaveTransferManager::Payload& pay
     return written;
 }
 
+Result<bool> Engine::reset_savegame() {
+    return restore_memory_card(SaveTransferManager::default_payload());
+}
+
 void Engine::draw_savedata_panel(std::span<const std::string> lines) {
     constexpr Rect panel{76, 66, 488, 348};
     framebuffer_.fill_rect(panel, Color32{40, 91, 155});

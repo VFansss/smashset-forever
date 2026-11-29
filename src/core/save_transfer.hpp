@@ -24,6 +24,7 @@ public:
         kGameDataByteSize + kKeyItemSetByteSize + kRankingByteSize;
     using Payload = std::array<std::uint8_t, kPayloadSize>;
 
+    [[nodiscard]] static Payload default_payload();
     [[nodiscard]] static Payload serialize(const SaveTransferSnapshot& snapshot);
     [[nodiscard]] static Result<SaveTransferSnapshot> parse(const Payload& payload);
     [[nodiscard]] static std::vector<std::uint8_t> encode(const Payload& payload);

@@ -93,6 +93,7 @@ struct AppContext {
     bool savedata_syncing = false;
     bool web_close_requested = false;
     int savedata_selection = 0;
+    std::optional<Uint64> savedata_reset_at;
     bool savedata_volume_reminder = false;
     std::size_t savedata_page = 0;
     std::array<bool, 4> savedata_keys{};
@@ -568,10 +569,18 @@ void request_savedata_microphone(AppContext& ctx) {
 #endif
 
 #ifdef __EMSCRIPTEN__
-EM_JS(void, smashset_sync_memory_card, (), {
-    FS.syncfs(false, (err) => Module._smashset_web_memory_card_synced(err ? 0 : 1));
+EM_JS(void, smashset_sync_memory_card, (int reset), {
+    FS.syncfs(false, (err) => Module._smashset_web_memory_card_synced(err ? 0 : 1, reset));
 });
 #endif
+
+void close_savedata(AppContext& ctx) {
+    ctx.save_audio.cancel();
+    ctx.savedata_open = false;
+    if (ctx.engine.game_data().bgm_enabled) {
+        ctx.music_player->resume();
+    }
+}
 
 void update_savedata(AppContext& ctx) {
     using AudioState = smashset::platform::SaveModemAudio::State;
@@ -608,6 +617,27 @@ void update_savedata(AppContext& ctx) {
         return;
     }
 #endif
+    if (ctx.savedata_reset_at) {
+        if (pressed(3)) {
+            ctx.savedata_reset_at.reset();
+        } else if (pressed(2) && SDL_GetTicks() >= *ctx.savedata_reset_at) {
+            ctx.savedata_reset_at.reset();
+            const auto reset = ctx.engine.reset_savegame();
+            if (!reset) {
+                ctx.savedata_notice = reset.error();
+            } else {
+#ifdef __EMSCRIPTEN__
+                ctx.savedata_syncing = true;
+                ctx.savedata_notice = "Saving reset...";
+                smashset_sync_memory_card(1);
+#else
+                close_savedata(ctx);
+#endif
+            }
+        }
+        ctx.savedata_keys = controls;
+        return;
+    }
     const auto previous = ctx.save_audio.state();
     ctx.save_audio.update();
     const auto state = ctx.save_audio.state();
@@ -625,11 +655,7 @@ void update_savedata(AppContext& ctx) {
             ctx.savedata_notice = state == AudioState::Sending ? "Sending stopped." :
                                                                "Transfer canceled.";
         } else {
-            ctx.save_audio.cancel();
-            ctx.savedata_open = false;
-            if (ctx.engine.game_data().bgm_enabled) {
-                ctx.music_player->resume();
-            }
+            close_savedata(ctx);
         }
     } else if (state == AudioState::Received) {
         if (pressed(0) && ctx.savedata_page >= 9) {
@@ -645,7 +671,7 @@ void update_savedata(AppContext& ctx) {
 #ifdef __EMSCRIPTEN__
                 ctx.savedata_syncing = true;
                 ctx.savedata_notice = "Saving Memory Card...";
-                smashset_sync_memory_card();
+                smashset_sync_memory_card(0);
 #else
                 ctx.savedata_notice = "Memory Card restored.";
                 ctx.sound_player->play(smashset::SfxId::Pi);
@@ -657,7 +683,7 @@ void update_savedata(AppContext& ctx) {
         }
     } else if (state != AudioState::Sending && state != AudioState::Listening) {
         if (pressed(0) || pressed(1)) {
-            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 2 : 1)) % 3;
+            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 3 : 1)) % 4;
         }
         if (pressed(2)) {
             ctx.savedata_notice.clear();
@@ -672,12 +698,11 @@ void update_savedata(AppContext& ctx) {
 #else
                 (void)ctx.save_audio.listen();
 #endif
-            } else {
+            } else if (ctx.savedata_selection == 2) {
                 ctx.save_audio.cancel();
-                ctx.savedata_open = false;
-                if (ctx.engine.game_data().bgm_enabled) {
-                    ctx.music_player->resume();
-                }
+                ctx.savedata_reset_at = SDL_GetTicks() + 15000;
+            } else {
+                close_savedata(ctx);
             }
         }
     }
@@ -704,7 +729,8 @@ void render_savedata(AppContext& ctx) {
     } else if (state == AudioState::Sending || state == AudioState::Listening) {
         lines.push_back(ctx.save_audio.message());
         if (state == AudioState::Sending) {
-            lines.emplace_back("Turn media volume up to maximum if it sounds clean.");
+            lines.emplace_back("Near-ultrasonic signal. You may not hear it.");
+            lines.emplace_back("Set media volume to maximum. Lower it if it crackles.");
             lines.emplace_back("Bring the speaker close to the receiving microphone.");
             lines.emplace_back("");
         } else {
@@ -721,14 +747,35 @@ void render_savedata(AppContext& ctx) {
         }
         lines.emplace_back("Back: cancel");
     } else {
-        constexpr std::array labels{"Send audio", "Receive audio", "Back"};
-        for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
-            lines.push_back(std::string(i == ctx.savedata_selection ? "> " : "  ") + labels[i]);
-        }
+        const auto option = [&](int index, const char* label) {
+            lines.push_back(std::string(index == ctx.savedata_selection ? "  > " : "    ") + label);
+        };
+        lines.emplace_back("--- Transfer savedata using speaker/microphone");
         lines.emplace_back("");
-        lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
-        if (ctx.savedata_volume_reminder) {
-            lines.emplace_back("Remember to lower the media volume.");
+        option(0, "Send audio");
+        option(1, "Receive audio");
+        lines.emplace_back("");
+        lines.emplace_back("--- DANGER - Reset Savegame");
+        lines.emplace_back("");
+        option(2, "Reset savegame");
+        lines.emplace_back("");
+        option(3, "Exit");
+        lines.emplace_back("");
+        if (ctx.savedata_reset_at) {
+            lines.emplace_back("Erases all progress, unlocks, items, and records.");
+            lines.emplace_back("Keeps key settings and Forever.dat.");
+            const auto now = SDL_GetTicks();
+            if (now < *ctx.savedata_reset_at) {
+                const auto seconds = (*ctx.savedata_reset_at - now + 999) / 1000;
+                lines.emplace_back("Confirm in " + std::to_string(seconds) + "s. Back to cancel.");
+            } else {
+                lines.emplace_back("Press Confirm again to reset. Back to cancel.");
+            }
+        } else {
+            lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
+            if (ctx.savedata_volume_reminder) {
+                lines.emplace_back("Remember to lower the media volume.");
+            }
         }
     }
     ctx.engine.draw_savedata_panel(lines);
@@ -1497,9 +1544,13 @@ EMSCRIPTEN_KEEPALIVE void smashset_web_close_game() {
     }
 }
 
-EMSCRIPTEN_KEEPALIVE void smashset_web_memory_card_synced(int ok) {
+EMSCRIPTEN_KEEPALIVE void smashset_web_memory_card_synced(int ok, int reset) {
     if (g_emscripten_ctx != nullptr) {
         g_emscripten_ctx->savedata_syncing = false;
+        if (ok && reset) {
+            close_savedata(*g_emscripten_ctx);
+            return;
+        }
         g_emscripten_ctx->savedata_notice = ok ? "Memory Card restored." :
                                                 "Browser storage failed. Try again.";
         g_emscripten_ctx->sound_player->play(ok ? smashset::SfxId::Pi : smashset::SfxId::Cat2);

@@ -225,7 +225,7 @@
       <section id="saves" class="saves" aria-labelledby="saves-title">
         <div class="saves-head">
           <h2 id="saves-title">Memory Card</h2>
-          <p>One save for this browser. Move it between devices with sound or download a ZIP backup.</p>
+          <p>Send, receive, or reset savedata. Use the File tab to download or restore a ZIP backup.</p>
         </div>
 
         <div class="memory-card-preview" aria-label="Saved progress">
@@ -250,14 +250,15 @@
 
         <div id="panel-sound" class="tab-panel" role="tabpanel" aria-labelledby="tab-sound" tabindex="0">
           <div class="save-col">
+            <h3>Transfer savedata using speaker/microphone</h3>
             <ol class="transfer-steps">
               <li>On the receiving device, choose <strong>Receive audio</strong> and allow microphone access.</li>
               <li>On the sending device, choose <strong>Send audio</strong>.</li>
               <li>Review the changes on the receiving device and confirm the overwrite.</li>
             </ol>
             <div class="memory-card-actions">
-              <button id="btn-receive-save" type="button" class="btn-blue" disabled>Receive audio</button>
               <button id="btn-send-save" type="button" class="btn-blue" disabled>Send audio</button>
+              <button id="btn-receive-save" type="button" class="btn-blue" disabled>Receive audio</button>
               <button id="btn-cancel-transfer" type="button" class="btn-quiet" hidden>Cancel transfer</button>
             </div>
             <div id="mic-monitor" class="mic-monitor" hidden>
@@ -289,6 +290,20 @@
           </div>
         </div>
 
+        <div class="save-reset save-col">
+          <h3>DANGER - Reset Savegame</h3>
+          <div class="memory-card-actions">
+            <button id="btn-reset-save" type="button" class="btn-quiet" disabled>Reset savegame</button>
+          </div>
+          <div id="save-reset-confirm" hidden>
+            <p>Erases all progress, unlocks, items, and records. Keeps key settings and <code>Forever.dat</code>.</p>
+            <p id="save-reset-countdown" role="timer"></p>
+            <div class="memory-card-actions">
+              <button id="btn-cancel-reset" type="button" class="btn-quiet">Cancel</button>
+              <button id="btn-confirm-reset" type="button" class="btn-blue" disabled>Confirm reset</button>
+            </div>
+          </div>
+        </div>
         <p id="saves-hint" class="saves-hint" hidden>Use SAVEDATA from the game title menu, or close the game to manage saves here.</p>
         <div id="save-notice" class="notice hidden" role="status" aria-live="polite"></div>
         <dialog id="save-confirm" class="save-confirm" aria-labelledby="save-confirm-title">

@@ -77,6 +77,10 @@ std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes) {
 
 }  // namespace
 
+SaveTransferManager::Payload SaveTransferManager::default_payload() {
+    return serialize({default_game_data(), default_key_item_set(), default_ranking_data()});
+}
+
 SaveTransferManager::Payload SaveTransferManager::serialize(const SaveTransferSnapshot& snapshot) {
     Payload payload{};
     auto next = std::ranges::copy(serialize_game_data(snapshot.game), payload.begin()).out;

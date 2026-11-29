@@ -44,6 +44,11 @@
     btnSendSave: document.getElementById("btn-send-save"),
     btnReceiveSave: document.getElementById("btn-receive-save"),
     btnCancelTransfer: document.getElementById("btn-cancel-transfer"),
+    btnResetSave: document.getElementById("btn-reset-save"),
+    saveResetConfirm: document.getElementById("save-reset-confirm"),
+    saveResetCountdown: document.getElementById("save-reset-countdown"),
+    btnCancelReset: document.getElementById("btn-cancel-reset"),
+    btnConfirmReset: document.getElementById("btn-confirm-reset"),
     micMonitor: document.getElementById("mic-monitor"),
     micLevel: document.getElementById("mic-level"),
     micReading: document.getElementById("mic-reading"),
@@ -85,6 +90,7 @@
   let gameExited = false;
   let saveStorageReady = false;
   let saveBusy = false;
+  let resetConfirmation = null;
   let transfer = null;
   let selectedZipName = "";
   let selectedZipBytes = null;
@@ -573,7 +579,8 @@
     dom.btnStartLabel.textContent =
       wasmModule === null ? "Loading…" : isPrivate && selectedZipBytes === null ? "Play private bundle" : "Play";
     dom.btnStartDiagnostic.disabled = !ready || gameExited;
-    for (const button of [dom.btnExportSaves, dom.btnImportSaves, dom.btnSendSave, dom.btnReceiveSave]) {
+    for (const button of [dom.btnExportSaves, dom.btnImportSaves, dom.btnSendSave,
+                          dom.btnReceiveSave, dom.btnResetSave]) {
       button.disabled = !ready;
     }
     dom.btnCancelTransfer.hidden = !transfer;
@@ -770,6 +777,49 @@
     return wasmModule && saveStorageReady && !gameRunning && !saveBusy;
   }
 
+  function askToResetSavegame() {
+    if (!canManageSaves()) return;
+    saveBusy = true;
+    dom.saveNotice.classList.add("hidden");
+    dom.saveResetConfirm.hidden = false;
+    dom.btnConfirmReset.disabled = true;
+    const deadline = performance.now() + 15000;
+    const updateCountdown = () => {
+      const seconds = Math.ceil((deadline - performance.now()) / 1000);
+      dom.saveResetCountdown.textContent = seconds > 0 ? `Confirm in ${seconds}s.` : "Ready to confirm.";
+      if (seconds <= 0) {
+        clearInterval(resetConfirmation.timer);
+        dom.btnConfirmReset.disabled = false;
+      }
+    };
+    resetConfirmation = {deadline, timer: setInterval(updateCountdown, 250)};
+    updateCountdown();
+    refreshLaunchButtons();
+    dom.btnCancelReset.focus();
+  }
+
+  async function finishResetSavegame(confirmed) {
+    if (!resetConfirmation || (confirmed && performance.now() < resetConfirmation.deadline)) return;
+    clearInterval(resetConfirmation.timer);
+    resetConfirmation = null;
+    dom.saveResetConfirm.hidden = true;
+    try {
+      if (confirmed) {
+        const error = wasmModule.ccall("smashset_web_reset_savegame", "string", [], []);
+        if (error) throw new Error(error);
+        refreshSaveSummary();
+        await syncSaves(false);
+        showSaveNotice(wasmModule.saveVolatile ? "Savegame reset for this visit." : "Savegame reset.");
+      }
+    } catch (error) {
+      showSaveNotice("Could not save the reset: " + error.message, true);
+    } finally {
+      saveBusy = false;
+      refreshLaunchButtons();
+      dom.btnResetSave.focus();
+    }
+  }
+
   function closeAudioContext(context) {
     if (context.state !== "closed") void context.close().catch(() => {});
   }
@@ -943,7 +993,8 @@
         current.source.buffer = buffer;
         current.source.loop = true;
         current.source.connect(current.context.destination);
-        showSaveNotice("Sending. Turn media volume up to maximum if it sounds clean. " +
+        showSaveNotice("Sending a near-ultrasonic signal. You may not hear it. " +
+          "Set media volume to maximum. Lower it if it crackles. " +
           "Bring the speaker close to the receiving microphone. Cancel to stop sending.");
         current.source.start();
         current.playing = true;
@@ -1175,6 +1226,9 @@
     });
     dom.btnReceiveSave.addEventListener("click", () => void startAudioTransfer(true));
     dom.btnSendSave.addEventListener("click", () => void startAudioTransfer(false));
+    dom.btnResetSave.addEventListener("click", askToResetSavegame);
+    dom.btnCancelReset.addEventListener("click", () => void finishResetSavegame(false));
+    dom.btnConfirmReset.addEventListener("click", () => void finishResetSavegame(true));
     dom.btnCancelTransfer.addEventListener("click", () => {
       if (transfer) finishTransfer(transfer, transfer.playing ? "Sending stopped." : "Transfer canceled.");
     });

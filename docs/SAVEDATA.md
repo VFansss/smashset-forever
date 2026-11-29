@@ -167,6 +167,11 @@ before asking to overwrite the save.
 Audio transfers preserve the destination's `KeyConf.sav` and `Forever.dat`. The web portal's
 **File** tab can back up or import both.
 
+**Reset savegame** restores the defaults for `GameData.sav`, `KeyItemSet.sav`, and
+`Ranking.sav`. Wait 15 seconds after selecting the action, then confirm again. The game
+also updates its live state and returns to the title menu. The portal offers the same
+reset while the game is closed. Both leave `KeyConf.sav` and `Forever.dat` alone.
+
 #### Transfer format
 
 The transfer contains the 362 original bytes of `GameData.sav`, `KeyItemSet.sav`, and

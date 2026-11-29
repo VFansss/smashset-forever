@@ -7,6 +7,7 @@
 #include <numbers>
 
 #include "core/binary_io.hpp"
+#include "core/engine.hpp"
 #include "core/save_transfer.hpp"
 
 using namespace smashset;
@@ -139,6 +140,45 @@ TEST_CASE("Memory Card recovers all three files after an interrupted restore") {
     for (const auto* name : {"KeyConf.sav", "Forever.dat"}) {
         const auto bytes = detail::read_binary_file(save / name, "test");
         REQUIRE(bytes.ok());
+        CHECK(std::ranges::equal(bytes.value(), sentinel));
+    }
+}
+
+TEST_CASE("Reset savegame replaces disk and live progress and retains control and port settings") {
+    const auto root = std::filesystem::temp_directory_path() /
+        ("smashset-save-reset-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() {
+            std::error_code ignored;
+            std::filesystem::remove_all(path, ignored);
+        }
+    } cleanup{root};
+
+    SaveTransferSnapshot existing{default_game_data(), default_key_item_set(), default_ranking_data()};
+    existing.game.play_time_frames = 1800;
+    existing.items.owned_counts[0] = 5;
+    record_mode_ranking(existing.ranking.trial, 18, 30000, 400, true);
+    REQUIRE(SaveTransferManager::restore(root, SaveTransferManager::serialize(existing)));
+    const std::array<std::uint8_t, 3> sentinel{2, 4, 8};
+    for (const auto* name : {"KeyConf.sav", "Forever.dat"}) {
+        REQUIRE(detail::write_binary_file(root / "Save" / name, sentinel, "test"));
+    }
+
+    Engine engine;
+    engine.init_synthetic({}, existing.game, existing.ranking, default_key_config(), 1,
+                          Localization{}, existing.items, root);
+    REQUIRE(engine.reset_savegame());
+    const auto defaults = SaveTransferManager::serialize(
+        {default_game_data(), default_key_item_set(), default_ranking_data()});
+    CHECK(SaveTransferManager::serialize(engine.memory_card()) == defaults);
+    const auto persisted = SaveTransferManager::load(root);
+    REQUIRE(persisted);
+    CHECK(SaveTransferManager::serialize(persisted.value()) == defaults);
+    for (const auto* name : {"KeyConf.sav", "Forever.dat"}) {
+        const auto bytes = detail::read_binary_file(root / "Save" / name, "test");
+        REQUIRE(bytes);
         CHECK(std::ranges::equal(bytes.value(), sentinel));
     }
 }
