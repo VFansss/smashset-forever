@@ -32,7 +32,7 @@ struct VsItemArrival {
 [[nodiscard]] bool vs_ball_can_damage(const Ball& ball, int player) noexcept;
 [[nodiscard]] std::optional<VsArrival> predict_vs_ball(const VsSession& match, Ball ball,
                                                       int player, int horizon,
-                                                      bool predict_bounces) noexcept;
+                                                      int bounce_budget) noexcept;
 [[nodiscard]] std::optional<VsItemArrival> predict_vs_item(FallingItem item, int player) noexcept;
 
 void advance_vs_ball_speed(Ball& ball) noexcept;

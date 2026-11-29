@@ -209,13 +209,13 @@ TEST_CASE("VS can forecast a nearby direct ball without anticipating a wall boun
     ball.y = 54.0;
     ball.vx = -2.0;
     ball.vy = 0.0;
-    REQUIRE(predict_vs_ball(vs, ball, 1, 26, false).has_value());
-    CHECK(!predict_vs_ball(vs, ball, 1, 10, false).has_value());
+    REQUIRE(predict_vs_ball(vs, ball, 1, 26, 0).has_value());
+    CHECK(!predict_vs_ball(vs, ball, 1, 10, 0).has_value());
 
     ball.y = 24.0;
     ball.vy = -1.0;
-    CHECK(!predict_vs_ball(vs, ball, 1, 26, false).has_value());
-    CHECK(predict_vs_ball(vs, ball, 1, 100, true).has_value());
+    CHECK(!predict_vs_ball(vs, ball, 1, 26, 0).has_value());
+    CHECK(predict_vs_ball(vs, ball, 1, 34, 1).has_value());
 }
 
 TEST_CASE("VS CPU fires at an open ball in GUN and evades a harmful item in SURVIVAL") {
