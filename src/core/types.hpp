@@ -42,6 +42,14 @@ struct PlayerPadInput {
     bool hotbar_use = false;   // X / Square / RT (Use active slot in Trial, Equip in KeyItem)
     bool lang_toggle = false;  // BACK / Select (Live EN/JA toggle, equivalent to F2)
 
+    // Direct Key Item chords (Android touch controls): while one group is held, the next
+    // direction press uses that group's slot (Down/Right/Up/Left = 1-4 or 5-8, counterclockwise from
+    // the bottom) instead of moving.
+    bool item_group_low = false;   // touch "1-4" button: slots 1-4
+    bool item_group_high = false;  // touch "5-8" button: slots 5-8
+    /// True when this pad picks Key Items with the chords above (no LB/RB hotbar cursor).
+    bool chord_items = false;
+
     bool operator==(const PlayerPadInput&) const = default;
 };
 

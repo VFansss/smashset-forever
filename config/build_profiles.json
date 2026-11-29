@@ -19,6 +19,30 @@
         { "target": "host", "config": "release", "test": true }
       ]
     },
+    "dev-android-arm64": {
+      "description": "Local Android loop on a device: debug APK for 64-bit ARM phones and handhelds (arm64-v8a).",
+      "steps": [
+        { "target": "android", "config": "debug", "abis": "arm64-v8a" }
+      ]
+    },
+    "dev-android-x86_64": {
+      "description": "Local Android loop on the emulator: debug APK for x86_64.",
+      "steps": [
+        { "target": "android", "config": "debug", "abis": "x86_64" }
+      ]
+    },
+    "ci-android": {
+      "description": "CI gate for Android: arm64-v8a debug APK (installable on phones/handhelds) + Android lint.",
+      "steps": [
+        { "target": "android", "config": "debug", "test": true, "abis": "arm64-v8a" }
+      ]
+    },
+    "release-android": {
+      "description": "Tagged release: signed, asset-free universal APK (arm64-v8a, armeabi-v7a, x86_64; needs the signing secrets, see android/README.md).",
+      "steps": [
+        { "target": "android", "config": "release", "test": true, "package": true }
+      ]
+    },
     "ci-web": {
       "description": "CI GitHub Pages deploy: multi-file WASM release only (no debug, no single-file).",
       "steps": [

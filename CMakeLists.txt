@@ -148,6 +148,7 @@ add_library(smashset_core STATIC
     src/core/software_text_renderer.cpp
     src/core/soundfont_backend.cpp
     src/core/stage_patterns.cpp
+    src/core/touch_controls.cpp
     src/core/unifont_jp_data.cpp
     src/core/zip_archive.cpp
     "${SMASHSET_PRIVATE_BUNDLE_SOURCE}"
@@ -205,6 +206,7 @@ if(SMASHSET_BUILD_APP)
         src/platform/audio/sdl_midi_music_player.cpp
         src/platform/audio/sdl_sound_player.cpp
         src/platform/input/sdl_gamepad_manager.cpp
+        src/platform/input/touch_overlay_renderer.cpp
         src/platform/text/null_text_renderer.cpp
     )
     if(WIN32)
@@ -214,6 +216,9 @@ if(SMASHSET_BUILD_APP)
             src/platform/console/win32_console.cpp
         )
         target_link_libraries(smashset_platform PRIVATE winmm gdi32)
+    elseif(ANDROID)
+        target_sources(smashset_platform PRIVATE src/platform/console/android_console.cpp)
+        target_link_libraries(smashset_platform PRIVATE log)
     else()
         target_sources(smashset_platform PRIVATE src/platform/console/null_console.cpp)
     endif()
@@ -223,14 +228,28 @@ if(SMASHSET_BUILD_APP)
     )
     smashset_apply_warnings(smashset_platform)
 
-    add_executable(smashset
-        src/platform/main_sdl3.cpp
-    )
+    if(ANDROID)
+        # Android loads the game as libmain.so from the Java SDLActivity (see android/). SDL3 is linked
+        # statically into it, so GameActivity.getLibraries() only lists "main".
+        add_library(smashset SHARED
+            src/platform/main_sdl3.cpp
+        )
+        set_target_properties(smashset PROPERTIES OUTPUT_NAME "main")
+    else()
+        add_executable(smashset
+            src/platform/main_sdl3.cpp
+        )
+    endif()
     target_link_libraries(smashset PRIVATE
         smashset_core
         smashset_platform
         SDL3::SDL3
     )
+    if(ANDROID)
+        target_link_libraries(smashset PRIVATE android log)
+        # 16 KB page-size compatible ELF segments (Android 15+ devices).
+        target_link_options(smashset PRIVATE "-Wl,-z,max-page-size=16384")
+    endif()
     smashset_apply_warnings(smashset)
     if(MINGW)
         # Self-contained smashset.exe: link libgcc, libstdc++ and winpthread statically. Some MinGW
@@ -297,6 +316,7 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_singleplay_modes.cpp
         tests/test_software_text_renderer.cpp
         tests/test_stage_patterns.cpp
+        tests/test_touch_controls.cpp
         tests/test_trial_bosses.cpp
         tests/test_trial_items.cpp
         tests/test_trial_physics.cpp

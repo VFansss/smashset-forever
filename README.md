@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/VFansss/smashset-forever?color=blue" alt="License: AGPL-3.0" /></a>
   <img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white" alt="C++20" />
   <img src="https://img.shields.io/badge/SDL-3-1D4F91" alt="SDL3" />
-  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Web%20%7C%20macOS%20(beta)-6F6FF0" alt="Platforms: Windows, Web, macOS (beta)" />
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Web%20%7C%20Android%20%7C%20macOS%20(beta)-6F6FF0" alt="Platforms: Windows, Web, Android, macOS (beta)" />
   <img src="https://img.shields.io/badge/original%20assets-0%20bytes-66F0A0" alt="Zero original assets" />
 </p>
 
@@ -43,6 +43,7 @@
 1. **Get the original game**: download your own copy of *SmashSet* v2.3 from the **⬇️ Download Original Game** link in the table above. Keep the `.zip` as-is or unpack it; both work.
 2. **Pick a version of SmashSet Forever**:
    - **🌐 Web (no install)**: <https://vfansss.github.io/smashset-forever/>. Drop your `SmashSet.zip` (or `smash23.zip`) onto the page and press **Play**. The web version always tracks the latest `master`. Saves stay in your browser (see [Savedata](#savedata)).
+   - **📱 Android (Android 10+)**: install the `.apk` from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases/latest). On first start, pick your `SmashSet.zip` with the file picker; the app keeps a copy, so the game starts directly afterwards. Touch controls sit beside the picture; controllers and handhelds (e.g. Retroid Pocket) work too.
    - **🖥️ Desktop**: download the latest Windows package from [GitHub Releases](https://github.com/VFansss/smashset-forever/releases/latest) (a self-contained `smashset.exe`, no installer). A macOS package is published as a beta; Linux is not released yet, but you can [build it yourself](BUILDING.md).
 3. **Desktop**: put the original `.zip` (any name, e.g. `smash23.zip`) or its extracted folder **next to `smashset.exe`** and double-click it. If nothing is found, the game window explains what to do. To use game data stored elsewhere:
    ```powershell
@@ -65,6 +66,7 @@ can move them freely between the desktop and web versions. Nothing is ever writt
 | **Linux** (game from a `.zip`) | `~/.local/share/smashset-forever/SmashSetForever/Save/` |
 | **macOS** (game from a `.zip`) | `~/Library/Application Support/smashset-forever/SmashSetForever/Save/` |
 | **Desktop** (extracted game folder) | The `Save/` folder inside the game folder, exactly like the original game, so existing *SmashSet* progress carries over |
+| **Android** | App storage (`files/Save/`), included in Android backup. Removed if you uninstall the app or clear its data |
 | **Web** | Your browser's storage for the site (IndexedDB). It survives closing the page, but only in that browser on that device, and clearing the site's data erases it |
 
 - **Back up / move web saves**: use the **Saves** area of the web page. *Export* downloads a `.zip` with the save files;
@@ -129,6 +131,10 @@ Useful CLI options:
 - `--soundfont <path.sf2>`: Load a Roland GS/GM SoundFont (`.sf2`) via **TinySoundFont** (also configurable via `SMASHSET_SOUNDFONT`; on WebAssembly, **GeneralUser GS** is fetched and cached automatically in IndexedDB with zero user action).
 
 ### Controls, Gamepads & Debug Overlays
+- **Android**: touch controls in the side bands (▲/▼ move, ▶ forward/aim, hold ✕ for back, hold **1-4** / **5-8**
+  and drag to use a Key Item: down is 1 / 5, then counterclockwise) or a controller with the same buttons as
+  the web version (A confirm, B back, LB/RB + X/RT for Key Items). In-game **EXIT** returns to the app menu.
+  Full table in [`android/README.md`](android/README.md#controls).
 - **Keyboard** (remappable in `KEY CONF`): `↑` / `↓` move the paddle and menu cursor, `SPACE` toggles the aim sight (move it with `↑` / `↓` while ON), `ENTER` confirms, `ESC` goes back / pauses, `1`–`8` use Key Items, `F2` toggles the UI language. On **Web/Android**, `BACKSPACE` also goes back from `OPTION`, `KEY CONF`, and `KEY-ITEM`, and opens the in-game pause menu (and `OPTION` gets a **Back** row), since browsers may keep `ESC` for leaving fullscreen.
 - **Keyboard-Free 2-Player Gamepad Support**: Plug in up to two controllers via `SdlGamepadManager` (`src/platform/input/sdl_gamepad_manager.cpp`, powered by SDL3's cross-platform Gamepad API for **Windows, Linux, macOS, Browser/WASM, and Android** with hot-plug and automatic focus-loss input clearing):
   - **D-Pad / Left Stick**: Move menu cursor, aim sight, or paddle (and cycle slots `1`–`8` inside `KEY-ITEM` left/right).
@@ -174,6 +180,7 @@ These tools are not part of the game, but SmashSet Forever owes them a lot:
 - [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) — Complete third-party library inventory, copyright notices, and licenses
 - [`docs/ASSETS.md`](docs/ASSETS.md) — User-supplied assets, archive links, `.zip` loading, and private-build policy
 - [`docs/WASM.md`](docs/WASM.md) — Emscripten (`emsdk`) setup, WebAssembly build, and local browser serving
+- [`android/README.md`](android/README.md) — Android app: toolchain (command line only), building, devices/emulator, and controls
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Layered design, SDL3 callbacks, rendering, and audio strategy
 - [`docs/SAVEDATA.md`](docs/SAVEDATA.md) — Original `Save/*.sav` formats, `Save/Forever.dat`, and Debug Unlock Mode
 - [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) — C++20 coding conventions and determinism rules

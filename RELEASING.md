@@ -31,7 +31,7 @@ itself when the tag reaches GitHub. Follow it in the **Actions** tab.
 | :--- | :--- | :--- |
 | Push / PR on any branch | CI (`ci-test` profile) | Release build + unit tests. Nothing published. |
 | Push to `master` | CI, then Deploy Web | When CI is green, Deploy Web publishes the site CI already built to GitHub Pages (**by design**: the web version is always cutting edge, desktop releases follow tags). Redeploy by hand: Actions -> Deploy Web -> Run workflow. |
-| Push of a tag `vX.Y.Z` | Release (`release` profile) | GitHub Release with asset-free desktop packages: Windows zip (required); macOS best-effort until verified; Linux disabled while in alpha (commented out in `release.yml`). The web build is never released; it lives on GitHub Pages. |
+| Push of a tag `vX.Y.Z` | Release (`release` + `release-android` profiles) | GitHub Release with asset-free desktop packages: Windows zip (required); macOS best-effort until verified; Linux disabled while in alpha (commented out in `release.yml`); the signed universal Android APK (required; needs the signing secrets, see below). The web build is never released; it lives on GitHub Pages. |
 | Push of a tag `vX.Y.Z-rc.N`, or any `v*` tag on a commit not on `master` (e.g. a `dev` branch) | Release | Same packages, published as a GitHub **pre-release** (preview). |
 
 Debug builds and the offline single-file HTML are **local-only** (`py build.py build -t wasm -c release --single-file`):
@@ -41,6 +41,32 @@ CI never builds them, Pages never serves them, releases never ship them.
 Fully automatic — nothing to configure: the pipeline marks the GitHub Release as **pre-release** when the tag has
 a suffix (`v0.2.0-rc.1`) **or** the tagged commit is not on `master` (e.g. tagged on `dev`). Otherwise it is a normal
 "Latest" release.
+
+## Android signing secrets
+
+The Android APK must be signed with the same key in every release, or players cannot update it. The key never
+goes into Git: add it once as repository secrets (Settings -> Secrets and variables -> Actions):
+
+| Secret | Value |
+| :--- | :--- |
+| `SMASHSET_ANDROID_KEYSTORE_BASE64` | The keystore file, base64-encoded |
+| `SMASHSET_ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `SMASHSET_ANDROID_KEY_ALIAS` | Key alias |
+| `SMASHSET_ANDROID_KEY_PASSWORD` | Key password |
+
+From a terminal with the GitHub CLI logged in, in the folder that holds the key (each command reads the value
+from the file or asks for it, so nothing ends up in the shell history):
+
+```powershell
+gh secret set SMASHSET_ANDROID_KEYSTORE_BASE64 --repo VFansss/smashset-forever --body (Get-Content smashset-forever-release.jks.base64.txt -Raw)
+gh secret set SMASHSET_ANDROID_KEYSTORE_PASSWORD --repo VFansss/smashset-forever   # prompts for the value
+gh secret set SMASHSET_ANDROID_KEY_ALIAS --repo VFansss/smashset-forever --body smashset-forever
+gh secret set SMASHSET_ANDROID_KEY_PASSWORD --repo VFansss/smashset-forever        # prompts for the value
+```
+
+The APK (`smashset-forever-X.Y.Z-android-universal-release.apk`) is a **required** release asset, like the
+Windows zip: without the secrets the Android job fails and nothing is published. Local signed builds use the
+same names as environment variables; see [`BUILDING.md`](BUILDING.md#android-release-signing).
 
 ## Version label shown in the game
 

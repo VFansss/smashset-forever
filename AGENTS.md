@@ -77,6 +77,7 @@ This document defines mandatory rules, architecture boundaries, legal and reimpl
   cmake --build --preset win-mingw-debug
   ctest --preset win-mingw-debug --output-on-failure
   ```
+- **Android**: SDK in `%USERPROFILE%\tools\android-sdk` (`ANDROID_HOME`; NDK `29.0.14206865`, CMake `4.1.2`, `platforms/android-37.0`, emulator + `android-29` x86_64 image). Gradle runs on **JDK 21** (`C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot`); `build.py` finds it by itself, so `JAVA_HOME` can stay on JDK 25 for Ghidra. Build with `py build.py build --profile dev-android-arm64` (owner's devices are arm64) or `dev-android-x86_64` (emulator); details in [`android/README.md`](android/README.md).
 - **Python**: Invoke `py` (Python 3.13.9). Do NOT invoke `python`, which points to the Microsoft Store alias on this machine.
 - **PowerShell Shims**: Local execution policy blocks `.ps1` wrappers (`npm.ps1`, `npx.ps1`, `rea.ps1`). Invoke `.cmd` equivalents (`npm.cmd`, `npx.cmd`, `rea.cmd`) when running Node/REA commands.
 - **Reverse Engineering**:

@@ -48,7 +48,7 @@
 | **Linux** | SDL3 (`SDL_MAIN_USE_CALLBACKS`) | SDL3 Keyboard / Gamepad | Planned (`NullMusicPlayer` stub now) | Target |
 | **macOS** | SDL3 (`SDL_MAIN_USE_CALLBACKS`) | SDL3 Keyboard / Gamepad | Planned (`NullMusicPlayer` stub now) | Target |
 | **Browser (WASM)** | Emscripten + SDL3 callbacks | SDL3 Web events | Planned (WebAudio / WAV or synth) | Future |
-| **Android** | SDL3 Android Activity | SDL3 Touch / Gamepad | Planned | Future |
+| **Android** | SDL3 Android Activity (`GameActivity`, [`android/`](../android/README.md)) | Touch controls in the side bands / SDL3 Gamepad | SDL3 SFX + built-in MIDI synth | Phase A-3 (released) |
 
 Using **`SDL_MAIN_USE_CALLBACKS`** avoids a blocking `while (running)` loop, which is required for clean browser (`requestAnimationFrame`) and Android lifecycle integration.
 

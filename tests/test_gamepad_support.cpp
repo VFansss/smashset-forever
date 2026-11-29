@@ -400,3 +400,136 @@ TEST_CASE("Trial gameplay uses LB/RB and X/RT to cycle & activate hotbar without
     CHECK(ts.paddle().life == 5);
     CHECK(ts.remaining_charges()[1] == 2);
 }
+
+namespace {
+
+/// One touch item chord: hold the group button, press a direction, release both.
+void chord_p1(smashset::Engine& engine, bool high_group, void (*dir_fn)(smashset::PlayerPadInput&)) {
+    smashset::InputState hold;
+    hold.pads[0].connected = true;
+    hold.pads[0].chord_items = true;
+    hold.pads[0].item_group_low = !high_group;
+    hold.pads[0].item_group_high = high_group;
+    engine.tick(hold);
+    smashset::InputState press = hold;
+    dir_fn(press.pads[0]);
+    engine.tick(press);
+    engine.tick(press);  // still held: must not fire twice
+    smashset::InputState release;
+    release.pads[0].connected = true;
+    release.pads[0].chord_items = true;
+    engine.tick(release);
+    (void)engine.take_audio_commands();
+}
+
+void tap_chord_pad(smashset::Engine& engine, void (*set_fn)(smashset::PlayerPadInput&)) {
+    smashset::InputState down;
+    down.pads[0].connected = true;
+    down.pads[0].chord_items = true;
+    set_fn(down.pads[0]);
+    engine.tick(down);
+    smashset::InputState up;
+    up.pads[0].connected = true;
+    up.pads[0].chord_items = true;
+    engine.tick(up);
+    (void)engine.take_audio_commands();
+}
+
+}  // namespace
+
+TEST_CASE("Touch item chords: group + direction use Key Items 1-8 in Trial without moving the paddle") {
+    smashset::KeyItemSet owned = smashset::default_key_item_set();
+    owned.owned_counts[0] = 2;  // Barrier -> slot 1 (1-4 + Down)
+    owned.owned_counts[1] = 2;  // Recover1 -> slot 5 (5-8 + Down)
+    owned.equipped_slots = {0, -1, -1, -1, 1, -1, -1, -1};
+
+    smashset::Engine eng;
+    eng.init_synthetic(make_menu_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x778899AAU,
+                       smashset::Localization{},
+                       owned);
+    (void)eng.take_audio_commands();
+    for (int i = 0; i < 12; ++i) {
+        tap_chord_pad(eng, [](auto&) {});
+    }
+    // Chord pads pick slots directly: no LB/RB hotbar cursor.
+    CHECK(!eng.pad_hotbar_cursor_visible());
+
+    tap_chord_pad(eng, [](auto& p) { p.action = true; });  // PlayModeSelect
+    for (int i = 0; i < 12; ++i) {
+        tap_chord_pad(eng, [](auto&) {});
+    }
+    tap_chord_pad(eng, [](auto& p) { p.action = true; });  // Trial
+    REQUIRE(eng.current_scene() == smashset::SceneId::Trial);
+
+    auto& ts = eng.mutable_trial_session();
+    ts.mutable_paddle().serve_timer = 0;
+    ts.mutable_paddle().sight.visible = false;
+    ts.mutable_paddle().life = 3;
+    for (auto& b : ts.mutable_balls()) {
+        b.x = 180.0;
+        b.y = 24.0;
+        b.vx = 0.0;
+        b.vy = 0.0;
+        b.endless_timer = 0;
+    }
+
+    const double paddle_y = ts.paddle().y;
+    chord_p1(eng, false, [](auto& p) { p.down = true; });  // 1-4 + Down = slot 1
+    CHECK(ts.paddle().is_gauge_active(smashset::GaugeKind::Barrier));
+    CHECK(ts.remaining_charges()[0] == 1);
+    CHECK(ts.paddle().y == paddle_y);
+
+    chord_p1(eng, true, [](auto& p) { p.down = true; });  // 5-8 + Down = slot 5
+    CHECK(ts.paddle().life == 4);
+    CHECK(ts.remaining_charges()[1] == 1);
+    CHECK(ts.paddle().y == paddle_y);
+
+    // Empty slots (1-4 + Up = slot 3) do nothing, and the chord does not move the paddle.
+    chord_p1(eng, false, [](auto& p) { p.up = true; });
+    CHECK(ts.paddle().y == paddle_y);
+    CHECK(!eng.pad_hotbar_cursor_visible());
+}
+
+TEST_CASE("Touch item chords: group + direction assign the selected Key Item to slots 1-8 in KEY-ITEM") {
+    smashset::KeyItemSet owned = smashset::default_key_item_set();
+    owned.owned_counts[0] = 3;  // Barrier
+    owned.owned_counts[1] = 5;  // Recover1
+
+    smashset::Engine eng;
+    eng.init_synthetic(make_menu_assets(),
+                       smashset::default_game_data(),
+                       smashset::default_ranking_data(),
+                       smashset::default_key_config(),
+                       0x33445566U,
+                       smashset::Localization{},
+                       owned);
+    (void)eng.take_audio_commands();
+    for (int i = 0; i < 12; ++i) {
+        tap_chord_pad(eng, [](auto&) {});
+    }
+    tap_chord_pad(eng, [](auto& p) { p.action = true; });  // PlayModeSelect
+    for (int i = 0; i < 12; ++i) {
+        tap_chord_pad(eng, [](auto&) {});
+    }
+    tap_chord_pad(eng, [](auto& p) { p.up = true; });  // EXIT
+    tap_chord_pad(eng, [](auto& p) { p.up = true; });  // KEY-ITEM
+    tap_chord_pad(eng, [](auto& p) { p.action = true; });
+    REQUIRE(eng.current_scene() == smashset::SceneId::KeyItem);
+    CHECK(eng.key_item_cursor() == 0U);
+
+    chord_p1(eng, false, [](auto& p) { p.right = true; });  // 1-4 + Right = slot 2
+    CHECK(eng.key_item_set().equipped_slots[1] == 0);
+    CHECK(eng.key_item_cursor() == 0U);  // the chord did not move the grid cursor
+
+    tap_chord_pad(eng, [](auto& p) { p.down = true; });  // Recover1
+    CHECK(eng.key_item_cursor() == 1U);
+    chord_p1(eng, true, [](auto& p) { p.left = true; });  // 5-8 + Left = slot 8
+    CHECK(eng.key_item_set().equipped_slots[7] == 1);
+    CHECK(eng.key_item_slot_icon(7) != nullptr);  // hosts can draw the equipped icon in slot 8
+    CHECK(eng.key_item_slot_icon(2) == nullptr);  // slot 3 is empty
+    CHECK(eng.pad_hotbar_slot() == 0U);  // no LB/RB-style slot cycling on chord pads
+}
