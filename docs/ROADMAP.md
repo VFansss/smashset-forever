@@ -87,7 +87,7 @@
 - [x] Touch controls in the 16:9 side bands (hold-and-drag Key Item chords), controllers with the same layout as
   the web/desktop versions, hidden VS, KEY CONF and Full Screen, saves flushed when the app goes to the background.
 - [x] `build.py -t android`, CI job (debug APK artifact + lint), signed release APK attached to tagged releases.
-- [ ] Verify on the emulator and on real devices (phone, Retroid Pocket), then make the CI job required.
+- [x] Verified on a real device (Retroid Pocket 6, touch and built-in controls); the CI Android job is required.
 - [ ] Two-player VS on Android; shoulder buttons / triggers; adaptive launcher icon.
 
 ## Phase B — CI/CD, Web Hosting & Releases

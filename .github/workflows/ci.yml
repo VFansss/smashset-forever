@@ -54,9 +54,6 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-24.04
-    # New target (ROADMAP Phase A-3): report, but do not block the web deploy until it has been green on
-    # master; then drop this line so Android is a required job like Windows.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
