@@ -20,7 +20,7 @@ bool vs_ball_can_damage(const Ball& ball, int player) noexcept {
 }
 
 std::optional<VsArrival> predict_vs_ball(const VsSession& match, Ball ball, int player,
-                                         int horizon) noexcept {
+                                         int horizon, bool predict_bounces) noexcept {
     if (!vs_velocity_towards_player(ball.vx, player)) {
         return std::nullopt;
     }
@@ -39,7 +39,7 @@ std::optional<VsArrival> predict_vs_ball(const VsSession& match, Ball ball, int 
                 }
                 return std::nullopt;
             }
-            if (!hit->vertical_normal) {
+            if (!predict_bounces || !hit->vertical_normal) {
                 return std::nullopt;
             }
             ball.x = hit->x;
