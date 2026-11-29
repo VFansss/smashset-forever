@@ -98,5 +98,7 @@ Private bundles stay strictly inside gitignored `build/private/`, carry the `PRI
 - **Unicode / Japanese / Italian Rendering**:
   - `SoftwareTextRenderer` (`src/core/software_text_renderer.cpp`) renders outlined (`RGB(50,50,50)`) English, Italian, Japanese (249/249 original strings via portable CP932 decoder), and external `Lang/` UI text via compressed GNU Unifont JP `16.0.04`.
 - **Persistent Saves (`IDBFS`)**:
-  - SDL3 is configured with `SDL_EMSCRIPTEN_PERSISTENT_PATH=/storage`, automatically mounting IndexedDB (`autoPersist: true`) before `SDL_AppInit()`.
-  - Use **Export Saves** in the browser toolbar to download a desktop-compatible `smashset-forever-saves.zip`, or **Import Saves** to restore only recognized save files (`GameData.sav`, `KeyConf.sav`, `KeyItemSet.sav`, `Ranking.sav`, `Forever.dat`) into IndexedDB.
+  - The portal mounts the existing `/storage` IndexedDB volume before Play. The browser and the game use the same save directory.
+  - The **Memory Card** panel works without game assets. Use **Send audio** or **Receive audio**, or open **File** to export a ZIP backup or import a ZIP or individual save files. File backup includes saved controls and Forever settings when present.
+  - Use **Close game** beside **Full screen** to finish the session and return to the portal controls. While the game is running, sound transfer is available from **SAVEDATA** on the title screen.
+  - The hosted app can cache its files for offline use after the initial online visit. Export a ZIP backup to retain progress outside browser storage before clearing the site's data.

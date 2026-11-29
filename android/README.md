@@ -21,6 +21,10 @@ Android 10 (API 29) or newer and runs on phones, tablets and Android handhelds (
    (`web/DESIGN.md`). Long-pressing the app icon also offers **Change game files**.
 3. **Saves** use the original formats in app storage (`files/Save/`), are flushed whenever the app goes to the
    background, and are included in Android backup (the game archive is not).
+4. **Memory Card** is available under **SAVEDATA** on the game title screen. Use the touch controls or a
+   gamepad to send or receive a save over audio. Allow microphone access when choosing **Receive audio**.
+   A received save is applied after you review the changes and confirm. Going to the background stops
+   sending or listening. See the [transfer format and test notes](../docs/SAVEDATA.md#memory-card-audio-transfer).
 
 ### Controls
 

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmashSet Forever · Audio test</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #222432; background: #a3a3b0; }
+    body { margin: 0; padding: clamp(16px, 5vw, 48px); }
+    main { max-width: 580px; margin: auto; padding: clamp(16px, 4vw, 32px);
+           border-radius: 10px; background: #e6e6ed; }
+    h1 { margin: 0; font-size: clamp(1.45rem, 5vw, 2rem); }
+    p { line-height: 1.55; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button { padding: 9px 15px; border: 1px solid #07557e; border-radius: 6px;
+             font: inherit; font-weight: 650; background: #076592; color: #fff; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #222432; outline-offset: 3px; }
+    button:disabled { opacity: .5; cursor: default; }
+    #stop { background: transparent; color: #222432; }
+    dl { margin: 24px 0 0; }
+    .reading { padding: 8px 0; border-top: 1px solid #b6b6c4; display: flex; gap: 12px;
+               justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+    dt { font-weight: 650; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+    #status { min-height: 1.55em; margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>High-frequency audio test</h1>
+    <p>On the receiving computer, choose <strong>Start listening</strong>. On the sending computer,
+       choose <strong>Play test tones</strong>. The tones repeat until you stop them.</p>
+    <div class="actions">
+      <button id="listen" type="button">Start listening</button>
+      <button id="play" type="button">Play test tones</button>
+      <button id="stop" type="button" disabled>Stop test</button>
+    </div>
+    <dl aria-label="Detected test tones">
+      <div class="reading"><dt>18.4 kHz</dt><dd id="tone-low">Not tested</dd></div>
+      <div class="reading"><dt>18.8 kHz</dt><dd id="tone-high">Not tested</dd></div>
+    </dl>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    "use strict";
+    const listen = document.getElementById("listen");
+    const play = document.getElementById("play");
+    const stop = document.getElementById("stop");
+    const status = document.getElementById("status");
+    const tones = [
+      {hz: 18400, output: document.getElementById("tone-low")},
+      {hz: 18800, output: document.getElementById("tone-high")},
+    ];
+    let receiver = null;
+    let sender = null;
+
+    function refreshButtons() {
+      listen.disabled = Boolean(receiver || sender);
+      play.disabled = Boolean(receiver || sender);
+      stop.disabled = !receiver && !sender;
+    }
+
+    function listenForTones(session, input) {
+      const analyser = session.context.createAnalyser();
+      analyser.fftSize = 4096;
+      analyser.smoothingTimeConstant = 0;
+      session.context.createMediaStreamSource(input).connect(analyser);
+      const spectrum = new Float32Array(analyser.frequencyBinCount);
+      const binFor = (hz) => Math.round(hz * analyser.fftSize / session.context.sampleRate);
+      const targets = tones.map((tone) => ({
+        ...tone, bin: binFor(tone.hz), peak: -Infinity, consecutive: 0, detected: false,
+      }));
+      let lastUpdate = 0;
+      function read(now) {
+        if (receiver !== session) return;
+        if (now - lastUpdate >= 45) {
+          lastUpdate = now;
+          analyser.getFloatFrequencyData(spectrum);
+          for (const target of targets) {
+            const {bin} = target;
+            const peak = Math.max(...spectrum.subarray(bin - 2, bin + 3));
+            const nearby = Math.max(...spectrum.subarray(bin - 12, bin - 5),
+                                    ...spectrum.subarray(bin + 6, bin + 13));
+            const present = peak >= -100 && peak >= nearby + 10;
+            target.consecutive = present ? target.consecutive + 1 : 0;
+            target.detected ||= target.consecutive >= 3;
+            target.peak = Math.max(target.peak, peak);
+            const reading = target.detected ? "Detected" : "Not detected";
+            target.output.textContent = Number.isFinite(target.peak)
+              ? reading + " · peak " + Math.round(target.peak) + " dB"
+              : reading;
+          }
+        }
+        session.frame = requestAnimationFrame(read);
+      }
+      session.frame = requestAnimationFrame(read);
+    }
+
+    function endListening(message) {
+      const session = receiver;
+      if (!session) return;
+      receiver = null;
+      cancelAnimationFrame(session.frame);
+      session.input?.getTracks().forEach((track) => track.stop());
+      if (session.context.state !== "closed") void session.context.close().catch(() => {});
+      status.textContent = message;
+      refreshButtons();
+    }
+
+    listen.addEventListener("click", async () => {
+      const session = {context: new AudioContext()};
+      receiver = session;
+      for (const tone of tones) tone.output.textContent = "Not detected";
+      status.textContent = "Waiting for microphone access…";
+      refreshButtons();
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Open this page over HTTPS or on localhost to use the microphone.");
+        }
+        if (session.context.sampleRate < 40000) throw new Error("Audio sample rate too low for this test.");
+        await session.context.resume();
+        if (receiver !== session) return;
+        session.input = await navigator.mediaDevices.getUserMedia({audio: {
+          channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        }});
+        if (receiver !== session) {
+          session.input.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        status.textContent = "Listening. Play the test tones on the sending computer.";
+        listenForTones(session, session.input);
+      } catch (error) {
+        if (receiver === session) endListening("Could not listen. " + error.message);
+      }
+    });
+
+    function endPlayback(message) {
+      const session = sender;
+      if (!session) return;
+      sender = null;
+      session.source?.stop();
+      void session.context.close().catch(() => {});
+      status.textContent = message;
+      refreshButtons();
+    }
+
+    stop.addEventListener("click", () => {
+      endListening("Listening stopped. Peak readings are kept.");
+      endPlayback("Playback stopped.");
+    });
+    window.addEventListener("pagehide", () => {
+      endListening("");
+      endPlayback("");
+    });
+
+    play.addEventListener("click", async () => {
+      const context = new AudioContext();
+      const session = {context};
+      sender = session;
+      refreshButtons();
+      try {
+        if (context.sampleRate < 40000) throw new Error("Audio sample rate too low for this test.");
+        await context.resume();
+        if (sender !== session) return;
+        const burstLength = Math.floor(context.sampleRate / 2);
+        const buffer = context.createBuffer(1, burstLength * tones.length, context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        for (const [index, tone] of tones.entries()) {
+          for (let i = 0; i < burstLength; i++) {
+            const time = i / context.sampleRate;
+            const envelope = 0.04 * Math.max(0, Math.min(1, time / 0.04, (0.4 - time) / 0.04));
+            samples[index * burstLength + i] = envelope * Math.sin(2 * Math.PI * tone.hz * time);
+          }
+        }
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(context.destination);
+        source.start();
+        session.source = source;
+        status.textContent = "Playing test tones. Stop the test when you have both readings.";
+      } catch (error) {
+        if (sender === session) endPlayback("Could not play tones. " + error.message);
+      }
+    });
+  </script>
+</body>
+</html>

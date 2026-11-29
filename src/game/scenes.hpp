@@ -47,6 +47,7 @@ enum class MenuAction : std::uint8_t {
     OpenVsStub,
     OpenKeyConfStub,
     OpenOption,
+    OpenSaveData,
     ExitGame,
     StartTrial,
     StartTrialStub,
@@ -139,6 +140,17 @@ public:
     /// Platforms where fullscreen is owned by the host (Web shell, Android) gray out OPTION -> Full Screen.
     void set_fullscreen_option_available(bool available) noexcept {
         fullscreen_option_available_ = available;
+    }
+    void set_save_data_available(bool available) noexcept { save_data_available_ = available; }
+    void refresh_title_music(const GameData& game_data, std::vector<AudioCommand>& audio_out) {
+        ensure_music(MusicTrack::Title, game_data, audio_out);
+    }
+    bool take_save_data_request() noexcept {
+        if (last_action_ != MenuAction::OpenSaveData) {
+            return false;
+        }
+        last_action_ = MenuAction::None;
+        return true;
     }
     [[nodiscard]] bool fullscreen_option_available() const noexcept {
         return fullscreen_option_available_;
@@ -241,7 +253,7 @@ private:
                       const GameData& game_data,
                       std::vector<AudioCommand>& audio_out);
 
-    enum class TitleEntry : std::uint8_t { Play, Vs, KeyConf, Option, Exit };
+    enum class TitleEntry : std::uint8_t { Play, Vs, KeyConf, Option, SaveData, Exit };
     enum class OptionRow : std::uint8_t { Sight, Bgm, Draw, Fullscreen, Language, Back };
 
     /// Title menu entry shown at `cursor` (VS may be hidden by the platform).
@@ -352,6 +364,7 @@ private:
     [[nodiscard]] std::uint32_t next_random() noexcept;
 
     SceneId scene_ = SceneId::Title;
+    bool save_data_available_ = false;
     MenuAction last_action_ = MenuAction::None;
     bool quit_requested_ = false;
     bool debug_mode_ = false;

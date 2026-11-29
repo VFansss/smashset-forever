@@ -2,7 +2,7 @@
   "$schema": "./project_info.schema.json",
   "name": "SmashSet Forever",
   "slug": "smashset-forever",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "AGPL-3.0-only",
   "description": "Independent open-source C++20 engine reimplementation of SmashSet",
   "original_game": {

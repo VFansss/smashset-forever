@@ -237,6 +237,9 @@ void MenuSession::enter_title(const MenuAssets& assets,
         items.push_back(MenuItem{"KEY CONF", 0, false});
     }
     items.push_back(MenuItem{"OPTION", 0, false});
+    if (save_data_available_) {
+        items.push_back(MenuItem{"SAVEDATA", 0, false});
+    }
     items.push_back(MenuItem{"EXIT", 0, false});
     menu_.configure(320, 240, saved_window_rect_, std::move(items), 0U, true);
     push_title_description(menu_.cursor(), localization);
@@ -411,9 +414,11 @@ MenuSession::TitleEntry MenuSession::title_entry_at(std::size_t cursor) const no
                                    TitleEntry::Vs,
                                    TitleEntry::KeyConf,
                                    TitleEntry::Option,
+                                   TitleEntry::SaveData,
                                    TitleEntry::Exit}) {
         if ((entry == TitleEntry::Vs && !vs_mode_available_) ||
-            (entry == TitleEntry::KeyConf && !key_conf_available_)) {
+            (entry == TitleEntry::KeyConf && !key_conf_available_) ||
+            (entry == TitleEntry::SaveData && !save_data_available_)) {
             continue;
         }
         if (pos == cursor) {
@@ -463,6 +468,11 @@ void MenuSession::push_title_description(std::size_t cursor, const Localization&
         case TitleEntry::Option:
             key = TextKey::DescTitleOption;
             break;
+        case TitleEntry::SaveData:
+            log_.push_blank_lines(3);
+            log_.push_line("Send, receive, or reset savedata.", TextColor::White);
+            log_.push_blank_lines(3);
+            return;
         case TitleEntry::Exit:
             key = TextKey::DescTitleExit;
             break;
@@ -718,6 +728,9 @@ void MenuSession::handle_title_confirm(std::size_t index,
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenOption;
             enter_option(assets, game_data, localization, audio_out);
+            break;
+        case TitleEntry::SaveData:
+            last_action_ = MenuAction::OpenSaveData;
             break;
         case TitleEntry::Exit:
             saved_window_rect_ = menu_.current_window_rect();

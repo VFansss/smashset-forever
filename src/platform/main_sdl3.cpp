@@ -20,6 +20,10 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+#ifdef __ANDROID__
+#include <aaudio/AAudio.h>
+#include <atomic>
+#endif
 
 #include "core/asset_locator.hpp"
 #include "core/asset_source.hpp"
@@ -37,6 +41,7 @@
 #include "core/types.hpp"
 #include "core/zip_archive.hpp"
 #include "platform/audio/music_player.hpp"
+#include "platform/audio/save_modem_audio.hpp"
 #include "platform/audio/sound_player.hpp"
 #include "platform/console/console.hpp"
 #include "platform/input/sdl_gamepad_manager.hpp"
@@ -53,6 +58,11 @@ namespace {
 constexpr std::uint64_t kNsPerSecond = 1'000'000'000ULL;
 constexpr std::uint64_t kFixedStepNs = kNsPerSecond / smashset::kFixedTickHz;
 constexpr std::uint64_t kMaxFrameDeltaNs = 250'000'000ULL;
+
+#ifdef __ANDROID__
+enum class MicrophonePermission { Pending, Granted, Denied };
+using MicrophoneReply = std::shared_ptr<std::atomic<MicrophonePermission>>;
+#endif
 
 struct CliOptions {
     std::optional<std::filesystem::path> data_dir;
@@ -78,6 +88,17 @@ struct AppContext {
 
     smashset::Engine engine;
     smashset::InputState input;
+    smashset::platform::SaveModemAudio save_audio;
+    bool savedata_open = false;
+    bool savedata_syncing = false;
+    bool web_close_requested = false;
+    int savedata_selection = 0;
+    std::optional<Uint64> savedata_reset_at;
+    bool savedata_volume_reminder = false;
+    std::size_t savedata_page = 0;
+    std::array<bool, 4> savedata_keys{};
+    std::vector<std::string> savedata_changes;
+    std::string savedata_notice;
     std::unique_ptr<smashset::platform::IMusicPlayer> music_player;
     std::unique_ptr<smashset::platform::ISoundPlayer> sound_player;
     std::unique_ptr<smashset::ITextRenderer> text_renderer;
@@ -101,6 +122,8 @@ struct AppContext {
     // shown again on the next touch.
     smashset::TouchControls touch;
     bool touch_visible = true;
+    bool foreground = true;
+    MicrophoneReply microphone_reply;
     // Key Item icons for the touch radial, uploaded once per original image.
     std::vector<std::pair<const smashset::BmpImage*, SDL_Texture*>> icon_textures;
 #endif
@@ -509,6 +532,260 @@ void dispatch_audio_commands(AppContext& ctx) {
     }
 }
 
+std::array<bool, 4> savedata_controls(const AppContext& ctx) {
+    const auto& keys = ctx.input.keys;
+    const auto& bindings = ctx.engine.key_config().p1;
+    const auto& pad = ctx.input.pads[0];
+    using namespace smashset::dik;
+    return {
+        keys[kUp] || keys[bindings.up] || pad.up,
+        keys[kDown] || keys[bindings.down] || pad.down,
+        keys[kReturn] || keys[bindings.action[0]] || pad.action || pad.pause,
+        keys[kEscape] || keys[kBackspace] || pad.cancel,
+    };
+}
+
+#ifdef __ANDROID__
+void SDLCALL savedata_microphone_permission(void* userdata, const char*, bool granted) {
+    // The SDL callback can arrive after the game activity or the request has been closed.
+    const std::unique_ptr<MicrophoneReply> reply(static_cast<MicrophoneReply*>(userdata));
+    (*reply)->store(granted ? MicrophonePermission::Granted : MicrophonePermission::Denied);
+}
+
+void request_savedata_microphone(AppContext& ctx) {
+    ctx.microphone_reply =
+        std::make_shared<std::atomic<MicrophonePermission>>(MicrophonePermission::Pending);
+    auto callback_reply = std::make_unique<MicrophoneReply>(ctx.microphone_reply);
+    auto* userdata = callback_reply.release();
+    if (!SDL_RequestAndroidPermission("android.permission.RECORD_AUDIO",
+                                      savedata_microphone_permission, userdata)) {
+        callback_reply.reset(userdata);
+        ctx.microphone_reply.reset();
+        ctx.savedata_notice = "Could not request microphone access.";
+        return;
+    }
+    ctx.savedata_notice = "Waiting for microphone permission...";
+}
+#endif
+
+#ifdef __EMSCRIPTEN__
+EM_JS(void, smashset_sync_memory_card, (int reset), {
+    FS.syncfs(false, (err) => Module._smashset_web_memory_card_synced(err ? 0 : 1, reset));
+});
+#endif
+
+void close_savedata(AppContext& ctx) {
+    ctx.save_audio.cancel();
+    ctx.savedata_reset_at.reset();
+    ctx.savedata_open = false;
+    if (ctx.engine.game_data().bgm_enabled) {
+        ctx.music_player->resume();
+    }
+}
+
+void update_savedata(AppContext& ctx) {
+    using AudioState = smashset::platform::SaveModemAudio::State;
+    using smashset::SaveTransferManager;
+    const auto controls = savedata_controls(ctx);
+    if (ctx.savedata_syncing) {
+        ctx.savedata_keys = controls;
+        return;
+    }
+    const auto pressed = [&](std::size_t index) {
+        return controls[index] && !ctx.savedata_keys[index];
+    };
+#ifdef __ANDROID__
+    if (!ctx.foreground) {
+        return;
+    }
+    if (ctx.microphone_reply) {
+        const auto permission = ctx.microphone_reply->load();
+        if (pressed(3)) {
+            ctx.microphone_reply.reset();
+            ctx.savedata_notice = "Transfer canceled.";
+        } else if (permission != MicrophonePermission::Pending) {
+            ctx.microphone_reply.reset();
+            if (permission == MicrophonePermission::Granted) {
+                const auto preset = std::to_string(AAUDIO_INPUT_PRESET_UNPROCESSED);
+                SDL_SetHint(SDL_HINT_ANDROID_AAUDIO_INPUT_PRESET, preset.c_str());
+                ctx.savedata_notice.clear();
+                (void)ctx.save_audio.listen();
+            } else {
+                ctx.savedata_notice = "Allow microphone access in Android settings.";
+            }
+        }
+        ctx.savedata_keys = controls;
+        return;
+    }
+#endif
+    if (ctx.savedata_reset_at) {
+        if (pressed(3)) {
+            ctx.savedata_reset_at.reset();
+        } else if (pressed(2) && SDL_GetTicks() >= *ctx.savedata_reset_at) {
+            const auto reset = ctx.engine.reset_savegame();
+            if (!reset) {
+                ctx.savedata_reset_at.reset();
+                ctx.savedata_notice = reset.error();
+            } else {
+#ifdef __EMSCRIPTEN__
+                ctx.savedata_syncing = true;
+                ctx.savedata_notice = "Saving reset...";
+                smashset_sync_memory_card(1);
+#else
+                close_savedata(ctx);
+#endif
+            }
+        }
+        ctx.savedata_keys = controls;
+        return;
+    }
+    const auto previous = ctx.save_audio.state();
+    ctx.save_audio.update();
+    const auto state = ctx.save_audio.state();
+    if (state == AudioState::Received && previous != state) {
+        const auto incoming = SaveTransferManager::parse(*ctx.save_audio.received());
+        ctx.savedata_changes = SaveTransferManager::describe_changes(
+            ctx.engine.memory_card(), incoming.value());
+        ctx.savedata_page = 0;
+    }
+
+    if (pressed(3)) {
+        if (state == AudioState::Sending || state == AudioState::Listening ||
+            state == AudioState::Received) {
+            ctx.save_audio.cancel();
+            ctx.savedata_notice = state == AudioState::Sending ? "Sending stopped." :
+                                                               "Transfer canceled.";
+        } else {
+            close_savedata(ctx);
+        }
+    } else if (state == AudioState::Received) {
+        if (pressed(0) && ctx.savedata_page >= 9) {
+            ctx.savedata_page -= 9;
+        }
+        if (pressed(1) && ctx.savedata_page + 9 < ctx.savedata_changes.size()) {
+            ctx.savedata_page += 9;
+        }
+        if (pressed(2)) {
+            const auto restored = ctx.engine.restore_memory_card(*ctx.save_audio.received());
+            ctx.save_audio.cancel();
+            if (restored) {
+#ifdef __EMSCRIPTEN__
+                ctx.savedata_syncing = true;
+                ctx.savedata_notice = "Saving Memory Card...";
+                smashset_sync_memory_card(0);
+#else
+                ctx.savedata_notice = "Memory Card restored.";
+                ctx.sound_player->play(smashset::SfxId::Pi);
+#endif
+            } else {
+                ctx.savedata_notice = restored.error();
+                ctx.sound_player->play(smashset::SfxId::Cat2);
+            }
+        }
+    } else if (state != AudioState::Sending && state != AudioState::Listening) {
+        if (pressed(0) || pressed(1)) {
+            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 3 : 1)) % 4;
+        }
+        if (pressed(2)) {
+            ctx.savedata_notice.clear();
+            ctx.savedata_volume_reminder = false;
+            ctx.sound_player->stop_all();
+            if (ctx.savedata_selection == 0) {
+                ctx.savedata_volume_reminder =
+                    ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()));
+            } else if (ctx.savedata_selection == 1) {
+#ifdef __ANDROID__
+                request_savedata_microphone(ctx);
+#else
+                (void)ctx.save_audio.listen();
+#endif
+            } else if (ctx.savedata_selection == 2) {
+                ctx.save_audio.cancel();
+                ctx.savedata_reset_at = SDL_GetTicks() + 15000;
+            } else {
+                close_savedata(ctx);
+            }
+        }
+    }
+    ctx.savedata_keys = controls;
+}
+
+void render_savedata(AppContext& ctx) {
+    using AudioState = smashset::platform::SaveModemAudio::State;
+    std::vector<std::string> lines{"SAVEDATA", ""};
+    const auto state = ctx.save_audio.state();
+    if (ctx.savedata_reset_at) {
+        lines.emplace_back("DANGER - Reset Savegame");
+        lines.emplace_back("");
+        lines.emplace_back("Erases all progress, unlocks, items, and records.");
+        lines.emplace_back("Keeps key settings and Forever.dat.");
+        lines.emplace_back("");
+        const auto now = SDL_GetTicks();
+        if (ctx.savedata_syncing) {
+            lines.push_back(ctx.savedata_notice);
+        } else if (now < *ctx.savedata_reset_at) {
+            const auto seconds = (*ctx.savedata_reset_at - now + 999) / 1000;
+            lines.emplace_back("Confirm in " + std::to_string(seconds) + "s. Back to cancel.");
+        } else {
+            lines.emplace_back("Press Confirm again to reset. Back to cancel.");
+        }
+    } else if (state == AudioState::Received) {
+        lines.emplace_back("Changes to this save:");
+        if (ctx.savedata_changes.empty()) {
+            lines.emplace_back("No changes to unlocks, records or items.");
+        }
+        const auto end = std::min(ctx.savedata_page + 9, ctx.savedata_changes.size());
+        for (std::size_t i = ctx.savedata_page; i < end; ++i) {
+            lines.push_back(ctx.savedata_changes[i]);
+        }
+        if (ctx.savedata_changes.size() > 9) {
+            lines.emplace_back("Up / down to review more changes");
+        }
+        lines.emplace_back("Confirm: overwrite save     Back: cancel");
+    } else if (state == AudioState::Sending || state == AudioState::Listening) {
+        lines.push_back(ctx.save_audio.message());
+        if (state == AudioState::Sending) {
+            lines.emplace_back("");
+            lines.emplace_back("Near-ultrasonic signal. You may not hear it.");
+            lines.emplace_back("Set media volume to maximum. Lower it if it crackles.");
+            lines.emplace_back("Bring the speaker close to the receiving microphone.");
+            lines.emplace_back("");
+        } else {
+            const auto level = ctx.save_audio.microphone_db();
+            if (level) {
+                const auto bars = static_cast<std::size_t>((*level + 60) / 5);
+                lines.push_back("Mic [" + std::string(bars, '#') + std::string(12 - bars, '-') +
+                                "] " + std::to_string(*level) + " dBFS");
+            } else {
+                lines.emplace_back("Mic: waiting for audio samples...");
+            }
+            lines.emplace_back(ctx.save_audio.signal_locked() ?
+                                   "Signal locked. Receiving data..." : "Searching for signal...");
+        }
+        lines.emplace_back("Back: cancel");
+    } else {
+        const auto option = [&](int index, const char* label) {
+            lines.push_back(std::string(index == ctx.savedata_selection ? "  > " : "    ") + label);
+        };
+        lines.emplace_back("--- Transfer savedata using speaker/microphone");
+        lines.emplace_back("");
+        option(0, "Send audio");
+        option(1, "Receive audio");
+        lines.emplace_back("");
+        lines.emplace_back("--- DANGER - Reset Savegame");
+        lines.emplace_back("");
+        option(2, "Reset savegame");
+        lines.emplace_back("");
+        option(3, "Exit");
+        lines.emplace_back("");
+        lines.push_back(ctx.savedata_notice.empty() ? ctx.save_audio.message() : ctx.savedata_notice);
+        if (ctx.savedata_volume_reminder) {
+            lines.emplace_back("Remember to lower the media volume.");
+        }
+    }
+    ctx.engine.draw_savedata_panel(lines);
+}
+
 std::size_t preload_sound_effects(const smashset::Engine& engine,
                                   smashset::platform::ISoundPlayer& player) {
     if (!player.is_available()) {
@@ -735,6 +1012,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     }
     DiscoveredAssetConfig discovered =
         discover_asset_config(opts, env_dir, std::filesystem::current_path(), exe_dir);
+#ifdef __EMSCRIPTEN__
+    if (discovered.source != nullptr && !opts.smoke_frames.has_value()) {
+        discovered.writable_save_root = "/storage/smashset-forever/SmashSetForever";
+    }
+#endif
     if (!discovered.writable_save_root.has_value() && discovered.source != nullptr &&
         !opts.smoke_frames.has_value()) {
         if (char* pref = SDL_GetPrefPath("smashset-forever", "SmashSetForever"); pref != nullptr) {
@@ -804,6 +1086,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     const auto seed = opts.smoke_frames.has_value()
                           ? 0x534D5348U
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
+    ctx->engine.set_save_data_available(discovered.writable_save_root.has_value() &&
+                                        !opts.debug_mode && !opts.no_audio);
 #ifdef __ANDROID__
     // Android: the system owns full screen (the row is hidden, not just grayed out), VS is not offered yet
     // and there is no keyboard to remap (KEY CONF). Set before init so the first title menu is built
@@ -1012,6 +1296,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
 #endif
         case SDL_EVENT_WILL_ENTER_BACKGROUND:
         case SDL_EVENT_TERMINATING:
+#ifdef __ANDROID__
+            ctx->foreground = false;
+            if (ctx->save_audio.state() == smashset::platform::SaveModemAudio::State::Sending ||
+                ctx->save_audio.state() == smashset::platform::SaveModemAudio::State::Listening) {
+                ctx->save_audio.cancel();
+                ctx->savedata_notice = "Transfer stopped when the game went to background.";
+            }
+#endif
             // Mobile: the system may kill a backgrounded app without notice, so persist progress now.
             if (!ctx->smoke_frames.has_value()) {
                 ctx->engine.flush_persistent_saves();
@@ -1022,6 +1314,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
 #endif
             break;
         case SDL_EVENT_DID_ENTER_FOREGROUND:
+#ifdef __ANDROID__
+            ctx->foreground = true;
+#endif
             // Do not replay the time spent in the background as a burst of simulation ticks.
             ctx->last_ticks_ns = SDL_GetTicksNS();
             ctx->accumulator_ns = 0;
@@ -1047,6 +1342,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     auto* ctx = static_cast<AppContext*>(appstate);
     if (ctx == nullptr) {
         return SDL_APP_FAILURE;
+    }
+    if (ctx->web_close_requested && !ctx->savedata_syncing) {
+        return SDL_APP_SUCCESS;
     }
 
     const std::uint64_t now_ns = SDL_GetTicksNS();
@@ -1082,16 +1380,27 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         ctx->mouse_left_pending = false;
         ctx->mouse_right_pending = false;
         dispatch_audio_commands(*ctx);
+        if (ctx->engine.take_save_data_request() && !ctx->engine.debug_mode()) {
+            ctx->savedata_open = true;
+            ctx->savedata_notice.clear();
+            ctx->savedata_volume_reminder = false;
+            ctx->savedata_keys = savedata_controls(*ctx);
+            ctx->music_player->pause();
+            ctx->sound_player->stop_all();
+        }
     };
 
-    if (ctx->smoke_frames.has_value()) {
+    if (ctx->savedata_open && !ctx->input.quit_requested) {
+        ctx->accumulator_ns = 0;
+        update_savedata(*ctx);
+    } else if (ctx->smoke_frames.has_value()) {
         // Step deterministically once per smoke frame regardless of host frame speed.
         step_once();
     } else {
         while (ctx->accumulator_ns >= kFixedStepNs) {
             step_once();
             ctx->accumulator_ns -= kFixedStepNs;
-            if (ctx->engine.quit_requested()) {
+            if (ctx->engine.quit_requested() || ctx->savedata_open) {
                 break;
             }
         }
@@ -1106,6 +1415,9 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     }
 
     ctx->engine.render();
+    if (ctx->savedata_open) {
+        render_savedata(*ctx);
+    }
     ctx->music_player->update();
 
     const smashset::Framebuffer& fb = ctx->engine.framebuffer();
@@ -1189,6 +1501,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
     if (!ctx->smoke_frames.has_value()) {
         ctx->engine.shutdown();
     }
+    ctx->save_audio.cancel();
     if (ctx->applied_fullscreen) {
         SDL_ShowCursor();
     }
@@ -1229,6 +1542,28 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
 
 #ifdef __EMSCRIPTEN__
 extern "C" {
+
+EMSCRIPTEN_KEEPALIVE void smashset_web_close_game() {
+    if (g_emscripten_ctx != nullptr) {
+        g_emscripten_ctx->web_close_requested = true;
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE void smashset_web_memory_card_synced(int ok, int reset) {
+    if (g_emscripten_ctx != nullptr) {
+        g_emscripten_ctx->savedata_syncing = false;
+        if (ok && reset) {
+            close_savedata(*g_emscripten_ctx);
+            return;
+        }
+        if (reset) {
+            g_emscripten_ctx->savedata_reset_at.reset();
+        }
+        g_emscripten_ctx->savedata_notice = ok ? "Memory Card restored." :
+                                                "Browser storage failed. Try again.";
+        g_emscripten_ctx->sound_player->play(ok ? smashset::SfxId::Pi : smashset::SfxId::Cat2);
+    }
+}
 
 EMSCRIPTEN_KEEPALIVE int smashset_web_is_private_bundle() {
     return smashset::is_private_bundle_enabled() ? 1 : 0;

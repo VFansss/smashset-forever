@@ -77,10 +77,12 @@ version deployed from `master`), plus `.dirty` when tracked files have uncommitt
 
 ## Release notes
 
-The release body is GitHub's generated notes (merged pull requests, new contributors, full changelog) followed by
-a **Direct commits on master** section: every non-merge commit pushed straight to `master` since the previous
-release tag, grouped into Features (`feat:`), Fixes (`fix:`) and Other. Preview it locally with
-`py build.py release-notes vX.Y.Z` (after tagging). The first release has no previous tag, so only GitHub's notes appear.
+The release body opens with a download guide that links to the packages built for the release.
+It explains which package to pick and where to get the original game ZIP. GitHub's generated
+notes follow, along with **Direct commits on master** when there is a previous release tag.
+That section groups non-merge commits pushed straight to `master` into Features (`feat:`),
+Fixes (`fix:`) and Other. Preview the direct commits with `py build.py release-notes vX.Y.Z`
+after tagging.
 
 ## Rules
 

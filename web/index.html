@@ -13,6 +13,7 @@
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
   <link rel="icon" type="image/png" href="./icon-192.png" sizes="192x192" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -53,11 +54,11 @@
     <symbol id="i-file" viewBox="0 0 24 24">
       <path d="M6 3h8l4 4v14H6zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
     </symbol>
-    <symbol id="i-qr" viewBox="0 0 24 24">
-      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    </symbol>
     <symbol id="i-sound" viewBox="0 0 24 24">
       <path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24">
+      <path d="M12 4 3 20h18L12 4zM12 10v3m0 3h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
     </symbol>
     <symbol id="i-save" viewBox="0 0 24 24">
       <path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -215,6 +216,7 @@
             <button id="btn-fullscreen" type="button" class="btn-blue" disabled>
               <svg class="icon" aria-hidden="true"><use href="#i-expand" /></svg><span>Full screen</span>
             </button>
+            <button id="btn-close-game" type="button" class="btn-quiet" disabled>Close game</button>
           </div>
           <p id="fullscreen-note" class="fullscreen-note hidden">
             In this browser Esc always leaves full screen and never reaches the game. Use Chrome or Edge
@@ -224,58 +226,114 @@
       </section>
 
       <section id="saves" class="saves" aria-labelledby="saves-title">
+        <div class="mobile-android">
+          <div class="mobile-android-card">
+            <p>Want to play on mobile?</p>
+            <a class="btn-blue mobile-android-link" href="https://github.com/VFansss/smashset-forever/releases">
+              <svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>
+              <span>Download for Android</span>
+            </a>
+          </div>
+          <span class="mobile-android-divider" aria-hidden="true">or</span>
+        </div>
         <div class="saves-head">
-          <h2 id="saves-title">Saves</h2>
-          <p>Your progress is saved automatically in this browser. Copy it out to back it up, or to continue on the desktop version or in another browser.</p>
+          <h2 id="saves-title">Memory Card</h2>
+          <p>Send, receive, or reset savedata. Use the File tab to download or restore a ZIP backup.</p>
         </div>
 
-        <div class="tabs" role="tablist" aria-label="Ways to move your saves">
-          <button id="tab-file" class="tab" role="tab" type="button" aria-selected="true" aria-controls="panel-file">
+        <div class="memory-card-preview" aria-label="Saved progress">
+          <div>
+            <h3>Unlocked modes</h3>
+            <ul id="save-modes" class="save-modes"></ul>
+          </div>
+          <div>
+            <h3>Key Items</h3>
+            <ul id="save-items" class="save-items"></ul>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Manage savedata">
+          <button id="tab-sound" class="tab" role="tab" type="button" aria-selected="true" aria-controls="panel-sound">
+            <svg class="icon" aria-hidden="true"><use href="#i-sound" /></svg><span>Sound</span>
+          </button>
+          <button id="tab-file" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-file" tabindex="-1">
             <svg class="icon" aria-hidden="true"><use href="#i-file" /></svg><span>File</span>
           </button>
-          <button id="tab-qr" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-qr" tabindex="-1">
-            <svg class="icon" aria-hidden="true"><use href="#i-qr" /></svg><span>QR code</span><span class="tab-soon">soon</span>
-          </button>
-          <button id="tab-sound" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-sound" tabindex="-1">
-            <svg class="icon" aria-hidden="true"><use href="#i-sound" /></svg><span>Sound</span><span class="tab-soon">soon</span>
+          <button id="tab-reset" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-reset" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="#i-warning" /></svg><span>Reset</span>
           </button>
         </div>
 
-        <div id="panel-file" class="tab-panel" role="tabpanel" aria-labelledby="tab-file" tabindex="0">
+        <div id="panel-sound" class="tab-panel" role="tabpanel" aria-labelledby="tab-sound" tabindex="0">
+          <div class="save-col">
+            <h3>Transfer savedata using speaker/microphone</h3>
+            <ol class="transfer-steps">
+              <li>On the receiving device, choose <strong>Receive audio</strong> and allow microphone access.</li>
+              <li>On the sending device, choose <strong>Send audio</strong>.</li>
+              <li>Review the changes on the receiving device and confirm the overwrite.</li>
+            </ol>
+            <div class="memory-card-actions">
+              <button id="btn-send-save" type="button" class="btn-blue" disabled>Send audio</button>
+              <button id="btn-receive-save" type="button" class="btn-blue" disabled>Receive audio</button>
+              <button id="btn-cancel-transfer" type="button" class="btn-quiet" hidden>Cancel transfer</button>
+            </div>
+            <div id="mic-monitor" class="mic-monitor" hidden>
+              <label for="mic-level">Microphone level</label>
+              <progress id="mic-level" max="60" value="0"></progress>
+              <span id="mic-reading">Waiting for audio samples</span>
+              <div id="mic-lock" role="status"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-file" class="tab-panel" role="tabpanel" aria-labelledby="tab-file" tabindex="0" hidden>
           <div class="save-method">
             <div class="save-col">
               <h3>Export</h3>
-              <p>Downloads <code>smashset-forever-saves.zip</code> with your save files. Unzip it into the <code>Save</code> folder of the desktop version to continue there.</p>
+              <p>Download a ZIP backup of the save files, including any saved controls and settings.</p>
               <button id="btn-export-saves" type="button" class="btn-blue" disabled>
                 <svg class="icon" aria-hidden="true"><use href="#i-download" /></svg><span>Export saves</span>
               </button>
             </div>
             <div class="save-col">
               <h3>Import</h3>
-              <p>Pick save files from the desktop version or from an earlier export: <code>GameData.sav</code>, <code>KeyConf.sav</code>, <code>KeyItemSet.sav</code>, <code>Ranking.sav</code>, <code>Forever.dat</code>. Reload the page afterwards to load them.</p>
+              <p>Choose a save ZIP or individual <code>.sav</code> and <code>Forever.dat</code> files. The next game uses the imported save.</p>
               <button id="btn-import-saves" type="button" class="btn-blue" disabled>
                 <svg class="icon" aria-hidden="true"><use href="#i-upload" /></svg><span>Import saves</span>
               </button>
-              <input id="import-saves-input" type="file" multiple accept=".sav,.dat" hidden />
+              <input id="import-saves-input" type="file" multiple accept=".zip,.sav,.dat" hidden />
             </div>
           </div>
-          <p id="saves-hint" class="saves-hint">Start the game first: saves are read from this browser's storage while it runs.</p>
-          <div id="save-notice" class="notice hidden" role="status" aria-live="polite"></div>
         </div>
 
-        <div id="panel-qr" class="tab-panel" role="tabpanel" aria-labelledby="tab-qr" tabindex="0" hidden>
+        <div id="panel-reset" class="tab-panel" role="tabpanel" aria-labelledby="tab-reset" tabindex="0" hidden>
           <div class="save-col">
-            <h3>Move saves with a QR code</h3>
-            <p>Not available yet. The plan: this page shows your saves as a QR code, and another device scans it to pick them up. No cables, no files.</p>
+            <h3>DANGER - Reset Savegame</h3>
+            <p>Erases all progress, unlocks, items, and records.<br />Keeps key settings and <code>Forever.dat</code>.</p>
+            <div class="memory-card-actions">
+              <button id="btn-reset-save" type="button" class="btn-quiet" disabled>Reset savegame</button>
+            </div>
+            <div id="save-reset-confirm" hidden>
+              <p id="save-reset-countdown" role="timer"></p>
+              <div class="memory-card-actions">
+                <button id="btn-cancel-reset" type="button" class="btn-quiet">Cancel</button>
+                <button id="btn-confirm-reset" type="button" class="btn-blue" disabled>Confirm reset</button>
+              </div>
+            </div>
           </div>
         </div>
-
-        <div id="panel-sound" class="tab-panel" role="tabpanel" aria-labelledby="tab-sound" tabindex="0" hidden>
-          <div class="save-col">
-            <h3>Move saves with sound</h3>
-            <p>Not available yet. The plan: one device plays your saves as a short sound, and the other listens through its microphone to receive them.</p>
-          </div>
-        </div>
+        <p id="saves-hint" class="saves-hint" hidden>Use SAVEDATA from the game title menu, or close the game to manage saves here.</p>
+        <div id="save-notice" class="notice hidden" role="status" aria-live="polite"></div>
+        <dialog id="save-confirm" class="save-confirm" aria-labelledby="save-confirm-title">
+          <form method="dialog">
+            <h3 id="save-confirm-title">Overwrite this save?</h3>
+            <ul id="save-changes"></ul>
+            <div class="memory-card-actions">
+              <button value="cancel" class="btn-quiet" autofocus>Cancel</button>
+              <button value="overwrite" class="btn-blue">Overwrite save</button>
+            </div>
+          </form>
+        </dialog>
       </section>
 
       <section class="details" aria-label="Controls and about">
@@ -308,6 +366,7 @@
 
       <details class="dev-tools">
         <summary>For developers: runtime log (<span id="tick-counter">tick 0</span>)</summary>
+        <p id="audio-probe-link" hidden><a href="./audio-probe.html">Open the Audio Probe</a></p>
         <div class="dev-body">
           <button id="btn-start-diagnostic" type="button" class="btn-quiet" disabled>Start without game files (diagnostic mode)</button>
           <pre id="console-log" class="console-log"></pre>

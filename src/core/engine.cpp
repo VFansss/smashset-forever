@@ -145,6 +145,7 @@ void load_optional_font(const IAssetSource& source, std::string_view rel_path, B
 Engine::Engine() : framebuffer_(kDefaultScreenWidth, kDefaultScreenHeight) {}
 
 void Engine::reset_runtime_state() {
+    save_recovery_blocked_ = false;
     tick_count_ = 0;
     assets_loaded_ = false;
     prev_pads_ = {};
@@ -194,6 +195,7 @@ void Engine::init_from_configured_sources(std::uint32_t rng_seed,
     }
 
     if (save_locator_.has_value()) {
+        save_recovery_blocked_ = !SaveTransferManager::recover(save_locator_->data_root());
         if (const auto lang_dir = save_locator_->resolve("Lang"); lang_dir.has_value()) {
             (void)localization_.load_external_languages_from_directory(*lang_dir);
         }
@@ -298,8 +300,47 @@ void Engine::enable_infinite_items_mode(bool play_sfx) {
         key_item_set_, localization_, pending_audio_, play_sfx);
 }
 
+Result<bool> Engine::restore_memory_card(const SaveTransferManager::Payload& payload) {
+    if (!save_locator_ || session_.debug_mode() || session_.current_scene() != SceneId::Title) {
+        return Result<bool>::failure("Saving is unavailable in this session");
+    }
+    const auto snapshot = SaveTransferManager::parse(payload);
+    if (!snapshot) {
+        return Result<bool>::failure(snapshot.error());
+    }
+    const auto written = SaveTransferManager::restore(save_locator_->data_root(), payload);
+    save_recovery_blocked_ = !written;
+    if (written) {
+        game_data_ = snapshot.value().game;
+        ranking_ = snapshot.value().ranking;
+        key_item_set_ = snapshot.value().items;
+        session_.refresh_description(ranking_, key_item_set_, localization_);
+        session_.refresh_title_music(game_data_, pending_audio_);
+    }
+    return written;
+}
+
+Result<bool> Engine::reset_savegame() {
+    return restore_memory_card(SaveTransferManager::default_payload());
+}
+
+void Engine::draw_savedata_panel(std::span<const std::string> lines) {
+    constexpr Rect panel{76, 66, 488, 348};
+    framebuffer_.fill_rect(panel, Color32{40, 91, 155});
+    framebuffer_.fill_rect(Rect{80, 70, 480, 340}, Color32{18, 25, 47});
+    if (!text_renderer_) {
+        return;
+    }
+    int y = 87;
+    for (const auto& line : lines) {
+        text_renderer_->draw_outlined_text(framebuffer_, 98, y, line,
+                                          Color32{255, 255, 255}, panel);
+        y += 21;
+    }
+}
+
 void Engine::flush_save_requests(const SessionSaveRequests& requests) {
-    if (!save_locator_.has_value() || session_.debug_mode()) {
+    if (!save_locator_.has_value() || session_.debug_mode() || save_recovery_blocked_) {
         return;
     }
 
@@ -327,7 +368,7 @@ void Engine::flush_save_requests(const SessionSaveRequests& requests) {
 }
 
 void Engine::flush_persistent_saves() {
-    if (!save_locator_.has_value() || session_.debug_mode()) {
+    if (!save_locator_.has_value() || session_.debug_mode() || save_recovery_blocked_) {
         return;
     }
     (void)save_game_data_to_file(resolve_save_write_path(*save_locator_, "GameData.sav"),
@@ -344,7 +385,8 @@ void Engine::flush_persistent_saves() {
 }
 
 void Engine::shutdown() {
-    if (shutdown_flushed_ || !save_locator_.has_value() || session_.debug_mode()) {
+    if (shutdown_flushed_ || !save_locator_.has_value() || session_.debug_mode() ||
+        save_recovery_blocked_) {
         return;
     }
     shutdown_flushed_ = true;

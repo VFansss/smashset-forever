@@ -3,7 +3,7 @@
 set -euo pipefail
 
 site_dir="${1:?usage: verify-site.sh <site_dir>}"
-expected="app.js apple-touch-icon.png favicon.ico icon-192.png icon-512.png index.html project_info.json smashset.js smashset.wasm style.css"
+expected="app.js apple-touch-icon.png audio-probe.html favicon.ico icon-192.png icon-512.png index.html manifest.webmanifest project_info.json service-worker.js smashset.js smashset.wasm style.css"
 actual="$(cd "$site_dir" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ' | sed 's/ $//')"
 
 if [[ "$actual" != "$expected" ]]; then

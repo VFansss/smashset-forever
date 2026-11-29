@@ -141,6 +141,7 @@ add_library(smashset_core STATIC
     src/core/key_config.cpp
     src/core/key_item_set.cpp
     src/core/midi_synth.cpp
+    src/core/save_transfer.cpp
     src/core/palette_config.cpp
     src/core/pe_icon.cpp
     src/core/ranking.cpp
@@ -189,7 +190,8 @@ if(SMASHSET_BUILD_APP)
     set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
     if(EMSCRIPTEN)
         set(SDL_PTHREADS OFF CACHE BOOL "" FORCE)
-        set(SDL_EMSCRIPTEN_PERSISTENT_PATH "/storage" CACHE STRING "" FORCE)
+        # The portal mounts the existing save volume before calling SDL_main.
+        set(SDL_EMSCRIPTEN_PERSISTENT_PATH "" CACHE STRING "" FORCE)
     endif()
 
     FetchContent_Declare(
@@ -201,6 +203,7 @@ if(SMASHSET_BUILD_APP)
     FetchContent_MakeAvailable(SDL3)
 
     add_library(smashset_platform STATIC
+        src/platform/audio/save_modem_audio.cpp
         src/platform/audio/null_music_player.cpp
         src/platform/audio/null_sound_player.cpp
         src/platform/audio/sdl_midi_music_player.cpp
@@ -266,6 +269,7 @@ if(SMASHSET_BUILD_APP)
         target_sources(smashset PRIVATE "${CMAKE_BINARY_DIR}/smashset.rc")
     endif()
     if(EMSCRIPTEN)
+        target_sources(smashset PRIVATE src/platform/web_save_data.cpp)
         set_target_properties(smashset PROPERTIES
             OUTPUT_NAME "smashset"
             SUFFIX ".js"
@@ -278,7 +282,7 @@ if(SMASHSET_BUILD_APP)
             "-sINITIAL_MEMORY=67108864"
             "-sMAXIMUM_MEMORY=536870912"
             "-sEXPORTED_FUNCTIONS=_main,_smashset_web_is_private_bundle,_smashset_web_get_tick_count,_smashset_web_get_frame_hash,_smashset_web_flush_saves,_smashset_web_load_soundfont_file,_smashset_web_has_soundfont"
-            "-sEXPORTED_RUNTIME_METHODS=callMain,FS,UTF8ToString,ccall"
+            "-sEXPORTED_RUNTIME_METHODS=callMain,FS,HEAPF32,UTF8ToString,ccall"
             "-lidbfs.js"
         )
         if(SMASHSET_WASM_SINGLE_FILE)
@@ -308,6 +312,7 @@ if(SMASHSET_BUILD_TESTS)
         tests/test_main.cpp
         tests/test_menu_scenes.cpp
         tests/test_midi_synth.cpp
+        tests/test_save_transfer.cpp
         tests/test_palette_config.cpp
         tests/test_pe_icon.cpp
         tests/test_phase4_parity.cpp

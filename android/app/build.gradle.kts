@@ -6,10 +6,10 @@ plugins {
 
 // Single source of truth for the version and links: config/project_info.json (see `py build.py sync`).
 val repoRoot: File = rootDir.parentFile
-val projectInfoFile: File = repoRoot.resolve("config/project_info.json")
+val projectInfoFile = rootProject.layout.projectDirectory.file("../config/project_info.json")
 
 @Suppress("UNCHECKED_CAST")
-val projectInfo = JsonSlurper().parse(projectInfoFile) as Map<String, Any>
+val projectInfo = JsonSlurper().parseText(providers.fileContents(projectInfoFile).asText.get()) as Map<String, Any>
 val appVersion = projectInfo["version"] as String
 val (versionMajor, versionMinor, versionPatch) = appVersion.split(".").map { it.toInt() }
 

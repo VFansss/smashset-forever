@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://vfansss.github.io/smashset-forever/"><img src="https://img.shields.io/badge/%E2%96%B6%20play-in%20your%20browser-F877C9?style=for-the-badge" alt="Play in your browser" /></a>
   <a href="https://github.com/VFansss/smashset-forever/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20download-for%20Windows-6F6FF0?style=for-the-badge" alt="Download for Windows" /></a>
+  <a href="https://github.com/VFansss/smashset-forever/releases"><img src="https://img.shields.io/badge/%E2%AC%87%20download-for%20Android-66F0A0?style=for-the-badge" alt="Download for Android" /></a>
 </p>
 
 <p align="center">
@@ -22,7 +23,7 @@
 <!-- BEGIN:AUTO_PROJECT_META -->
 | Field | Value |
 | :--- | :--- |
-| **Version** | `1.0.1` |
+| **Version** | `1.1.0` |
 | **License** | `AGPL-3.0-only` |
 | **Target Original** | *SmashSet* v2.3 (2000-2003, 2ndGAME) |
 | **Repository** | <https://github.com/VFansss/smashset-forever> |
@@ -69,9 +70,11 @@ can move them freely between the desktop and web versions. Nothing is ever writt
 | **Android** | App storage (`files/Save/`), included in Android backup. Removed if you uninstall the app or clear its data |
 | **Web** | Your browser's storage for the site (IndexedDB). It survives closing the page, but only in that browser on that device, and clearing the site's data erases it |
 
-- **Back up / move web saves**: use the **Saves** area of the web page. *Export* downloads a `.zip` with the save files;
-  *Import* loads them back. To continue on the desktop, unzip the export into one of the `Save` folders above (and the
-  other way round).
+- **Move saves by sound**. Open **SAVEDATA** on the game's title screen or **Memory Card** on the web page before Play.
+  Choose **Receive audio** on one device and **Send audio** on the other. Review the changes before overwriting your save.
+  Audio transfers preserve the receiving device's controls and Forever settings.
+- **Back up web saves**. In **Memory Card → File**, export a ZIP or restore a ZIP or individual save files before Play.
+  This panel is available even without the game asset archive.
 - **Find the folder in use**: start `smashset.exe --console`; the log prints the save folder on startup.
 - Files appear when first needed: `Forever.dat` after you change a SmashSet Forever setting, `KeyItemSet.sav` after you
   get or equip a Key Item.
@@ -168,6 +171,17 @@ These tools are not part of the game, but SmashSet Forever owes them a lot:
 
 - **[REA](https://github.com/morluto/rea)** (`rea-agents`, **MIT License**) — Reverse engineering CLI and MCP server used, alongside Ghidra, to study `SmashSet.exe` and write the behavioral specifications in [`docs/re/`](docs/re/).
 - **[Impeccable](https://github.com/pbakaus/impeccable)** (Paul Bakaus, **Apache License 2.0**) — Design skill and anti-"AI slop" detector used to design and review the web portal ([`web/PRODUCT.md`](web/PRODUCT.md), [`web/DESIGN.md`](web/DESIGN.md)).
+
+### AI-assisted development
+
+The project credits **Gemini** for work committed before
+**27 November 2026 at 21:20 CET**. **Gemini Neon 4** handled orchestration, and
+**Gemini Hydrogen** handled execution.
+
+**OpenAI Sol 6.2** contributed to the development of several features, including
+**Memory Card** audio save transfer.
+
+**Claude Opus 5.5** has also been used for several developments, like the Android app and several other core features.
 
 ---
 
