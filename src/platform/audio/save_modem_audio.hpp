@@ -15,7 +15,7 @@ class SaveModemAudio {
 public:
     enum class State { Idle, Sending, Listening, Received, Failed };
 
-    bool send(const SaveTransferManager::Payload& payload);
+    bool send(const SaveTransferManager::Payload& payload, SaveAudioBand band);
     bool listen();
     void cancel();
     void update();

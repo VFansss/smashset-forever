@@ -15,7 +15,8 @@ constexpr std::array<std::uint8_t, 4> kMagic{'S', 'S', 'M', 'C'};
 constexpr std::size_t kHeaderSize = 8;
 constexpr std::size_t kChecksumSize = 4;
 constexpr std::uint32_t kSyncWord = 0x92E59A6CU;
-constexpr double kTones[] = {1200.0, 2400.0};
+constexpr std::array kAudibleTones{1200.0, 2400.0};
+constexpr std::array kHighFrequencyTones{18400.0, 18800.0};
 
 constexpr std::array<std::string_view, 3> kSaveNames{
     "GameData.sav", "KeyItemSet.sav", "Ranking.sav",
@@ -256,13 +257,14 @@ std::optional<SaveTransferManager::Payload> SaveTransferManager::decode(
 }
 
 static std::vector<float> modulate(const SaveTransferManager::Payload& payload,
-                                  std::size_t symbol_samples) {
+                                  std::size_t symbol_samples,
+                                  const std::array<double, 2>& tones, double amplitude) {
     const auto frame = SaveTransferManager::encode(payload);
     std::vector<float> pcm;
     auto emit_bit = [&](unsigned bit) {
-        const double step = 2 * std::numbers::pi * kTones[bit] / kSaveModemSampleRate;
+        const double step = 2 * std::numbers::pi * tones[bit] / kSaveModemSampleRate;
         for (std::size_t i = 0; i < symbol_samples; ++i) {
-            pcm.push_back(static_cast<float>(0.65 * std::sin(step * i)));
+            pcm.push_back(static_cast<float>(amplitude * std::sin(step * i)));
         }
     };
     for (unsigned i = 0; i < 160; ++i) {
@@ -281,23 +283,38 @@ static std::vector<float> modulate(const SaveTransferManager::Payload& payload,
     return pcm;
 }
 
-std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload) {
-    return modulate(payload, kSaveModemSymbolSamples);
+std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload,
+                                         SaveAudioBand band) {
+    if (band == SaveAudioBand::HighFrequency) {
+        return modulate(payload, kSaveModemSymbolSamples, kHighFrequencyTones, 0.12);
+    }
+    return modulate(payload, kSaveModemSymbolSamples, kAudibleTones, 0.65);
 }
 
 std::vector<float> modulate_legacy_save_transfer(const SaveTransferManager::Payload& payload) {
-    return modulate(payload, kSaveModemLegacySymbolSamples);
+    return modulate(payload, kSaveModemLegacySymbolSamples, kAudibleTones, 0.65);
 }
 
 std::optional<SaveTransferManager::Payload> SaveModemReceiver::consume(std::span<const float> pcm) {
-    if (auto payload = slow_.consume(pcm)) {
+    const auto coefficients = [](const std::array<double, 2>& tones) {
+        return std::array{
+            2 * std::cos(2 * std::numbers::pi * tones[0] / kSaveModemSampleRate),
+            2 * std::cos(2 * std::numbers::pi * tones[1] / kSaveModemSampleRate),
+        };
+    };
+    static const auto audible = coefficients(kAudibleTones);
+    static const auto high_frequency = coefficients(kHighFrequencyTones);
+    if (auto payload = high_frequency_.consume(pcm, high_frequency)) {
         return payload;
     }
-    return legacy_.consume(pcm);
+    if (auto payload = slow_.consume(pcm, audible)) {
+        return payload;
+    }
+    return legacy_.consume(pcm, audible);
 }
 
 bool SaveModemReceiver::synchronized() const noexcept {
-    return slow_.synchronized() || legacy_.synchronized();
+    return high_frequency_.synchronized() || slow_.synchronized() || legacy_.synchronized();
 }
 
 template <std::size_t SymbolSamples>
@@ -307,11 +324,7 @@ bool SaveModemReceiver::Decoder<SymbolSamples>::synchronized() const noexcept {
 
 template <std::size_t SymbolSamples>
 std::optional<SaveTransferManager::Payload> SaveModemReceiver::Decoder<SymbolSamples>::consume(
-    std::span<const float> pcm) {
-    static const std::array coefficients{
-        2 * std::cos(2 * std::numbers::pi * kTones[0] / kSaveModemSampleRate),
-        2 * std::cos(2 * std::numbers::pi * kTones[1] / kSaveModemSampleRate),
-    };
+    std::span<const float> pcm, const std::array<double, 2>& coefficients) {
     for (const float sample : pcm) {
         samples[position] = sample;
         position = (position + 1) % samples.size();

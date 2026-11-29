@@ -552,14 +552,16 @@ void update_savedata(AppContext& ctx) {
         }
     } else if (state != AudioState::Sending && state != AudioState::Listening) {
         if (pressed(0) || pressed(1)) {
-            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 2 : 1)) % 3;
+            ctx.savedata_selection = (ctx.savedata_selection + (pressed(0) ? 3 : 1)) % 4;
         }
         if (pressed(2)) {
             ctx.savedata_notice.clear();
             ctx.sound_player->stop_all();
-            if (ctx.savedata_selection == 0) {
-                (void)ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()));
-            } else if (ctx.savedata_selection == 1) {
+            if (ctx.savedata_selection <= 1) {
+                const auto band = ctx.savedata_selection == 0 ? smashset::SaveAudioBand::Audible :
+                                                               smashset::SaveAudioBand::HighFrequency;
+                (void)ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()), band);
+            } else if (ctx.savedata_selection == 2) {
                 (void)ctx.save_audio.listen();
             } else {
                 ctx.save_audio.cancel();
@@ -606,7 +608,7 @@ void render_savedata(AppContext& ctx) {
         }
         lines.emplace_back("Back: cancel");
     } else {
-        constexpr std::array labels{"Send audio", "Receive audio", "Back"};
+        constexpr std::array labels{"Send audio", "Send high-frequency audio", "Receive audio", "Back"};
         for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
             lines.push_back(std::string(i == ctx.savedata_selection ? "> " : "  ") + labels[i]);
         }

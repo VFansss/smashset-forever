@@ -45,6 +45,26 @@ TEST_CASE("Memory Card recognizes synchronization and accepts legacy senders") {
     CHECK(receiver.consume(std::span{pcm}.subspan(prefix)) == payload);
 }
 
+TEST_CASE("Memory Card receives a high-frequency save without selecting a band") {
+    SaveTransferSnapshot snapshot{default_game_data(), default_key_item_set(), default_ranking_data()};
+    snapshot.items.owned_counts[0] = 4;
+    const auto payload = SaveTransferManager::serialize(snapshot);
+    auto pcm = modulate_save_transfer(payload, SaveAudioBand::HighFrequency);
+    pcm.insert(pcm.begin(), 971, 0.0F);
+    for (std::size_t i = 0; i < pcm.size(); ++i) {
+        pcm[i] = pcm[i] * 0.045F + (static_cast<float>((i * 17) % 37) - 18) * 0.00012F;
+    }
+    SaveModemReceiver receiver;
+    for (std::size_t i = 0; i < pcm.size(); i += 1024) {
+        if (auto result = receiver.consume(
+                std::span{pcm}.subspan(i, std::min<std::size_t>(1024, pcm.size() - i)))) {
+            CHECK(*result == payload);
+            return;
+        }
+    }
+    CHECK(false);
+}
+
 TEST_CASE("Memory Card bounds incompressible frames and rejects corruption") {
     SaveTransferManager::Payload payload{};
     for (std::size_t i = 0; i < payload.size(); ++i) {

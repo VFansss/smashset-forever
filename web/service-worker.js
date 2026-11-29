@@ -1,7 +1,7 @@
 const cachePrefix = "smashset-forever-shell-";
 const cacheName = cachePrefix + "BUILD_DIGEST";
 const shell = [
-  "./index.html", "./style.css", "./app.js", "./smashset.js", "./smashset.wasm",
+  "./index.html", "./audio-probe.html", "./style.css", "./app.js", "./smashset.js", "./smashset.wasm",
   "./project_info.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "./favicon.ico", "./apple-touch-icon.png",
 ];

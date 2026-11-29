@@ -42,6 +42,7 @@
     saveConfirm: document.getElementById("save-confirm"),
     saveChanges: document.getElementById("save-changes"),
     btnSendSave: document.getElementById("btn-send-save"),
+    saveHighFrequency: document.getElementById("save-high-frequency"),
     btnReceiveSave: document.getElementById("btn-receive-save"),
     btnCancelTransfer: document.getElementById("btn-cancel-transfer"),
     micMonitor: document.getElementById("mic-monitor"),
@@ -577,6 +578,7 @@
       button.disabled = !ready;
     }
     dom.btnCancelTransfer.hidden = !transfer;
+    dom.saveHighFrequency.disabled = !ready;
     dom.micMonitor.hidden = !transfer?.listen;
     dom.playReason.textContent = !dom.btnStart.disabled
       ? ""
@@ -932,7 +934,7 @@
       await current.context.resume();
       if (transfer !== current) return;
       if (!listen) {
-        const size = wasmModule._smashset_web_prepare_save_audio();
+        const size = wasmModule._smashset_web_prepare_save_audio(dom.saveHighFrequency.checked ? 1 : 0);
         if (!size) throw new Error("The save could not be read.");
         const offset = wasmModule._smashset_web_save_audio_samples() / 4;
         const buffer = current.context.createBuffer(1, size, MODEM_SAMPLE_RATE);
@@ -1290,6 +1292,7 @@
 
   async function init() {
     bindUiEvents();
+    document.getElementById("audio-probe-link").hidden = Boolean(window.SMASHSET_PROJECT_INFO);
     const mobile = window.matchMedia("(max-width: 640px)");
     const stageArea = dom.stage.closest("section");
     const orderPanels = () => {

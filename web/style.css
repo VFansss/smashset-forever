@@ -942,6 +942,14 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.save-band-option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+}
+
 .save-confirm {
   width: min(440px, calc(100% - 32px));
   max-height: calc(100% - 32px);

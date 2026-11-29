@@ -170,6 +170,9 @@ frame. The receiver requires exactly 362 decoded bytes and validates the origina
 
 The modem sends at 200 bit/s at 48 kHz with 1200 Hz for zero and 2400 Hz for one. Receivers
 also accept 400 bit/s from earlier builds and indicate when they detect synchronization.
+The experimental high-frequency option uses 18.4 kHz and 18.8 kHz at 200 bit/s. Receivers
+check both bands automatically. The web developer panel links to an Audio Probe that
+repeats the two high-frequency tones for testing the speaker-to-microphone path.
 The sender transmits
 160 alternating bits, starting with zero, then the MSB-first sync word `92E59A6C` and the
 frame, MSB first per byte. A restore keeps a pending journal until all three files have

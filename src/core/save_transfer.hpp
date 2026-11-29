@@ -40,7 +40,10 @@ inline constexpr int kSaveModemSampleRate = 48000;
 inline constexpr std::size_t kSaveModemSymbolSamples = 240;
 inline constexpr std::size_t kSaveModemLegacySymbolSamples = 120;
 
-[[nodiscard]] std::vector<float> modulate_save_transfer(const SaveTransferManager::Payload& payload);
+enum class SaveAudioBand { Audible, HighFrequency };
+
+[[nodiscard]] std::vector<float> modulate_save_transfer(
+    const SaveTransferManager::Payload& payload, SaveAudioBand band = SaveAudioBand::Audible);
 [[nodiscard]] std::vector<float> modulate_legacy_save_transfer(
     const SaveTransferManager::Payload& payload);
 
@@ -66,11 +69,13 @@ private:
         std::array<Phase, SymbolSamples / kPhaseStep> phases{};
         std::size_t position = 0;
         std::size_t filled = 0;
-        std::optional<SaveTransferManager::Payload> consume(std::span<const float> pcm);
+        std::optional<SaveTransferManager::Payload> consume(
+            std::span<const float> pcm, const std::array<double, 2>& coefficients);
         bool synchronized() const noexcept;
     };
     Decoder<kSaveModemSymbolSamples> slow_;
     Decoder<kSaveModemLegacySymbolSamples> legacy_;
+    Decoder<kSaveModemSymbolSamples> high_frequency_;
 };
 
 }  // namespace smashset

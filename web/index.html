@@ -260,6 +260,10 @@
               <button id="btn-send-save" type="button" class="btn-blue" disabled>Send audio</button>
               <button id="btn-cancel-transfer" type="button" class="btn-quiet" hidden>Cancel transfer</button>
             </div>
+            <label class="save-band-option">
+              <input id="save-high-frequency" type="checkbox" disabled />
+              Send at high frequency (experimental)
+            </label>
             <div id="mic-monitor" class="mic-monitor" hidden>
               <label for="mic-level">Microphone level</label>
               <progress id="mic-level" max="60" value="0"></progress>
@@ -333,6 +337,7 @@
 
       <details class="dev-tools">
         <summary>For developers: runtime log (<span id="tick-counter">tick 0</span>)</summary>
+        <p id="audio-probe-link" hidden><a href="./audio-probe.html">Open the Audio Probe</a></p>
         <div class="dev-body">
           <button id="btn-start-diagnostic" type="button" class="btn-quiet" disabled>Start without game files (diagnostic mode)</button>
           <pre id="console-log" class="console-log"></pre>

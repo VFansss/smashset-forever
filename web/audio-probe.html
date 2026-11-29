@@ -29,15 +29,15 @@
   <main>
     <h1>High-frequency audio test</h1>
     <p>On the receiving computer, choose <strong>Start listening</strong>. On the sending computer,
-       choose <strong>Play test tones</strong>. The quiet test plays once and lasts two seconds.</p>
+       choose <strong>Play test tones</strong>. The tones repeat until you stop them.</p>
     <div class="actions">
       <button id="listen" type="button">Start listening</button>
       <button id="play" type="button">Play test tones</button>
-      <button id="stop" type="button" disabled>Stop listening</button>
+      <button id="stop" type="button" disabled>Stop test</button>
     </div>
     <dl aria-label="Detected test tones">
-      <div class="reading"><dt>18.6 kHz</dt><dd id="tone-low">Not tested</dd></div>
-      <div class="reading"><dt>19.4 kHz</dt><dd id="tone-high">Not tested</dd></div>
+      <div class="reading"><dt>18.4 kHz</dt><dd id="tone-low">Not tested</dd></div>
+      <div class="reading"><dt>18.8 kHz</dt><dd id="tone-high">Not tested</dd></div>
     </dl>
     <p id="status" role="status"></p>
   </main>
@@ -48,16 +48,16 @@
     const stop = document.getElementById("stop");
     const status = document.getElementById("status");
     const tones = [
-      {hz: 18600, output: document.getElementById("tone-low")},
-      {hz: 19400, output: document.getElementById("tone-high")},
+      {hz: 18400, output: document.getElementById("tone-low")},
+      {hz: 18800, output: document.getElementById("tone-high")},
     ];
     let receiver = null;
-    let sending = false;
+    let sender = null;
 
     function refreshButtons() {
-      listen.disabled = Boolean(receiver) || sending;
-      play.disabled = Boolean(receiver) || sending;
-      stop.disabled = !receiver;
+      listen.disabled = Boolean(receiver || sender);
+      play.disabled = Boolean(receiver || sender);
+      stop.disabled = !receiver && !sender;
     }
 
     function listenForTones(session, input) {
@@ -134,41 +134,53 @@
       }
     });
 
-    stop.addEventListener("click", () => endListening("Listening stopped. Peak readings are kept."));
-    window.addEventListener("pagehide", () => endListening(""));
+    function endPlayback(message) {
+      const session = sender;
+      if (!session) return;
+      sender = null;
+      session.source?.stop();
+      void session.context.close().catch(() => {});
+      status.textContent = message;
+      refreshButtons();
+    }
+
+    stop.addEventListener("click", () => {
+      endListening("Listening stopped. Peak readings are kept.");
+      endPlayback("Playback stopped.");
+    });
+    window.addEventListener("pagehide", () => {
+      endListening("");
+      endPlayback("");
+    });
 
     play.addEventListener("click", async () => {
       const context = new AudioContext();
-      sending = true;
+      const session = {context};
+      sender = session;
       refreshButtons();
       try {
         if (context.sampleRate < 40000) throw new Error("Audio sample rate too low for this test.");
         await context.resume();
-        const oscillator = context.createOscillator();
-        const level = context.createGain();
-        const start = context.currentTime + 0.05;
-        level.gain.value = 0;
-        for (let burst = 0; burst < 4; burst++) {
-          const time = start + burst * 0.5;
-          oscillator.frequency.setValueAtTime(tones[burst % tones.length].hz, time);
-          level.gain.setValueAtTime(0, time);
-          level.gain.linearRampToValueAtTime(0.04, time + 0.04);
-          level.gain.setValueAtTime(0.04, time + 0.36);
-          level.gain.linearRampToValueAtTime(0, time + 0.4);
+        if (sender !== session) return;
+        const burstLength = Math.floor(context.sampleRate / 2);
+        const buffer = context.createBuffer(1, burstLength * tones.length, context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        for (const [index, tone] of tones.entries()) {
+          for (let i = 0; i < burstLength; i++) {
+            const time = i / context.sampleRate;
+            const envelope = 0.04 * Math.max(0, Math.min(1, time / 0.04, (0.4 - time) / 0.04));
+            samples[index * burstLength + i] = envelope * Math.sin(2 * Math.PI * tone.hz * time);
+          }
         }
-        oscillator.connect(level).connect(context.destination);
-        const ended = new Promise((resolve) => oscillator.addEventListener("ended", resolve, {once: true}));
-        status.textContent = "Playing test tones…";
-        oscillator.start(start);
-        oscillator.stop(start + 2);
-        await ended;
-        status.textContent = "Test tones finished. Check the readings on the receiver.";
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(context.destination);
+        source.start();
+        session.source = source;
+        status.textContent = "Playing test tones. Stop the test when you have both readings.";
       } catch (error) {
-        status.textContent = "Could not play tones. " + error.message;
-      } finally {
-        sending = false;
-        refreshButtons();
-        void context.close().catch(() => {});
+        if (sender === session) endPlayback("Could not play tones. " + error.message);
       }
     });
   </script>
