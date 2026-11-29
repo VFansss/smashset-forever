@@ -233,7 +233,9 @@ void MenuSession::enter_title(const MenuAssets& assets,
     if (vs_mode_available_) {
         items.push_back(MenuItem{"VS", 0, false});
     }
-    items.push_back(MenuItem{"KEY CONF", 0, false});
+    if (key_conf_available_) {
+        items.push_back(MenuItem{"KEY CONF", 0, false});
+    }
     items.push_back(MenuItem{"OPTION", 0, false});
     items.push_back(MenuItem{"EXIT", 0, false});
     menu_.configure(320, 240, saved_window_rect_, std::move(items), 0U, true);
@@ -410,7 +412,8 @@ MenuSession::TitleEntry MenuSession::title_entry_at(std::size_t cursor) const no
                                    TitleEntry::KeyConf,
                                    TitleEntry::Option,
                                    TitleEntry::Exit}) {
-        if (entry == TitleEntry::Vs && !vs_mode_available_) {
+        if ((entry == TitleEntry::Vs && !vs_mode_available_) ||
+            (entry == TitleEntry::KeyConf && !key_conf_available_)) {
             continue;
         }
         if (pos == cursor) {

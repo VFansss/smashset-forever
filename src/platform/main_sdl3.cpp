@@ -805,10 +805,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
                           ? 0x534D5348U
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
 #ifdef __ANDROID__
-    // Android: the system owns full screen (the row is hidden, not just grayed out) and VS is not offered
-    // yet. Set before init so the first title menu is already built without VS.
+    // Android: the system owns full screen (the row is hidden, not just grayed out), VS is not offered yet
+    // and there is no keyboard to remap (KEY CONF). Set before init so the first title menu is built
+    // without them.
     ctx->engine.set_fullscreen_option_hidden(true);
     ctx->engine.set_vs_mode_available(false);
+    ctx->engine.set_key_conf_available(false);
 #endif
     ctx->engine.init_with_source(std::move(discovered.source),
                                  discovered.writable_save_root,

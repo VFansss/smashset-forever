@@ -536,6 +536,34 @@ TEST_CASE("Android: VS hidden from the title menu, entries keep their actions") 
     eng.render();
 }
 
+TEST_CASE("Android: VS and KEY CONF hidden, the title menu is PLAY, OPTION, EXIT") {
+    smashset::Engine eng;
+    eng.set_vs_mode_available(false);
+    eng.set_key_conf_available(false);
+    eng.init_synthetic(make_synthetic_menu_assets());
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+
+    // PLAY(0) OPTION(1) EXIT(2): Down from PLAY reaches OPTION, Up from PLAY wraps to EXIT.
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.current_cursor() == 1U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::Option);
+    tap_key(eng, smashset::dik::kEscape);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Title);
+    advance_ticks(eng, idle, 10);
+    for (int i = 0; i < 3 && eng.current_cursor() != 0U; ++i) {
+        tap_key(eng, smashset::dik::kUp);
+    }
+    REQUIRE(eng.current_cursor() == 0U);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.current_cursor() == 2U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.last_action() == smashset::MenuAction::ExitGame);
+    eng.render();
+}
+
 TEST_CASE("Android: OPTION hides the Full Screen row and keeps the others in order") {
     smashset::Engine eng;
     eng.set_vs_mode_available(false);

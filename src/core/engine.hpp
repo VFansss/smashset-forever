@@ -125,6 +125,12 @@ public:
         session_.set_vs_mode_available(available);
     }
 
+    /// Called by the platform layer: false on Android, which has no keyboard to remap. Like
+    /// set_vs_mode_available, call it before init*().
+    void set_key_conf_available(bool available) noexcept {
+        session_.set_key_conf_available(available);
+    }
+
     /// Called by the platform layer: true on Web/Android so BACKSPACE also leaves OPTION / KEY CONF.
     void set_backspace_back_enabled(bool enabled) noexcept {
         session_.set_backspace_back_enabled(enabled);

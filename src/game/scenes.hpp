@@ -153,6 +153,10 @@ public:
     void set_vs_mode_available(bool available) noexcept { vs_mode_available_ = available; }
     [[nodiscard]] bool vs_mode_available() const noexcept { return vs_mode_available_; }
 
+    /// Platforms without a keyboard to remap (Android: touch and controllers) hide KEY CONF.
+    void set_key_conf_available(bool available) noexcept { key_conf_available_ = available; }
+    [[nodiscard]] bool key_conf_available() const noexcept { return key_conf_available_; }
+
     /// Web/Android: BACKSPACE also leaves OPTION and KEY CONF (ESC may be swallowed by the browser
     /// fullscreen), OPTION gains a "Back" row, and hints mention BACKSPACE.
     void set_backspace_back_enabled(bool enabled) noexcept { backspace_back_enabled_ = enabled; }
@@ -366,6 +370,7 @@ private:
     bool fullscreen_option_available_ = true;
     bool fullscreen_option_hidden_ = false;
     bool vs_mode_available_ = true;
+    bool key_conf_available_ = true;
     bool backspace_back_enabled_ = false;
     std::size_t key_item_cursor_ = 0;
     std::int32_t key_item_repeat_timer_ = 0;

@@ -21,7 +21,8 @@ Android 10 (API 29) or newer and runs on phones, tablets and Android handhelds (
    (`web/DESIGN.md`). Long-pressing the app icon also offers **Change game files**.
 3. **Saves** use the original formats in app storage (`files/Save/`), are flushed whenever the app goes to the
    background, and are included in Android backup (the game archive is not).
-4. **Not on Android (yet)**: VS mode and `OPTION -> Full Screen` are hidden (the app is always full screen).
+4. **Not on Android (yet)**: VS mode, `KEY CONF` (there is no keyboard to remap) and `OPTION -> Full Screen` (the
+   app is always full screen) are hidden.
 
 ### Controls
 
