@@ -22,9 +22,15 @@
     <string name="read_error">ファイルを読み込めませんでした：%1$s</string>
     <string name="no_browser">このリンクを開けるアプリがありません。</string>
     <string name="privacy">zip はアプリ内で開かれ、どこにも送信されません。ゲームファイルとセーブはこの端末に保存されます。</string>
-    <string name="legal">非公式の独立したオープンソースプロジェクトです（AGPL-3.0）。原作者とは無関係で、オリジナルのゲームファイルは含まれていません。</string>
     <string name="version">バージョン %1$s</string>
 
     <string name="shortcut_change_files_short">ゲームファイル</string>
     <string name="shortcut_change_files_long">ゲームファイルを変更</string>
+
+    <string name="github">GitHub</string>
+    <string name="about_title">このアプリについて</string>
+    <string name="about_body">SmashSet Forever は、SmashSet を最新の C++ で独自に再実装した非公式プロジェクトで、ネイティブの Android アプリとしてビルドされています。このアプリにはオリジナル版のファイルは一切含まれていません。ゲーム本体はご自身で用意してください。2ndGAME とは無関係で、承認も受けていません。</string>
+    <string name="about_license">AGPL-3.0 ライセンスの自由なオープンソースソフトウェアです。</string>
+    <string name="about_code">GitHub でコードを読む・バグを報告する・協力する</string>
+    <string name="footer_note">オリジナル版 SmashSet は 2ndGAME（2000〜2003年）の作品です。SmashSet Forever はファンによる保存プロジェクトであり、オリジナルの素材と商標はすべて権利者に帰属します。</string>
 </resources>

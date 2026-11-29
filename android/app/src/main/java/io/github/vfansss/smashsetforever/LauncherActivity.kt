@@ -97,7 +97,7 @@ class LauncherActivity : Activity() {
         busyButtons += listOf(pick, change, play)
 
         findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
-        populateLinks(findViewById(R.id.links))
+        populateLinks()
     }
 
     /** First run: the three steps. Archive ready: one large PLAY (plus "Thanks for playing" after EXIT). */
@@ -187,43 +187,69 @@ class LauncherActivity : Activity() {
         status.setBackgroundResource(if (ok) R.drawable.notice_ok else R.drawable.notice_warn)
     }
 
-    /** Download links first, then the historical official pages, as listed in project_info.json. */
-    private fun populateLinks(container: LinearLayout) {
+    /**
+     * Fills every link from project_info.json, split like the web page: download links in step 1, the
+     * repository behind the GitHub button and the About link, and everything else (historical official pages,
+     * donations, credits) in the footer.
+     */
+    private fun populateLinks() {
         val links = try {
             val json = assets.open("project_info.json").bufferedReader().use { it.readText() }
             val array = JSONObject(json).getJSONArray("links")
             (0 until array.length()).map { array.getJSONObject(it) }
-                .filter { it.optString("type") == "download" || it.optString("type") == "official" }
-                .sortedBy { if (it.optString("type") == "download") 0 else 1 }
         } catch (_: Exception) {
             emptyList()
         }
-        for (link in links) {
-            val url = link.optString("url")
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(10), 0, dp(4))
-                isClickable = true
-                isFocusable = true
-                contentDescription = link.optString("name")
-                setOnClickListener { openUrl(url) }
-            }
+        val downloads = links.filter { it.optString("type") == "download" }
+        val repository = links.firstOrNull { it.optString("type") == "repository" }?.optString("url")
+        val others = links.filter { it.optString("type") != "download" && it.optString("type") != "repository" }
+
+        val stepLinks = findViewById<LinearLayout>(R.id.links)
+        downloads.forEach { stepLinks.addView(linkRow(it, R.drawable.link_underline, 15f)) }
+
+        val github = findViewById<Button>(R.id.github)
+        val aboutCode = findViewById<TextView>(R.id.about_code)
+        if (repository.isNullOrEmpty()) {
+            github.visibility = View.GONE
+            aboutCode.visibility = View.GONE
+        } else {
+            github.setOnClickListener { openUrl(repository) }
+            aboutCode.setOnClickListener { openUrl(repository) }
+        }
+
+        val footer = findViewById<LinearLayout>(R.id.footer_links)
+        others.forEach { footer.addView(linkRow(it, R.drawable.link_underline_quiet, 14f)) }
+    }
+
+    /** A link: its name over an underline, then its note in small tertiary ink; tapping opens the browser. */
+    private fun linkRow(link: JSONObject, underline: Int, textSp: Float): View {
+        val url = link.optString("url")
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(4))
+            isClickable = true
+            isFocusable = true
+            contentDescription = link.optString("name")
+            setOnClickListener { openUrl(url) }
+        }
+        row.addView(TextView(this).apply {
+            text = link.optString("name")
+            setTextColor(getColor(R.color.ink))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setBackgroundResource(underline)
+            setPadding(0, 0, 0, dp(3))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val note = link.optString("note")
+        if (note.isNotEmpty()) {
             row.addView(TextView(this).apply {
-                text = link.optString("name")
-                setTextColor(getColor(R.color.ink))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                setBackgroundResource(R.drawable.link_underline)
-                setPadding(0, 0, 0, dp(3))
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            row.addView(TextView(this).apply {
-                text = link.optString("note")
+                text = note
                 setTextColor(getColor(R.color.ink_3))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setPadding(0, dp(3), 0, 0)
             })
-            container.addView(row)
         }
+        return row
     }
 
     private fun openUrl(url: String) {
