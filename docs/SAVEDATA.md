@@ -158,8 +158,8 @@ and microphone close. The microphone meter shows whether audio is reaching the r
 The sender repeats the signal until canceled, so the receiver can join after playback starts.
 Stop the sender when the receiving device shows the save preview. The receiver checks the
 signal and shows changes to unlocks, records, and items before asking to overwrite the save.
-Audio transfers preserve the destination's
-`KeyConf.sav` and `Forever.dat`. The web portal's **File** tab can back up or import both.
+Audio transfers preserve the destination's `KeyConf.sav` and `Forever.dat`. The web portal's
+**File** tab can back up or import both.
 
 The transfer contains the 362 original bytes of `GameData.sav`, `KeyItemSet.sav`, and
 `Ranking.sav`, in that order. The frame header contains ASCII `SSMC` (4 bytes), version
@@ -173,7 +173,34 @@ also accept 400 bit/s from earlier builds and indicate when they detect synchron
 The experimental high-frequency option uses 18.4 kHz and 18.8 kHz at 200 bit/s. Receivers
 check both bands automatically. The web developer panel links to an Audio Probe that
 repeats the two high-frequency tones for testing the speaker-to-microphone path.
-The sender transmits
-160 alternating bits, starting with zero, then the MSB-first sync word `92E59A6C` and the
-frame, MSB first per byte. A restore keeps a pending journal until all three files have
-been replaced, so an interrupted restore can be completed when the save next opens.
+The sender transmits 160 alternating bits, starting with zero, then the MSB-first sync
+word `92E59A6C` and the frame, MSB first per byte. Each repetition includes a 500 ms silent
+gap. The receiver listens for up to 45 seconds per attempt. A restore keeps a pending
+journal until all three files have been replaced, so an interrupted restore can be
+completed when the save next opens.
+
+### Testing the acoustic path
+
+The [Audio Probe](../web/audio-probe.html) ships at `/audio-probe.html` on the web build.
+It plays the two high-frequency tones repeatedly at low gain and reports each tone
+separately on the receiver. Use it to check the speaker-to-microphone path independently
+of the save modem. Use HTTPS or localhost for web microphone capture. Microphone
+permission still has to be granted by the browser and operating system.
+
+The in-game and portal microphone meters show the overall input level. **Signal locked**
+means the receiver found the modem's sync word. The overwrite preview appears after the
+complete frame passes the CRC32 and save format checks. If the meter moves but the
+receiver keeps searching, use the probe to check both tones. If the receiver locks
+without showing the preview, it has not accepted a complete packet and the sender can
+keep repeating. Keep the devices close and use a playback level that sounds clean.
+
+During browser testing, a Windows laptop and a Retroid Pocket 6 transferred saves in both
+directions, including playing and unlocking content on the handheld before sending the
+updated save back. An Android phone also sent valid saves, though its transmissions
+sometimes needed several repetitions. An earlier probe using 18.6 kHz and 19.4 kHz
+detected both tones during local playback on the laptop. Neither tone was detected
+through the tested Remote Desktop connection. These observations apply to the devices
+and settings tested.
+The C++ tests use synthetic PCM and cover both bands, weak signals, legacy timing, and
+joining after playback starts. Native desktop acoustic transfer and Android native
+capture were not part of the reported hardware tests.
