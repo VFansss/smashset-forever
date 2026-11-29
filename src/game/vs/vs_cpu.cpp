@@ -81,14 +81,24 @@ double choose_position(const VsSession& match, int player, double preferred,
         for (int i = 0; i <= kPositions; ++i) {
             const double target = std::lerp(low, high, static_cast<double>(i) / kPositions);
             // Score the position the paddle will hold while the item passes the catch zone.
-            if (std::abs(target - item_y) < bar.half_length() + 6.0 + 4.0 * skill) {
+            const double clearance = bar.half_length() + 6.0;
+            const bool crosses_late = contact->harmful && ticks <= 20 &&
+                std::abs(bar.y - item_y) >= clearance &&
+                (target - item_y) * (bar.y - item_y) < 0.0;
+            if (crosses_late || std::abs(target - item_y) < clearance + 4.0 * skill) {
                 const double weight = contact->harmful ? 15.0 : -3.0;
                 scores[i] += weight / (1.0 + 0.09 * ticks);
             }
         }
     }
-    const auto best = std::min_element(scores.begin(), scores.end());
-    return std::lerp(low, high, static_cast<double>(best - scores.begin()) / kPositions);
+    // Mirrored positions can differ by floating-point rounding alone.
+    int best = 0;
+    for (int i = 1; i <= kPositions; ++i) {
+        if (scores[i] < scores[best] - 1e-9) {
+            best = i;
+        }
+    }
+    return std::lerp(low, high, static_cast<double>(best) / kPositions);
 }
 
 double aim_angle(int player, double forward, double dy) noexcept {
