@@ -49,10 +49,20 @@ goes into Git: add it once as repository secrets (Settings -> Secrets and variab
 
 | Secret | Value |
 | :--- | :--- |
-| `SMASHSET_KEYSTORE_BASE64` | The keystore file, base64-encoded |
-| `SMASHSET_KEYSTORE_PASSWORD` | Keystore password |
-| `SMASHSET_KEY_ALIAS` | Key alias |
-| `SMASHSET_KEY_PASSWORD` | Key password |
+| `SMASHSET_ANDROID_KEYSTORE_BASE64` | The keystore file, base64-encoded |
+| `SMASHSET_ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `SMASHSET_ANDROID_KEY_ALIAS` | Key alias |
+| `SMASHSET_ANDROID_KEY_PASSWORD` | Key password |
+
+From a terminal with the GitHub CLI logged in, in the folder that holds the key (each command reads the value
+from the file or asks for it, so nothing ends up in the shell history):
+
+```powershell
+gh secret set SMASHSET_ANDROID_KEYSTORE_BASE64 --repo VFansss/smashset-forever --body (Get-Content smashset-forever-release.jks.base64.txt -Raw)
+gh secret set SMASHSET_ANDROID_KEYSTORE_PASSWORD --repo VFansss/smashset-forever   # prompts for the value
+gh secret set SMASHSET_ANDROID_KEY_ALIAS --repo VFansss/smashset-forever --body smashset-forever
+gh secret set SMASHSET_ANDROID_KEY_PASSWORD --repo VFansss/smashset-forever        # prompts for the value
+```
 
 Without them the release is still published, without an APK (the workflow logs a warning). Local signed builds
 use the same names as environment variables; see [`android/README.md`](android/README.md#release-signing).

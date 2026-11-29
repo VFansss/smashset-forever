@@ -96,7 +96,7 @@ jobs:
       - name: Release signing key
         id: signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.SMASHSET_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.SMASHSET_ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [[ -z "$KEYSTORE_BASE64" ]]; then
             echo "::warning::Android signing secrets are not set: this release has no APK (see android/README.md)."
@@ -104,14 +104,14 @@ jobs:
             exit 0
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-          echo "SMASHSET_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "SMASHSET_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
       - name: Signed release APK (profile release-android)
         if: steps.signing.outputs.enabled == 'true'
         env:
-          SMASHSET_KEYSTORE_PASSWORD: ${{ secrets.SMASHSET_KEYSTORE_PASSWORD }}
-          SMASHSET_KEY_ALIAS: ${{ secrets.SMASHSET_KEY_ALIAS }}
-          SMASHSET_KEY_PASSWORD: ${{ secrets.SMASHSET_KEY_PASSWORD }}
+          SMASHSET_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SMASHSET_ANDROID_KEYSTORE_PASSWORD }}
+          SMASHSET_ANDROID_KEY_ALIAS: ${{ secrets.SMASHSET_ANDROID_KEY_ALIAS }}
+          SMASHSET_ANDROID_KEY_PASSWORD: ${{ secrets.SMASHSET_ANDROID_KEY_PASSWORD }}
         run: python build.py build --profile release-android
       - name: Remove the decoded key
         if: always()

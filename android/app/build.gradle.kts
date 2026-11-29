@@ -21,7 +21,7 @@ val smashsetAbis: List<String> =
 fun signingValue(name: String): String? =
     (findProperty(name) as String?) ?: System.getenv(name.uppercase().replace('.', '_'))
 
-val releaseKeystore = signingValue("smashset.keystore.path")
+val releaseKeystore = signingValue("smashset.android.keystore.path")
 
 android {
     namespace = "io.github.vfansss.smashsetforever"
@@ -53,9 +53,9 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = signingValue("smashset.keystore.password")
-                keyAlias = signingValue("smashset.key.alias")
-                keyPassword = signingValue("smashset.key.password")
+                storePassword = signingValue("smashset.android.keystore.password")
+                keyAlias = signingValue("smashset.android.key.alias")
+                keyPassword = signingValue("smashset.android.key.password")
             }
         }
     }

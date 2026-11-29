@@ -71,7 +71,12 @@ py build.py build --profile dev-android-x86_64   # -> build\android-debug\SmashS
 py build.py build -t android -c release --test   # -> build\android-release\SmashSetForever-universal.apk + lint
 ```
 
-Toolchain setup, the emulator, installing on a device and release signing: [`android/README.md`](android/README.md).
+Debug APKs need no setup. A **signed release** APK needs the release keystore on the building machine,
+passed through four `SMASHSET_ANDROID_*` environment variables or the matching `smashset.android.*` properties in
+your per-user `~/.gradle/gradle.properties` (never in the repository); without them the release APK is unsigned.
+Details, and how to set up another machine: [`android/README.md`](android/README.md#release-signing).
+
+Toolchain setup, the emulator and installing on a device: [`android/README.md`](android/README.md).
 
 ### Packaging & private builds
 
