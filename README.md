@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://vfansss.github.io/smashset-forever/"><img src="https://img.shields.io/badge/%E2%96%B6%20play-in%20your%20browser-F877C9?style=for-the-badge" alt="Play in your browser" /></a>
   <a href="https://github.com/VFansss/smashset-forever/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20download-for%20Windows-6F6FF0?style=for-the-badge" alt="Download for Windows" /></a>
+  <a href="https://github.com/VFansss/smashset-forever/releases"><img src="https://img.shields.io/badge/%E2%AC%87%20download-for%20Android-66F0A0?style=for-the-badge" alt="Download for Android" /></a>
 </p>
 
 <p align="center">
