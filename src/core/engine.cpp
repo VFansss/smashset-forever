@@ -403,8 +403,10 @@ void Engine::apply_gamepad_inputs(const InputState& input,
 
     const auto rising = [](bool cur, bool prev) noexcept { return cur && !prev; };
 
-    if (p1.connected || p2.connected || rising(p1.hotbar_prev, prev1.hotbar_prev) ||
-        rising(p1.hotbar_next, prev1.hotbar_next) || rising(p1.hotbar_use, prev1.hotbar_use)) {
+    // The yellow hotbar cursor only helps pads that cycle slots with LB/RB; chord pads pick slots directly.
+    if ((p1.connected && !p1.chord_items) || (p2.connected && !p2.chord_items) ||
+        rising(p1.hotbar_prev, prev1.hotbar_prev) || rising(p1.hotbar_next, prev1.hotbar_next) ||
+        rising(p1.hotbar_use, prev1.hotbar_use)) {
         pad_hotbar_cursor_visible_ = true;
     }
 
@@ -417,18 +419,24 @@ void Engine::apply_gamepad_inputs(const InputState& input,
         return;
     }
 
+    const auto item_chord_held = [](const PlayerPadInput& pad) noexcept {
+        return pad.item_group_low || pad.item_group_high;
+    };
     const auto apply_axes_and_action = [&](const PlayerPadInput& pad, const PlayerKeyBindings& dst) {
-        if (pad.up) {
-            raw_keys[dst.up] = true;
-        }
-        if (pad.down) {
-            raw_keys[dst.down] = true;
-        }
-        if (pad.left) {
-            raw_keys[dst.left] = true;
-        }
-        if (pad.right) {
-            raw_keys[dst.right] = true;
+        // While an item group is held the directions pick a Key Item slot instead of moving.
+        if (!item_chord_held(pad)) {
+            if (pad.up) {
+                raw_keys[dst.up] = true;
+            }
+            if (pad.down) {
+                raw_keys[dst.down] = true;
+            }
+            if (pad.left) {
+                raw_keys[dst.left] = true;
+            }
+            if (pad.right) {
+                raw_keys[dst.right] = true;
+            }
         }
         if (pad.action) {
             raw_keys[dst.action[0]] = true;
@@ -436,6 +444,28 @@ void Engine::apply_gamepad_inputs(const InputState& input,
     };
     apply_axes_and_action(p1, key_config_.p1);
     apply_axes_and_action(p2, key_config_.p2);
+
+    // Item chords press the slot's number key once (Down/Right/Up/Left, counterclockwise from the bottom,
+    // = 1-4 with X and 5-8 with Y), which uses the item in TRIAL and assigns the selected item in KEY-ITEM,
+    // exactly like keys 1-8.
+    const auto apply_item_chord = [&](const PlayerPadInput& pad, const PlayerPadInput& prev) {
+        if (pad.item_group_low == pad.item_group_high) {
+            return;  // none held, or both (ambiguous)
+        }
+        const std::size_t base = pad.item_group_low ? 0U : 4U;
+        const std::array<bool, 4> pressed{rising(pad.down, prev.down),
+                                          rising(pad.right, prev.right),
+                                          rising(pad.up, prev.up),
+                                          rising(pad.left, prev.left)};
+        for (std::size_t dir = 0; dir < pressed.size(); ++dir) {
+            if (pressed[dir]) {
+                raw_keys[static_cast<std::uint8_t>(dik::k1 + base + dir)] = true;
+                return;
+            }
+        }
+    };
+    apply_item_chord(p1, prev1);
+    apply_item_chord(p2, prev2);
 
     if (rising(p1.lang_toggle, prev1.lang_toggle) || rising(p2.lang_toggle, prev2.lang_toggle)) {
         raw_keys[dik::kF2] = true;
@@ -471,7 +501,7 @@ void Engine::apply_gamepad_inputs(const InputState& input,
         if (rising(p1.hotbar_use, prev1.hotbar_use)) {
             raw_keys[static_cast<std::uint8_t>(dik::k1 + pad_hotbar_slot_)] = true;
         }
-    } else if (scene == SceneId::KeyItem) {
+    } else if (scene == SceneId::KeyItem && !p1.chord_items) {
         const bool prev_slot =
             rising(p1.hotbar_prev, prev1.hotbar_prev) || rising(p1.left, prev1.left);
         const bool next_slot =
@@ -550,6 +580,23 @@ void Engine::tick(const InputState& input) {
         gameplay_assets_ = load_gameplay_assets(*asset_source_);
     }
     flush_save_requests(save_requests);
+}
+
+const BmpImage* Engine::key_item_slot_icon(std::size_t slot) const noexcept {
+    if (slot >= kKeyItemSlotCount) {
+        return nullptr;
+    }
+    const std::int32_t item = key_item_set_.equipped_slots[slot];
+    if (item < 0 || static_cast<std::size_t>(item) >= kKeyItemCount) {
+        return nullptr;
+    }
+    const auto index = static_cast<std::size_t>(item);
+    if (session_.current_scene() == SceneId::Trial &&
+        session_.trial_session().remaining_charges()[index] <= 0 &&
+        assets_.key_item_equipped_icons[index].has_value()) {
+        return &*assets_.key_item_equipped_icons[index];
+    }
+    return assets_.key_item_icons[index].has_value() ? &*assets_.key_item_icons[index] : nullptr;
 }
 
 void Engine::render() {

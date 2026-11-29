@@ -18,7 +18,12 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
+#ifdef __ANDROID__
+#include <aaudio/AAudio.h>
+#include <atomic>
+#endif
 
 #include "core/asset_locator.hpp"
 #include "core/asset_source.hpp"
@@ -40,6 +45,10 @@
 #include "platform/audio/sound_player.hpp"
 #include "platform/console/console.hpp"
 #include "platform/input/sdl_gamepad_manager.hpp"
+#ifdef __ANDROID__
+#include "core/touch_controls.hpp"
+#include "platform/input/touch_overlay_renderer.hpp"
+#endif
 #include "platform/text/text_renderer_factory.hpp"
 #include "translations/original_text_map.hpp"
 #include "translations/text_keys.hpp"
@@ -49,6 +58,11 @@ namespace {
 constexpr std::uint64_t kNsPerSecond = 1'000'000'000ULL;
 constexpr std::uint64_t kFixedStepNs = kNsPerSecond / smashset::kFixedTickHz;
 constexpr std::uint64_t kMaxFrameDeltaNs = 250'000'000ULL;
+
+#ifdef __ANDROID__
+enum class MicrophonePermission { Pending, Granted, Denied };
+using MicrophoneReply = std::shared_ptr<std::atomic<MicrophonePermission>>;
+#endif
 
 struct CliOptions {
     std::optional<std::filesystem::path> data_dir;
@@ -101,7 +115,49 @@ struct AppContext {
     bool mouse_right_held = false;
     bool mouse_left_pending = false;
     bool mouse_right_pending = false;
+#ifdef __ANDROID__
+    // On-screen controls in the side bands; hidden while a physical controller or keyboard is in use and
+    // shown again on the next touch.
+    smashset::TouchControls touch;
+    bool touch_visible = true;
+    bool foreground = true;
+    MicrophoneReply microphone_reply;
+    // Key Item icons for the touch radial, uploaded once per original image.
+    std::vector<std::pair<const smashset::BmpImage*, SDL_Texture*>> icon_textures;
+#endif
 };
+
+#ifdef __ANDROID__
+/// SDL texture for an original Key Item icon (black is the transparent colour key, as in the game).
+[[nodiscard]] SDL_Texture* icon_texture(AppContext& ctx, const smashset::BmpImage* image) {
+    if (image == nullptr || image->width <= 0 || image->height <= 0) {
+        return nullptr;
+    }
+    for (const auto& [source, texture] : ctx.icon_textures) {
+        if (source == image) {
+            return texture;
+        }
+    }
+    std::vector<smashset::Color32> pixels(image->pixels);
+    for (auto& px : pixels) {
+        if (px.r == 0 && px.g == 0 && px.b == 0) {
+            px.a = 0;
+        }
+    }
+    SDL_Texture* texture = SDL_CreateTexture(
+        ctx.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, image->width, image->height);
+    if (texture != nullptr) {
+        SDL_UpdateTexture(texture,
+                          nullptr,
+                          pixels.data(),
+                          image->width * static_cast<int>(sizeof(smashset::Color32)));
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    }
+    ctx.icon_textures.emplace_back(image, texture);
+    return texture;
+}
+#endif
 
 #ifdef __EMSCRIPTEN__
 AppContext* g_emscripten_ctx = nullptr;
@@ -276,6 +332,8 @@ void print_help_info() {
         case SDL_SCANCODE_INSERT: return kInsert;
         case SDL_SCANCODE_DELETE: return kDelete;
         case SDL_SCANCODE_LGUI: return kLWin;
+        // Android system Back (button or gesture): same as ESC (back / pause).
+        case SDL_SCANCODE_AC_BACK: return kEscape;
         default: return std::nullopt;
     }
 }
@@ -485,6 +543,29 @@ std::array<bool, 4> savedata_controls(const AppContext& ctx) {
     };
 }
 
+#ifdef __ANDROID__
+void SDLCALL savedata_microphone_permission(void* userdata, const char*, bool granted) {
+    // The SDL callback can arrive after the game activity or the request has been closed.
+    const std::unique_ptr<MicrophoneReply> reply(static_cast<MicrophoneReply*>(userdata));
+    (*reply)->store(granted ? MicrophonePermission::Granted : MicrophonePermission::Denied);
+}
+
+void request_savedata_microphone(AppContext& ctx) {
+    ctx.microphone_reply =
+        std::make_shared<std::atomic<MicrophonePermission>>(MicrophonePermission::Pending);
+    auto callback_reply = std::make_unique<MicrophoneReply>(ctx.microphone_reply);
+    auto* userdata = callback_reply.release();
+    if (!SDL_RequestAndroidPermission("android.permission.RECORD_AUDIO",
+                                      savedata_microphone_permission, userdata)) {
+        callback_reply.reset(userdata);
+        ctx.microphone_reply.reset();
+        ctx.savedata_notice = "Could not request microphone access.";
+        return;
+    }
+    ctx.savedata_notice = "Waiting for microphone permission...";
+}
+#endif
+
 #ifdef __EMSCRIPTEN__
 EM_JS(void, smashset_sync_memory_card, (), {
     FS.syncfs(false, (err) => Module._smashset_web_memory_card_synced(err ? 0 : 1));
@@ -502,6 +583,30 @@ void update_savedata(AppContext& ctx) {
     const auto pressed = [&](std::size_t index) {
         return controls[index] && !ctx.savedata_keys[index];
     };
+#ifdef __ANDROID__
+    if (!ctx.foreground) {
+        return;
+    }
+    if (ctx.microphone_reply) {
+        const auto permission = ctx.microphone_reply->load();
+        if (pressed(3)) {
+            ctx.microphone_reply.reset();
+            ctx.savedata_notice = "Transfer canceled.";
+        } else if (permission != MicrophonePermission::Pending) {
+            ctx.microphone_reply.reset();
+            if (permission == MicrophonePermission::Granted) {
+                const auto preset = std::to_string(AAUDIO_INPUT_PRESET_UNPROCESSED);
+                SDL_SetHint(SDL_HINT_ANDROID_AAUDIO_INPUT_PRESET, preset.c_str());
+                ctx.savedata_notice.clear();
+                (void)ctx.save_audio.listen();
+            } else {
+                ctx.savedata_notice = "Allow microphone access in Android settings.";
+            }
+        }
+        ctx.savedata_keys = controls;
+        return;
+    }
+#endif
     const auto previous = ctx.save_audio.state();
     ctx.save_audio.update();
     const auto state = ctx.save_audio.state();
@@ -562,7 +667,11 @@ void update_savedata(AppContext& ctx) {
                                                                smashset::SaveAudioBand::HighFrequency;
                 (void)ctx.save_audio.send(SaveTransferManager::serialize(ctx.engine.memory_card()), band);
             } else if (ctx.savedata_selection == 2) {
+#ifdef __ANDROID__
+                request_savedata_microphone(ctx);
+#else
                 (void)ctx.save_audio.listen();
+#endif
             } else {
                 ctx.save_audio.cancel();
                 ctx.savedata_open = false;
@@ -649,7 +758,21 @@ void render_loading_splash(SDL_Renderer* renderer) noexcept {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+#ifdef __ANDROID__
+    // No logical presentation here: center the text in output pixels, scaled like the 640x480 picture.
+    int out_w = 0;
+    int out_h = 0;
+    SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
+    const float scale = std::max(1.0f, static_cast<float>(out_h) / 480.0f);
+    SDL_SetRenderScale(renderer, scale, scale);
+    SDL_RenderDebugText(renderer,
+                        static_cast<float>(out_w) / (2.0f * scale) - 56.0f,
+                        static_cast<float>(out_h) / (2.0f * scale) - 4.0f,
+                        "Now Loading...");
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+#else
     SDL_RenderDebugText(renderer, 264.0f, 236.0f, "Now Loading...");
+#endif
     SDL_RenderPresent(renderer);
 }
 
@@ -726,6 +849,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 #ifdef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
 #endif
+#ifdef __ANDROID__
+    // Touches drive the on-screen controls only: never turn them into mouse clicks (the original game
+    // answers every click with its "Mouse is not used" notice).
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    // Keep the system Back button/gesture inside the game (mapped to ESC) instead of closing the activity.
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    // The game activity is started again in the same process (EXIT -> app menu -> Play, or a new game
+    // archive); without this SDL would end the whole process instead.
+    SDL_SetHint(SDL_HINT_ANDROID_ALLOW_RECREATE_ACTIVITY, "1");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init(VIDEO) failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -737,6 +870,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     // devicePixelRatio > 1 SDL kept drawing at CSS size into the larger backing store (frame stuck in the
     // top-left corner); the small remaining DPR step is smoothed by the browser instead.
     constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
+#elif defined(__ANDROID__)
+    // Immersive full screen; the 640x480 picture is letterboxed and the side bands hold the touch controls.
+    constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_FULLSCREEN;
 #else
     constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
 #endif
@@ -750,12 +886,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         return SDL_APP_FAILURE;
     }
 
+#ifndef __ANDROID__
+    // Android letterboxes by hand in SDL_AppIterate (touch controls live in the side bands).
     if (!SDL_SetRenderLogicalPresentation(ctx->renderer,
                                           smashset::kDefaultScreenWidth,
                                           smashset::kDefaultScreenHeight,
                                           SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
         SDL_Log("SDL_SetRenderLogicalPresentation failed: %s", SDL_GetError());
     }
+#endif
 
     ctx->texture = SDL_CreateTexture(ctx->renderer,
                                      SDL_PIXELFORMAT_RGBA32,
@@ -771,6 +910,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     render_loading_splash(ctx->renderer);
 
     (void)ctx->gamepad_manager.init();
+#ifdef __ANDROID__
+    // Handhelds with built-in controls (e.g. Retroid Pocket) report a gamepad: start with touch hidden.
+    ctx->touch_visible = ctx->gamepad_manager.connected_count() == 0;
+#endif
 
     const bool want_audio =
         !opts.no_audio && (!opts.smoke_frames.has_value() || opts.play_midi);
@@ -886,11 +1029,19 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
                           : static_cast<std::uint32_t>(SDL_GetTicksNS() ^ 0x9E3779B9U);
     ctx->engine.set_save_data_available(discovered.writable_save_root.has_value() &&
                                         !opts.debug_mode && !opts.no_audio);
+#ifdef __ANDROID__
+    // Android: the system owns full screen (the row is hidden, not just grayed out), VS is not offered yet
+    // and there is no keyboard to remap (KEY CONF). Set before init so the first title menu is built
+    // without them.
+    ctx->engine.set_fullscreen_option_hidden(true);
+    ctx->engine.set_vs_mode_available(false);
+    ctx->engine.set_key_conf_available(false);
+#endif
     ctx->engine.init_with_source(std::move(discovered.source),
                                  discovered.writable_save_root,
                                  seed,
                                  smashset::decode_shift_jis_to_utf8);
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     if (const auto exe_bytes = ctx->engine.read_asset_bytes("SmashSet.exe");
         exe_bytes.ok() && !exe_bytes.value().empty()) {
         if (auto icon = smashset::extract_pe_icon_from_bytes(exe_bytes.value());
@@ -910,9 +1061,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->text_renderer = opts.software_text ? std::make_unique<smashset::SoftwareTextRenderer>()
                                             : smashset::platform::create_platform_text_renderer();
     ctx->engine.set_text_renderer(ctx->text_renderer.get());
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     if (!ctx->engine.assets_loaded()) {
-        // The web shell has its own onboarding; desktop builds explain where the game data goes.
+        // The web and Android shells have their own onboarding; desktop builds explain where the game data goes.
         std::vector<std::string> help{
             "SmashSet game data not found",
             "SmashSet Forever needs your own copy of the original game.",
@@ -1020,6 +1171,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (const auto dik_code = sdl_scancode_to_dik(event->key.scancode)) {
                 ctx->input.keys[*dik_code] = true;
             }
+#ifdef __ANDROID__
+            // A real keyboard is in use (the system Back key does not count).
+            if (event->key.scancode != SDL_SCANCODE_AC_BACK) {
+                ctx->touch_visible = false;
+                ctx->touch.release_all();
+            }
+#endif
             break;
         case SDL_EVENT_KEY_UP:
             if (const auto dik_code = sdl_scancode_to_dik(event->key.scancode)) {
@@ -1046,7 +1204,68 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
         case SDL_EVENT_GAMEPAD_REMOVED:
             ctx->gamepad_manager.handle_event(*event);
             break;
+#ifdef __ANDROID__
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            // A physical controller is in use (built-in handheld controls are reported as a gamepad too).
+            ctx->touch_visible = false;
+            ctx->touch.release_all();
+            break;
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED: {
+            ctx->touch.set_time_ms(SDL_GetTicks());
+            int out_w = 0;
+            int out_h = 0;
+            SDL_GetRenderOutputSize(ctx->renderer, &out_w, &out_h);
+            const float x = event->tfinger.x * static_cast<float>(out_w);
+            const float y = event->tfinger.y * static_cast<float>(out_h);
+            const auto finger = static_cast<std::int64_t>(event->tfinger.fingerID);
+            if (event->type == SDL_EVENT_FINGER_DOWN) {
+                if (!ctx->touch_visible) {
+                    ctx->touch_visible = true;  // first touch only brings the controls back
+                    break;
+                }
+                ctx->touch.finger_down(finger, x, y);
+            } else if (event->type == SDL_EVENT_FINGER_MOTION) {
+                ctx->touch.finger_move(finger, x, y);
+            } else {
+                ctx->touch.finger_up(finger);
+            }
+            break;
+        }
+#endif
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        case SDL_EVENT_TERMINATING:
+#ifdef __ANDROID__
+            ctx->foreground = false;
+            if (ctx->save_audio.state() == smashset::platform::SaveModemAudio::State::Sending ||
+                ctx->save_audio.state() == smashset::platform::SaveModemAudio::State::Listening) {
+                ctx->save_audio.cancel();
+                ctx->savedata_notice = "Transfer stopped when the game went to background.";
+            }
+#endif
+            // Mobile: the system may kill a backgrounded app without notice, so persist progress now.
+            if (!ctx->smoke_frames.has_value()) {
+                ctx->engine.flush_persistent_saves();
+            }
+            ctx->input.keys.fill(false);
+#ifdef __ANDROID__
+            ctx->touch.release_all();
+#endif
+            break;
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+#ifdef __ANDROID__
+            ctx->foreground = true;
+#endif
+            // Do not replay the time spent in the background as a burst of simulation ticks.
+            ctx->last_ticks_ns = SDL_GetTicksNS();
+            ctx->accumulator_ns = 0;
+            break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+#ifdef __ANDROID__
+            ctx->touch.release_all();
+#endif
             ctx->input.keys.fill(false);
             ctx->mouse_left_held = false;
             ctx->mouse_right_held = false;
@@ -1075,6 +1294,25 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     ctx->accumulator_ns += frame_delta_ns;
 
     ctx->gamepad_manager.poll(ctx->input.pads);
+#ifdef __ANDROID__
+    ctx->touch.set_time_ms(SDL_GetTicks());
+    {
+        // The touch controls act as part of P1's pad.
+        const smashset::PlayerPadInput t = ctx->touch.pad();
+        smashset::PlayerPadInput& p1 = ctx->input.pads[0];
+        p1.up = p1.up || t.up;
+        p1.down = p1.down || t.down;
+        p1.left = p1.left || t.left;
+        p1.right = p1.right || t.right;
+        p1.action = p1.action || t.action;
+        p1.cancel = p1.cancel || t.cancel;
+        p1.item_group_low = p1.item_group_low || t.item_group_low;
+        p1.item_group_high = p1.item_group_high || t.item_group_high;
+        // A physical controller keeps the web/desktop layout (A confirm, B back, LB/RB move the yellow
+        // hotbar cursor, X/RT use or assign); touch alone picks Key Items with its item chords.
+        p1.chord_items = !p1.connected;
+    }
+#endif
 
     const auto step_once = [&]() {
         ctx->input.mouse_left = ctx->mouse_left_held || ctx->mouse_left_pending;
@@ -1131,7 +1369,40 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
 
     SDL_SetRenderDrawColor(ctx->renderer, 0, 0, 0, 255);
     SDL_RenderClear(ctx->renderer);
+#ifdef __ANDROID__
+    {
+        // Letterbox by hand in output pixels, so the touch controls can be drawn in the side bands.
+        int out_w = 0;
+        int out_h = 0;
+        SDL_GetRenderOutputSize(ctx->renderer, &out_w, &out_h);
+        const float w = static_cast<float>(out_w);
+        const float h = static_cast<float>(out_h);
+        float pic_h = h;
+        float pic_w = h * 4.0F / 3.0F;
+        if (pic_w > w) {
+            pic_w = w;
+            pic_h = w * 3.0F / 4.0F;
+        }
+        const SDL_FRect dst{(w - pic_w) / 2.0F, (h - pic_h) / 2.0F, pic_w, pic_h};
+        SDL_RenderTexture(ctx->renderer, ctx->texture, nullptr, &dst);
+        float px_per_dp = SDL_GetWindowDisplayScale(ctx->window);
+        if (px_per_dp <= 0.0F) {
+            px_per_dp = 1.0F;
+        }
+        ctx->touch.set_layout(w, h, px_per_dp);
+        if (ctx->touch_visible) {
+            smashset::platform::SlotIconTextures icons{};
+            if (ctx->touch.item_radial().has_value()) {
+                for (std::size_t slot = 0; slot < icons.size(); ++slot) {
+                    icons[slot] = icon_texture(*ctx, ctx->engine.key_item_slot_icon(slot));
+                }
+            }
+            smashset::platform::render_touch_overlay(ctx->renderer, ctx->touch, icons);
+        }
+    }
+#else
     SDL_RenderTexture(ctx->renderer, ctx->texture, nullptr, nullptr);
+#endif
     SDL_RenderPresent(ctx->renderer);
 
     ++ctx->fps_window_frames;
@@ -1188,6 +1459,13 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
         std::error_code ec;
         std::filesystem::remove_all(ctx->temp_midi_dir, ec);
     }
+#ifdef __ANDROID__
+    for (const auto& entry : ctx->icon_textures) {
+        if (entry.second != nullptr) {
+            SDL_DestroyTexture(entry.second);
+        }
+    }
+#endif
     if (ctx->texture != nullptr) {
         SDL_DestroyTexture(ctx->texture);
     }

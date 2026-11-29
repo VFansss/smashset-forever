@@ -48,3 +48,11 @@ web/.impeccable/*
 
 # Local tool caches (repo root only; web/.impeccable is handled above)
 /.impeccable/
+
+# Android (Gradle/NDK) local state and signing material (keystores NEVER go into Git)
+android/.gradle/
+android/.kotlin/
+android/app/.cxx/
+android/local.properties
+*.jks
+*.keystore

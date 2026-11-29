@@ -505,6 +505,105 @@ TEST_CASE("Web/Android BACKSPACE-back: OPTION Back row and BACKSPACE leave OPTIO
     CHECK(eng.current_scene() == smashset::SceneId::Title);
 }
 
+TEST_CASE("Android: VS hidden from the title menu, entries keep their actions") {
+    smashset::Engine eng;
+    eng.set_vs_mode_available(false);
+    eng.init_synthetic(make_synthetic_menu_assets());
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+
+    // PLAY(0) KEY CONF(1) OPTION(2) EXIT(3): Up from PLAY wraps to EXIT, then OPTION.
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.current_cursor() == 3U);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.current_cursor() == 2U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::Option);
+    CHECK(eng.last_action() == smashset::MenuAction::OpenOption);
+    tap_key(eng, smashset::dik::kEscape);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Title);
+
+    // The entry right below PLAY is KEY CONF, never VS.
+    advance_ticks(eng, idle, 10);
+    for (int i = 0; i < 4 && eng.current_cursor() != 1U; ++i) {
+        tap_key(eng, smashset::dik::kDown);
+    }
+    REQUIRE(eng.current_cursor() == 1U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::KeyConf);
+    CHECK(eng.last_action() == smashset::MenuAction::OpenKeyConf);
+    eng.render();
+}
+
+TEST_CASE("Android: VS and KEY CONF hidden, the title menu is PLAY, OPTION, EXIT") {
+    smashset::Engine eng;
+    eng.set_vs_mode_available(false);
+    eng.set_key_conf_available(false);
+    eng.init_synthetic(make_synthetic_menu_assets());
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+
+    // PLAY(0) OPTION(1) EXIT(2): Down from PLAY reaches OPTION, Up from PLAY wraps to EXIT.
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.current_cursor() == 1U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::Option);
+    tap_key(eng, smashset::dik::kEscape);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Title);
+    advance_ticks(eng, idle, 10);
+    for (int i = 0; i < 3 && eng.current_cursor() != 0U; ++i) {
+        tap_key(eng, smashset::dik::kUp);
+    }
+    REQUIRE(eng.current_cursor() == 0U);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.current_cursor() == 2U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.last_action() == smashset::MenuAction::ExitGame);
+    eng.render();
+}
+
+TEST_CASE("Android: OPTION hides the Full Screen row and keeps the others in order") {
+    smashset::Engine eng;
+    eng.set_vs_mode_available(false);
+    eng.set_fullscreen_option_hidden(true);
+    eng.set_fullscreen_option_available(false);
+    eng.init_synthetic(make_synthetic_menu_assets());
+    eng.set_backspace_back_enabled(true);
+    (void)eng.take_audio_commands();
+    smashset::InputState idle;
+    advance_ticks(eng, idle, 10);
+
+    tap_key(eng, smashset::dik::kUp);  // EXIT
+    tap_key(eng, smashset::dik::kUp);  // OPTION
+    tap_key(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::Option);
+
+    // Rows: Sight(0) BGM(1) Draw(2) Language(3) Back(4).
+    tap_key(eng, smashset::dik::kDown);
+    tap_key(eng, smashset::dik::kDown);
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 3U);
+    CHECK(eng.language() == smashset::Language::English);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.language() == smashset::Language::Japanese);
+    CHECK(!eng.forever_config().fullscreen);
+    tap_key(eng, smashset::dik::kLeft);
+    CHECK(eng.language() == smashset::Language::English);
+    eng.render();
+
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 4U);
+    tap_key(eng, smashset::dik::kDown);
+    CHECK(eng.option_cursor() == 0U);
+    tap_key(eng, smashset::dik::kUp);
+    CHECK(eng.option_cursor() == 4U);
+    tap_key(eng, smashset::dik::kReturn);
+    CHECK(eng.current_scene() == smashset::SceneId::Title);
+    CHECK(!eng.fullscreen_enabled());
+}
+
 TEST_CASE("Web/Android BACKSPACE-back: BACKSPACE saves and leaves KEY-ITEM") {
     smashset::KeyItemSet owned = smashset::default_key_item_set();
     owned.owned_counts[1] = 1;
@@ -687,21 +786,30 @@ TEST_CASE("Title EXIT item quits cleanly and ESC focuses EXIT without quitting")
 }
 
 TEST_CASE("SAVEDATA opens from the title without replacing the EXIT shortcut") {
-    smashset::Engine engine;
-    engine.set_save_data_available(true);
-    engine.init_synthetic(make_synthetic_menu_assets());
-    advance_ticks(engine, smashset::InputState{}, 10);
+    for (const bool desktop_entries : {true, false}) {
+        smashset::Engine engine;
+        engine.set_save_data_available(true);
+        engine.set_vs_mode_available(desktop_entries);
+        engine.set_key_conf_available(desktop_entries);
+        engine.init_synthetic(make_synthetic_menu_assets());
+        advance_ticks(engine, smashset::InputState{}, 10);
 
-    tap_key(engine, smashset::dik::kEscape);
-    CHECK(engine.current_cursor() == 5U);
-    CHECK(!engine.quit_requested());
-    tap_key(engine, smashset::dik::kUp);
-    CHECK(engine.current_cursor() == 4U);
-    tap_key(engine, smashset::dik::kReturn);
-    CHECK(engine.current_scene() == smashset::SceneId::Title);
-    CHECK(engine.take_save_data_request());
-    CHECK(!engine.take_save_data_request());
-    CHECK(!engine.quit_requested());
+        tap_key(engine, smashset::dik::kEscape);
+        const auto exit_row = desktop_entries ? 5U : 3U;
+        CHECK(engine.current_cursor() == exit_row);
+        CHECK(!engine.quit_requested());
+        tap_key(engine, smashset::dik::kUp);
+        CHECK(engine.current_cursor() == exit_row - 1);
+        tap_key(engine, smashset::dik::kReturn);
+        CHECK(engine.current_scene() == smashset::SceneId::Title);
+        CHECK(engine.take_save_data_request());
+        CHECK(!engine.take_save_data_request());
+        CHECK(!engine.quit_requested());
+
+        tap_key(engine, smashset::dik::kEscape);
+        tap_key(engine, smashset::dik::kReturn);
+        CHECK(engine.quit_requested());
+    }
 }
 
 namespace {

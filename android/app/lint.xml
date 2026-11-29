@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lint configuration. The SDL3 Java glue in org/libsdl/app is vendored unmodified from upstream
+     (see docs/THIRD_PARTY_LICENSES.md); its known findings are SDL's to fix, not ours. -->
+<lint>
+    <issue id="MissingPermission">
+        <ignore path="src/main/java/org/libsdl/app/**" />
+    </issue>
+    <issue id="UnspecifiedRegisterReceiverFlag">
+        <ignore path="src/main/java/org/libsdl/app/**" />
+    </issue>
+    <!-- The 640x480 picture is letterboxed for any aspect ratio, so ignored orientation requests on
+         large screens (Android 16+) are fine. -->
+    <issue id="DiscouragedApi">
+        <ignore regexp="screenOrientation" />
+    </issue>
+</lint>

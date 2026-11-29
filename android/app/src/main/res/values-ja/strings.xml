@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_tagline">2000〜2003年のフリーソフトのブロック崩しを、オープンソースで再構築</string>
+
+    <string name="step_get_title">ゲームを入手</string>
+    <string name="step_get_body">オリジナル版は無料です。SmashSet v2.3 を zip でダウンロード：</string>
+    <string name="step_choose_title">選ぶ</string>
+    <string name="step_choose_button">SmashSet.zip を選ぶ</string>
+    <string name="step_choose_hint">まだ選ばれていません。ファイル名は自由です（例：smash23.zip）。</string>
+    <string name="step_play_title">プレイ</string>
+    <string name="input_hint">画面の左右のタッチ操作、またはコントローラーで遊べます。</string>
+
+    <string name="play">プレイ</string>
+    <string name="play_again">もう一度プレイ</string>
+    <string name="ready_archive">ゲームファイル：%1$s</string>
+    <string name="change_files">ゲームファイルを変更</string>
+    <string name="exit_title">プレイありがとう</string>
+    <string name="exit_body">ゲームを終了しました。進行状況は保存されています。</string>
+
+    <string name="copying">ゲームファイルをコピー中…</string>
+    <string name="invalid_zip">このファイルは SmashSet ではありません（.zip に Data/BMP/Palette がありません）。</string>
+    <string name="read_error">ファイルを読み込めませんでした：%1$s</string>
+    <string name="no_browser">このリンクを開けるアプリがありません。</string>
+    <string name="privacy">zip はアプリ内で開かれ、どこにも送信されません。ゲームファイルとセーブはこの端末に保存されます。</string>
+    <string name="version">バージョン %1$s</string>
+
+    <string name="shortcut_change_files_short">ゲームファイル</string>
+    <string name="shortcut_change_files_long">ゲームファイルを変更</string>
+
+    <string name="github">GitHub</string>
+    <string name="about_title">このアプリについて</string>
+    <string name="about_body">SmashSet Forever は、SmashSet を最新の C++ で独自に再実装した非公式プロジェクトで、ネイティブの Android アプリとしてビルドされています。このアプリにはオリジナル版のファイルは一切含まれていません。ゲーム本体はご自身で用意してください。2ndGAME とは無関係で、承認も受けていません。</string>
+    <string name="about_license">AGPL-3.0 ライセンスの自由なオープンソースソフトウェアです。</string>
+    <string name="about_code">GitHub でコードを読む・バグを報告する・協力する</string>
+    <string name="footer_note">オリジナル版 SmashSet は 2ndGAME（2000〜2003年）の作品です。SmashSet Forever はファンによる保存プロジェクトであり、オリジナルの素材と商標はすべて権利者に帰属します。</string>
+</resources>

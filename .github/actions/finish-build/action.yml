@@ -25,7 +25,8 @@ runs:
         fi
         mkdir -p "$dest"
         for dep in sdl3 tinysoundfont; do
-          src="$(ls -d build/*/_deps/${dep}-src 2>/dev/null | head -n 1 || true)"
+          # Desktop/web builds keep them in build/<preset>/_deps, the Android build in android/app/.cxx/<...>/_deps.
+          src="$(ls -d build/*/_deps/${dep}-src android/app/.cxx/*/*/*/_deps/${dep}-src 2>/dev/null | head -n 1 || true)"
           if [[ -n "$src" && ! -e "$dest/${dep}-src" ]]; then
             cp -R "$src" "$dest/${dep}-src"
             rm -rf "$dest/${dep}-src/.git"

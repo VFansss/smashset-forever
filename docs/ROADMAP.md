@@ -80,7 +80,16 @@
 
 ### 3 - Android
 
-- [ ] Add Android SDL3 packaging (`android/`), `SAF` file picker / first-run `.zip` import with info links, and touch/controller mapping.
+- [x] Android SDL3 packaging in `android/` (Gradle wrapper + AGP, minSdk 29 / Android 10, `libmain.so` with SDL3
+  linked statically, 16 KB page aligned), version and links from `config/project_info.json`.
+- [x] First-run `.zip` import through the system file picker (no storage permission), with the download links
+  and a "Change game files" launcher shortcut.
+- [x] Touch controls in the 16:9 side bands (hold-and-drag Key Item chords with equipped item icons, hold-to-back),
+  controllers with the same layout as the web/desktop versions, saves flushed when the app goes to the background.
+- [x] Web-styled app menu (steps, PLAY, links, About), in-game EXIT back to it, English/Italian/Japanese.
+- [x] `build.py -t android` (arm64 / x86_64 / universal profiles), required CI job (debug APK artifact + lint) and a
+  required signed universal APK (`android-universal-release`) in every tagged release, with Gradle/ccache caches.
+- [x] Verified on a real device (Retroid Pocket 6, touch and built-in controls); the CI Android job is required.
 
 ## Phase B — CI/CD, Web Hosting & Releases
 

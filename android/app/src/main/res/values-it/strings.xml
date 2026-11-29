@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_tagline">Lo spacca-blocchi freeware del 2000–2003, ricostruito open source</string>
+
+    <string name="step_get_title">Procurati il gioco</string>
+    <string name="step_get_body">L\'originale è gratuito. Scarica SmashSet v2.3 come zip:</string>
+    <string name="step_choose_title">Sceglilo</string>
+    <string name="step_choose_button">Scegli SmashSet.zip</string>
+    <string name="step_choose_hint">Nessun file scelto. Va bene qualsiasi nome, es. smash23.zip.</string>
+    <string name="step_play_title">Gioca</string>
+    <string name="input_hint">Comandi touch ai lati dell\'immagine, oppure un controller.</string>
+
+    <string name="play">Gioca</string>
+    <string name="play_again">Gioca ancora</string>
+    <string name="ready_archive">File del gioco: %1$s</string>
+    <string name="change_files">Cambia i file del gioco</string>
+    <string name="exit_title">Grazie per aver giocato</string>
+    <string name="exit_body">Il gioco si è chiuso e i tuoi progressi sono salvati.</string>
+
+    <string name="copying">Copia dei file del gioco…</string>
+    <string name="invalid_zip">Questo file non è il gioco SmashSet: nello .zip manca Data/BMP/Palette.</string>
+    <string name="read_error">Impossibile leggere il file: %1$s</string>
+    <string name="no_browser">Nessuna app può aprire questo link.</string>
+    <string name="privacy">Lo zip viene aperto dentro l\'app e non viene mai caricato online. File del gioco e salvataggi restano su questo dispositivo.</string>
+    <string name="version">Versione %1$s</string>
+
+    <string name="shortcut_change_files_short">File del gioco</string>
+    <string name="shortcut_change_files_long">Cambia i file del gioco</string>
+
+    <string name="github">GitHub</string>
+    <string name="about_title">Informazioni</string>
+    <string name="about_body">SmashSet Forever è una reimplementazione non ufficiale e indipendente di SmashSet in C++ moderno, compilata come app Android nativa. Questa app non contiene nessun file del gioco originale: la copia la fornisci tu. Non è affiliata né approvata da 2ndGAME.</string>
+    <string name="about_license">Libera e open source con licenza AGPL-3.0.</string>
+    <string name="about_code">Leggi il codice, segnala un bug o dai una mano su GitHub</string>
+    <string name="footer_note">Lo SmashSet originale è stato creato da 2ndGAME (2000–2003). SmashSet Forever è un progetto amatoriale di conservazione; tutti gli asset e i marchi originali appartengono al loro proprietario.</string>
+</resources>

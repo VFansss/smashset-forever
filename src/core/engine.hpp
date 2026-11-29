@@ -124,6 +124,23 @@ public:
         session_.set_fullscreen_option_available(available);
     }
 
+    /// Called by the platform layer: true on Android, where OPTION -> Full Screen is not shown at all.
+    void set_fullscreen_option_hidden(bool hidden) noexcept {
+        session_.set_fullscreen_option_hidden(hidden);
+    }
+
+    /// Called by the platform layer: false on Android, where two-player VS is not offered yet. Call it before
+    /// init*() so the first title menu is built without VS (later calls apply from the next title visit).
+    void set_vs_mode_available(bool available) noexcept {
+        session_.set_vs_mode_available(available);
+    }
+
+    /// Called by the platform layer: false on Android, which has no keyboard to remap. Like
+    /// set_vs_mode_available, call it before init*().
+    void set_key_conf_available(bool available) noexcept {
+        session_.set_key_conf_available(available);
+    }
+
     /// Called by the platform layer: true on Web/Android so BACKSPACE also leaves OPTION / KEY CONF.
     void set_backspace_back_enabled(bool enabled) noexcept {
         session_.set_backspace_back_enabled(enabled);
@@ -184,6 +201,11 @@ public:
     [[nodiscard]] const MessageLog& message_log() const noexcept {
         return session_.message_log();
     }
+
+    /// Icon of the Key Item equipped in hotbar slot `slot` (0-7), as the TRIAL hotbar shows it (the
+    /// used-up variant once a TRIAL run has no charges left), or nullptr for an empty slot. Used by
+    /// hosts that draw their own slot previews (Android touch controls).
+    [[nodiscard]] const BmpImage* key_item_slot_icon(std::size_t slot) const noexcept;
 
     [[nodiscard]] std::vector<AudioCommand> take_audio_commands();
 

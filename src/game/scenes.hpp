@@ -156,6 +156,19 @@ public:
         return fullscreen_option_available_;
     }
 
+    /// Platforms where the system owns full screen and the game never toggles it (Android) hide the
+    /// OPTION -> Full Screen row entirely; the saved preference is left untouched.
+    void set_fullscreen_option_hidden(bool hidden) noexcept { fullscreen_option_hidden_ = hidden; }
+    [[nodiscard]] bool fullscreen_option_hidden() const noexcept { return fullscreen_option_hidden_; }
+
+    /// Platforms that do not offer two-player VS yet (Android) hide VS from the title menu.
+    void set_vs_mode_available(bool available) noexcept { vs_mode_available_ = available; }
+    [[nodiscard]] bool vs_mode_available() const noexcept { return vs_mode_available_; }
+
+    /// Platforms without a keyboard to remap (Android: touch and controllers) hide KEY CONF.
+    void set_key_conf_available(bool available) noexcept { key_conf_available_ = available; }
+    [[nodiscard]] bool key_conf_available() const noexcept { return key_conf_available_; }
+
     /// Web/Android: BACKSPACE also leaves OPTION and KEY CONF (ESC may be swallowed by the browser
     /// fullscreen), OPTION gains a "Back" row, and hints mention BACKSPACE.
     void set_backspace_back_enabled(bool enabled) noexcept { backspace_back_enabled_ = enabled; }
@@ -239,6 +252,16 @@ private:
     void ensure_music(MusicTrack track,
                       const GameData& game_data,
                       std::vector<AudioCommand>& audio_out);
+
+    enum class TitleEntry : std::uint8_t { Play, Vs, KeyConf, Option, SaveData, Exit };
+    enum class OptionRow : std::uint8_t { Sight, Bgm, Draw, Fullscreen, Language, Back };
+
+    /// Title menu entry shown at `cursor` (VS may be hidden by the platform).
+    [[nodiscard]] TitleEntry title_entry_at(std::size_t cursor) const noexcept;
+    /// Number of OPTION rows shown (Full Screen may be hidden, Back may be added by the platform).
+    [[nodiscard]] std::size_t option_row_count() const noexcept;
+    /// OPTION row shown at `cursor`.
+    [[nodiscard]] OptionRow option_row_at(std::size_t cursor) const noexcept;
 
     void push_title_description(std::size_t cursor, const Localization& localization);
     void push_play_mode_description(std::size_t cursor,
@@ -358,6 +381,9 @@ private:
     std::optional<MusicTrack> active_music_;
     std::size_t option_cursor_ = 0;
     bool fullscreen_option_available_ = true;
+    bool fullscreen_option_hidden_ = false;
+    bool vs_mode_available_ = true;
+    bool key_conf_available_ = true;
     bool backspace_back_enabled_ = false;
     std::size_t key_item_cursor_ = 0;
     std::int32_t key_item_repeat_timer_ = 0;

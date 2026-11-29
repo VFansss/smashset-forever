@@ -13,8 +13,6 @@ namespace {
 
 constexpr Color32 kColorKeyBlack{0, 0, 0, 255};
 constexpr std::size_t kTitleBgIndex = 2;
-constexpr std::size_t kOptionItemCount = 5;
-constexpr std::size_t kOptionBackRow = 5;  // extra "Back" row when BACKSPACE-back is enabled
 constexpr std::int32_t kFloorGridCols = 21;
 constexpr std::int32_t kFloorGridRows = 11;
 
@@ -230,12 +228,15 @@ void MenuSession::enter_title(const MenuAssets& assets,
     bg_.reset(assets.resolve_bg_tile(kTitleBgIndex), dir);
 
     log_.clear();
-    std::vector<MenuItem> items{
-        MenuItem{"PLAY", 0, false},
-        MenuItem{"VS", 0, false},
-        MenuItem{"KEY CONF", 0, false},
-        MenuItem{"OPTION", 0, false},
-    };
+    std::vector<MenuItem> items;
+    items.push_back(MenuItem{"PLAY", 0, false});
+    if (vs_mode_available_) {
+        items.push_back(MenuItem{"VS", 0, false});
+    }
+    if (key_conf_available_) {
+        items.push_back(MenuItem{"KEY CONF", 0, false});
+    }
+    items.push_back(MenuItem{"OPTION", 0, false});
     if (save_data_available_) {
         items.push_back(MenuItem{"SAVEDATA", 0, false});
     }
@@ -407,29 +408,72 @@ void MenuSession::enter_vs_game(const MenuAssets& assets,
              audio_out);
 }
 
-void MenuSession::push_title_description(std::size_t cursor, const Localization& localization) {
-    if (save_data_available_ && cursor == 4) {
-        log_.push_blank_lines(3);
-        log_.push_line("Send or receive a Memory Card over audio.", TextColor::White);
-        log_.push_blank_lines(3);
-        return;
+MenuSession::TitleEntry MenuSession::title_entry_at(std::size_t cursor) const noexcept {
+    std::size_t pos = 0;
+    for (const TitleEntry entry : {TitleEntry::Play,
+                                   TitleEntry::Vs,
+                                   TitleEntry::KeyConf,
+                                   TitleEntry::Option,
+                                   TitleEntry::SaveData,
+                                   TitleEntry::Exit}) {
+        if ((entry == TitleEntry::Vs && !vs_mode_available_) ||
+            (entry == TitleEntry::KeyConf && !key_conf_available_) ||
+            (entry == TitleEntry::SaveData && !save_data_available_)) {
+            continue;
+        }
+        if (pos == cursor) {
+            return entry;
+        }
+        ++pos;
     }
+    return TitleEntry::Exit;
+}
+
+std::size_t MenuSession::option_row_count() const noexcept {
+    return 4U + (fullscreen_option_hidden_ ? 0U : 1U) + (backspace_back_enabled_ ? 1U : 0U);
+}
+
+MenuSession::OptionRow MenuSession::option_row_at(std::size_t cursor) const noexcept {
+    std::size_t pos = 0;
+    for (const OptionRow row : {OptionRow::Sight,
+                                OptionRow::Bgm,
+                                OptionRow::Draw,
+                                OptionRow::Fullscreen,
+                                OptionRow::Language,
+                                OptionRow::Back}) {
+        if ((row == OptionRow::Fullscreen && fullscreen_option_hidden_) ||
+            (row == OptionRow::Back && !backspace_back_enabled_)) {
+            continue;
+        }
+        if (pos == cursor) {
+            return row;
+        }
+        ++pos;
+    }
+    return OptionRow::Sight;
+}
+
+void MenuSession::push_title_description(std::size_t cursor, const Localization& localization) {
     TextKey key = TextKey::DescTitleExit;
-    switch (cursor) {
-        case 0:
+    switch (title_entry_at(cursor)) {
+        case TitleEntry::Play:
             key = TextKey::DescTitlePlay;
             break;
-        case 1:
+        case TitleEntry::Vs:
             key = TextKey::DescTitleVs;
             break;
-        case 2:
+        case TitleEntry::KeyConf:
             key = TextKey::DescTitleKeyConf;
             break;
-        case 3:
+        case TitleEntry::Option:
             key = TextKey::DescTitleOption;
             break;
-        case 4:
-        default:
+        case TitleEntry::SaveData:
+            log_.push_blank_lines(3);
+            log_.push_line("Send or receive a Memory Card over audio.", TextColor::White);
+            log_.push_blank_lines(3);
+            return;
+        case TitleEntry::Exit:
             key = TextKey::DescTitleExit;
             break;
     }
@@ -508,30 +552,40 @@ void MenuSession::push_option_description(std::size_t cursor, const Localization
     TextKey line0 = TextKey::DescOptionSight0;
     TextKey line1 = TextKey::DescOptionSight1;
     TextKey line2 = TextKey::DescOptionSight2;
-    if (cursor == 1U) {
-        line0 = TextKey::DescOptionBgm0;
-        line1 = TextKey::DescOptionBgm1;
-        line2 = TextKey::DescOptionBgm2;
-    } else if (cursor == 2U) {
-        line0 = TextKey::DescOptionDraw0;
-        line1 = TextKey::DescOptionDraw1;
-        line2 = TextKey::DescOptionDraw2;
-    } else if (cursor == 3U && !fullscreen_option_available_) {
-        line0 = TextKey::DescOptionFullscreenUnavailable0;
-        line1 = TextKey::DescOptionFullscreenUnavailable1;
-        line2 = TextKey::DescOptionFullscreenUnavailable2;
-    } else if (cursor == 3U) {
-        line0 = TextKey::DescOptionFullscreen0;
-        line1 = TextKey::DescOptionFullscreen1;
-        line2 = TextKey::DescOptionFullscreen2;
-    } else if (cursor == kOptionBackRow) {
-        line0 = TextKey::DescOptionBack0;
-        line1 = TextKey::DescOptionBack1;
-        line2 = TextKey::DescOptionBack2;
-    } else if (cursor == 4U) {
-        line0 = TextKey::DescOptionLanguage0;
-        line1 = TextKey::DescOptionLanguage1;
-        line2 = TextKey::DescOptionLanguage2;
+    switch (option_row_at(cursor)) {
+        case OptionRow::Sight:
+            break;
+        case OptionRow::Bgm:
+            line0 = TextKey::DescOptionBgm0;
+            line1 = TextKey::DescOptionBgm1;
+            line2 = TextKey::DescOptionBgm2;
+            break;
+        case OptionRow::Draw:
+            line0 = TextKey::DescOptionDraw0;
+            line1 = TextKey::DescOptionDraw1;
+            line2 = TextKey::DescOptionDraw2;
+            break;
+        case OptionRow::Fullscreen:
+            if (fullscreen_option_available_) {
+                line0 = TextKey::DescOptionFullscreen0;
+                line1 = TextKey::DescOptionFullscreen1;
+                line2 = TextKey::DescOptionFullscreen2;
+            } else {
+                line0 = TextKey::DescOptionFullscreenUnavailable0;
+                line1 = TextKey::DescOptionFullscreenUnavailable1;
+                line2 = TextKey::DescOptionFullscreenUnavailable2;
+            }
+            break;
+        case OptionRow::Language:
+            line0 = TextKey::DescOptionLanguage0;
+            line1 = TextKey::DescOptionLanguage1;
+            line2 = TextKey::DescOptionLanguage2;
+            break;
+        case OptionRow::Back:
+            line0 = TextKey::DescOptionBack0;
+            line1 = TextKey::DescOptionBack1;
+            line2 = TextKey::DescOptionBack2;
+            break;
     }
 
     log_.push_blank_lines(1);
@@ -654,33 +708,31 @@ void MenuSession::handle_title_confirm(std::size_t index,
                                        const RankingData& ranking,
                                        const Localization& localization,
                                        std::vector<AudioCommand>& audio_out) {
-    if (save_data_available_ && index == 4) {
-        last_action_ = MenuAction::OpenSaveData;
-        return;
-    }
-    switch (index) {
-        case 0:
+    switch (title_entry_at(index)) {
+        case TitleEntry::Play:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenPlayModeSelect;
             enter_play_mode_select(assets, game_data, ranking, localization, audio_out);
             break;
-        case 1:
+        case TitleEntry::Vs:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenVsMenu;
             enter_vs_menu(assets, game_data, localization, audio_out);
             break;
-        case 2:
+        case TitleEntry::KeyConf:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenKeyConf;
             enter_key_conf(assets, game_data, localization, audio_out);
             break;
-        case 3:
+        case TitleEntry::Option:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenOption;
             enter_option(assets, game_data, localization, audio_out);
             break;
-        case 4:
-        default:
+        case TitleEntry::SaveData:
+            last_action_ = MenuAction::OpenSaveData;
+            break;
+        case TitleEntry::Exit:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::ExitGame;
             quit_requested_ = true;
@@ -766,7 +818,7 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
     const bool up_just =
         keys.just_pressed(key_config.p1.up) || keys.just_pressed(key_config.p2.up);
     if (up_just) {
-        const std::size_t count = kOptionItemCount + (backspace_back_enabled_ ? 1U : 0U);
+        const std::size_t count = option_row_count();
         option_cursor_ = (option_cursor_ + count - 1U) % count;
         push_option_description(option_cursor_, localization);
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Select));
@@ -775,7 +827,7 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
     const bool down_just =
         keys.just_pressed(key_config.p1.down) || keys.just_pressed(key_config.p2.down);
     if (down_just) {
-        const std::size_t count = kOptionItemCount + (backspace_back_enabled_ ? 1U : 0U);
+        const std::size_t count = option_row_count();
         option_cursor_ = (option_cursor_ + 1U) % count;
         push_option_description(option_cursor_, localization);
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Select));
@@ -788,21 +840,22 @@ void MenuSession::tick_option(const KeyStateTracker& keys,
     const bool confirm = keys.just_pressed(key_config.p1.action[0]) ||
                          keys.just_pressed(key_config.p2.action[0]) ||
                          keys.just_pressed(dik::kReturn);
-    const bool fullscreen_locked = option_cursor_ == 3U && !fullscreen_option_available_;
-    const bool back_row_confirmed = confirm && option_cursor_ == kOptionBackRow;
+    const OptionRow row = option_row_at(option_cursor_);
+    const bool fullscreen_locked = row == OptionRow::Fullscreen && !fullscreen_option_available_;
+    const bool back_row_confirmed = confirm && row == OptionRow::Back;
     if (back_row_confirmed) {
         // Handled below together with ESC / BACKSPACE.
     } else if (confirm && fullscreen_locked) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
-    } else if (confirm || (option_cursor_ == 4U && (left_just || right_just))) {
+    } else if (confirm || (row == OptionRow::Language && (left_just || right_just))) {
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat1));
-        if (option_cursor_ == 0U) {
+        if (row == OptionRow::Sight) {
             game_data.toggle_sight_type();
-        } else if (option_cursor_ == 1U) {
+        } else if (row == OptionRow::Bgm) {
             game_data.toggle_bgm();
-        } else if (option_cursor_ == 2U) {
+        } else if (row == OptionRow::Draw) {
             game_data.toggle_simple_mode();
-        } else if (option_cursor_ == 3U) {
+        } else if (row == OptionRow::Fullscreen) {
             forever_config.fullscreen = !forever_config.fullscreen;
             save_requests.save_forever_config = true;
         } else {
@@ -1341,91 +1394,53 @@ void MenuSession::render_option(Framebuffer& fb,
     // Matches 0x00402e85: rows positioned relative to origin (340, 5) at y +15, +35, +55 (+75 Full Screen).
     constexpr std::int32_t kOriginX = 340;
     constexpr std::int32_t kOriginY = 5;
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX,
-                 kOriginY + 15,
-                 localization.get(TextKey::OptionLabelSight),
-                 option_cursor_ == 0U ? TextColor::Red : TextColor::White);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX,
-                 kOriginY + 35,
-                 localization.get(TextKey::OptionLabelBgm),
-                 option_cursor_ == 1U ? TextColor::Red : TextColor::White);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX,
-                 kOriginY + 55,
-                 localization.get(TextKey::OptionLabelDraw),
-                 option_cursor_ == 2U ? TextColor::Red : TextColor::White);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX,
-                 kOriginY + 75,
-                 localization.get(TextKey::OptionLabelFullscreen),
-                 option_cursor_ == 3U                 ? TextColor::Red
-                 : fullscreen_option_available_ ? TextColor::White
-                                                : TextColor::Gray);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX,
-                 kOriginY + 95,
-                 localization.get(TextKey::OptionLabelLanguage),
-                 option_cursor_ == 4U ? TextColor::Red : TextColor::White);
-
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX + 100,
-                 kOriginY + 15,
-                 localization.get(game_data.is_sight_type_b() ? TextKey::OptionSightB
-                                                              : TextKey::OptionSightA),
-                 TextColor::White);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX + 100,
-                 kOriginY + 35,
-                 localization.get(game_data.bgm_enabled ? TextKey::OptionBgmOn
-                                                        : TextKey::OptionBgmOff),
-                 TextColor::White);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX + 100,
-                 kOriginY + 55,
-                 localization.get(simple_mode ? TextKey::OptionDrawB : TextKey::OptionDrawA),
-                 TextColor::White);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX + 100,
-                 kOriginY + 75,
-                 localization.get(!fullscreen_option_available_ ? TextKey::OptionFullscreenUnavailable
-                                  : forever_config.fullscreen   ? TextKey::OptionFullscreenOn
-                                                                : TextKey::OptionFullscreenOff),
-                 fullscreen_option_available_ ? TextColor::White : TextColor::Gray);
-    draw_ui_text(fb,
-                 assets.mini_font,
-                 text_renderer,
-                 kOriginX + 100,
-                 kOriginY + 95,
-                 "[ " + std::string(localization.language_display_name()) + " ]",
-                 TextColor::White);
-    if (backspace_back_enabled_) {
-        draw_ui_text(fb,
-                     assets.mini_font,
-                     text_renderer,
-                     kOriginX,
-                     kOriginY + 115,
-                     localization.get(TextKey::OptionLabelBack),
-                     option_cursor_ == kOptionBackRow ? TextColor::Red : TextColor::White);
+    // Rows are laid out 20 px apart in display order; a row hidden by the platform leaves no gap.
+    for (std::size_t pos = 0; pos < option_row_count(); ++pos) {
+        const OptionRow row = option_row_at(pos);
+        const std::int32_t y = kOriginY + 15 + static_cast<std::int32_t>(pos) * 20;
+        const bool selected = option_cursor_ == pos;
+        TextKey label = TextKey::OptionLabelSight;
+        std::string value;
+        TextColor label_color = selected ? TextColor::Red : TextColor::White;
+        TextColor value_color = TextColor::White;
+        switch (row) {
+            case OptionRow::Sight:
+                value = localization.get(game_data.is_sight_type_b() ? TextKey::OptionSightB
+                                                                     : TextKey::OptionSightA);
+                break;
+            case OptionRow::Bgm:
+                label = TextKey::OptionLabelBgm;
+                value = localization.get(game_data.bgm_enabled ? TextKey::OptionBgmOn
+                                                               : TextKey::OptionBgmOff);
+                break;
+            case OptionRow::Draw:
+                label = TextKey::OptionLabelDraw;
+                value = localization.get(simple_mode ? TextKey::OptionDrawB : TextKey::OptionDrawA);
+                break;
+            case OptionRow::Fullscreen:
+                label = TextKey::OptionLabelFullscreen;
+                value = localization.get(!fullscreen_option_available_ ? TextKey::OptionFullscreenUnavailable
+                                         : forever_config.fullscreen   ? TextKey::OptionFullscreenOn
+                                                                       : TextKey::OptionFullscreenOff);
+                if (!fullscreen_option_available_) {
+                    value_color = TextColor::Gray;
+                    if (!selected) {
+                        label_color = TextColor::Gray;
+                    }
+                }
+                break;
+            case OptionRow::Language:
+                label = TextKey::OptionLabelLanguage;
+                value = "[ " + std::string(localization.language_display_name()) + " ]";
+                break;
+            case OptionRow::Back:
+                label = TextKey::OptionLabelBack;
+                break;
+        }
+        draw_ui_text(fb, assets.mini_font, text_renderer, kOriginX, y, localization.get(label), label_color);
+        if (!value.empty()) {
+            draw_ui_text(fb, assets.mini_font, text_renderer, kOriginX + 100, y, value, value_color);
+        }
     }
 
     draw_ui_text(fb,
