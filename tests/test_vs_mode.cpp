@@ -149,7 +149,7 @@ void enter_vs_game_with_rule(smashset::Engine& eng, smashset::VsRule rule, bool 
     REQUIRE(eng.current_scene() == smashset::SceneId::VsMenu);
     advance(eng, idle, 10);
 
-    if (cpu) {
+    if (!cpu) {
         tap(eng, smashset::dik::kDown);
     }
     tap(eng, smashset::dik::kReturn);  // VS 2P or VS CPU
@@ -305,7 +305,7 @@ TEST_CASE("VS menu exits through EXIT, Backspace, or controller Back") {
         advance(eng, {}, 16);
     };
     open_vs();
-    tap(eng, dik::kUp);  // Wrap from VS 2P to EXIT.
+    tap(eng, dik::kUp);  // Wrap from VS CPU to EXIT.
     CHECK(eng.current_cursor() == 2U);
     tap(eng, dik::kReturn);
     CHECK(eng.current_scene() == SceneId::Title);
@@ -579,6 +579,7 @@ TEST_CASE("Integration check resolves all 7 P2 BMPs and renders KeyConf and VS s
     tap(eng, smashset::dik::kReturn);
     CHECK(eng.current_scene() == smashset::SceneId::VsMenu);
     advance(eng, idle, 10);
+    tap(eng, smashset::dik::kDown);  // VS 2P
     tap(eng, smashset::dik::kReturn);
     REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
     eng.render();

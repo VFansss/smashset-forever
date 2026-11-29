@@ -368,6 +368,7 @@ TEST_CASE("2-player Gamepad input navigates menus, drives P1 Trial & 2P VS, and 
     }
     REQUIRE(eng.current_scene() == smashset::SceneId::VsMenu);
     advance_idle(eng, 12);
+    tap_key(eng, smashset::dik::kDown);  // VS 2P
 
     smashset::InputState select_local;
     select_local.pads[0].action = true;

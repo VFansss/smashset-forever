@@ -137,7 +137,7 @@ void MenuSession::init(const MenuAssets& assets,
     key_conf_release_armed_ = false;
     vs_settings_ = {};
     vs_difficulty_ = VsDifficulty::Normal;
-    vs_cpu_ = !vs_local_available_;
+    vs_cpu_ = true;
     fps_overlay_enabled_ = false;
     debug_spinner_enabled_ = false;
     displayed_fps_ = 60;
@@ -349,13 +349,13 @@ void MenuSession::enter_vs_menu(const MenuAssets& assets,
 
     log_.clear();
     std::vector<MenuItem> items;
+    items.emplace_back(MenuItem{"VS CPU", 0, false});
     if (vs_local_available_) {
         items.emplace_back(MenuItem{"VS 2P", 0, false});
     }
-    items.emplace_back(MenuItem{"VS CPU", 0, false});
     items.emplace_back(MenuItem{"EXIT", 0, false});
     menu_.configure(320, 240, saved_window_rect_, std::move(items),
-                    vs_local_available_ && vs_cpu_ ? 1U : 0U);
+                    vs_local_available_ && !vs_cpu_ ? 1U : 0U);
     ensure_music(MusicTrack::Select, game_data, audio_out);
 }
 
@@ -1145,7 +1145,7 @@ void MenuSession::tick_vs_menu(const KeyStateTracker& keys,
         saved_window_rect_ = menu_.current_window_rect();
         const auto index = *res.confirmed_index;
         if (!setup) {
-            vs_cpu_ = !vs_local_available_ || index == 1U;
+            vs_cpu_ = index == 0U;
             enter_vs_setup(game_data, localization, audio_out);
         } else if (index == 0U) {
             enter_vs_game(
