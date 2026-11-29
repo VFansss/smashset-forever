@@ -164,7 +164,7 @@ void VsSession::render(Framebuffer& fb,
 
     const BitmapFont& hud_font =
         gameplay_assets.font_m1.valid() ? gameplay_assets.font_m1 : menu_assets.font_m1;
-    draw_vs_hud(fb, hud_font, rule_, p1_wins, p2_wins);
+    draw_vs_hud(fb, hud_font, rule_, p1_wins, p2_wins, has_cpu());
 
     // 1. Floor tiles & life tiles (col = 0..20, row = 1..9).
     for (std::int32_t col = 0; col < kFieldCols; ++col) {
@@ -410,7 +410,7 @@ void VsSession::render(Framebuffer& fb,
         std::string_view banner_text = "1P WIN";
         if (phase_ == VsPhase::P2Win) {
             font_idx = 1;
-            banner_text = "2P WIN";
+            banner_text = has_cpu() ? "CPU WIN" : "2P WIN";
         } else if (phase_ == VsPhase::Draw) {
             font_idx = 2;
             banner_text = "DRAW";

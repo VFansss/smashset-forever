@@ -22,6 +22,8 @@
 #include "game/trial/stage_generator.hpp"
 #include "game/trial/trial_effects.hpp"
 #include "game/trial/trial_types.hpp"
+#include "game/vs/vs_cpu.hpp"
+#include "game/vs/vs_prediction.hpp"
 #include "translations/localization.hpp"
 
 namespace smashset {
@@ -58,7 +60,8 @@ void draw_vs_hud(Framebuffer& fb,
                  const BitmapFont& font_m1,
                  VsRule rule,
                  std::int32_t p1_wins,
-                 std::int32_t p2_wins) noexcept;
+                 std::int32_t p2_wins,
+                 bool cpu = false) noexcept;
 
 enum class VsPhase : std::uint8_t {
     Playing = 0,
@@ -73,7 +76,7 @@ struct VsUpdateResult {
     bool restarted = false;
 };
 
-/// Pure C++20 2-player local Versus state machine (`CVsGameScene` / `CVsField`).
+/// Pure C++20 Versus state machine (`CVsGameScene` / `CVsField`).
 class VsSession {
 public:
     void init(VsRule rule,
@@ -84,7 +87,8 @@ public:
               const GameData& game_data,
               std::uint32_t rng_seed,
               std::optional<MusicTrack>& active_music,
-              std::vector<AudioCommand>& audio_out);
+              std::vector<AudioCommand>& audio_out,
+              std::optional<VsDifficulty> cpu_difficulty = std::nullopt);
 
     void tick(const KeyStateTracker& keys,
               const KeyConfig& key_config,
@@ -112,6 +116,9 @@ public:
                      const Localization& localization,
                      TextColor color = TextColor::White);
 
+    [[nodiscard]] bool has_cpu() const noexcept { return cpu_difficulty_.has_value(); }
+    [[nodiscard]] std::optional<VsTileContact> trace_tiles(
+        double x, double y, double vx, double vy, double radius) const noexcept;
     [[nodiscard]] VsRule rule() const noexcept { return rule_; }
     [[nodiscard]] VsPhase phase() const noexcept { return phase_; }
     [[nodiscard]] MusicTrack bgm_track() const noexcept { return bgm_track_; }
@@ -173,9 +180,7 @@ private:
                       std::vector<AudioCommand>& audio_out);
     void tick_player_paddle(std::int32_t player_id,
                             PaddleState& p,
-                            const KeyStateTracker& keys,
-                            const KeyConfig& key_config,
-                            const GameData& game_data,
+                            VsPaddleCommands commands,
                             const Localization& localization,
                             std::vector<AudioCommand>& audio_out);
     void tick_tiles_and_item_box(std::vector<AudioCommand>& audio_out);
@@ -215,6 +220,8 @@ private:
                             const Localization& localization,
                             std::vector<AudioCommand>& audio_out);
 
+    VsCpu cpu_;
+    std::optional<VsDifficulty> cpu_difficulty_;
     VsRule rule_ = VsRule::Normal;
     VsPhase phase_ = VsPhase::Playing;
     MusicTrack bgm_track_ = MusicTrack::Bgm1;

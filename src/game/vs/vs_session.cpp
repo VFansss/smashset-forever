@@ -43,7 +43,8 @@ void draw_vs_hud(Framebuffer& fb,
                  const BitmapFont& font_m1,
                  VsRule rule,
                  std::int32_t p1_wins,
-                 std::int32_t p2_wins) noexcept {
+                 std::int32_t p2_wins,
+                 bool cpu) noexcept {
     if (!font_m1.valid()) {
         return;
     }
@@ -52,7 +53,8 @@ void draw_vs_hud(Framebuffer& fb,
     font_m1.draw_text(fb, 500, 30, vs_rule_name(rule), false);
     font_m1.draw_text(fb, 415, 60, "1P WIN", false);
     draw_hud_int(fb, font_m1, 515, 60, p1_wins);
-    font_m1.draw_text(fb, 430, 90, "2P WIN", false);
+    const auto p2_label_x = cpu ? 430 - font_m1.glyph_width() : 430;
+    font_m1.draw_text(fb, p2_label_x, 90, cpu ? "CPU WIN" : "2P WIN", false);
     draw_hud_int(fb, font_m1, 530, 90, p2_wins);
 }
 
@@ -286,8 +288,13 @@ void VsSession::init(VsRule rule,
                      const GameData& game_data,
                      std::uint32_t rng_seed,
                      std::optional<MusicTrack>& active_music,
-                     std::vector<AudioCommand>& audio_out) {
+                     std::vector<AudioCommand>& audio_out,
+                     std::optional<VsDifficulty> cpu_difficulty) {
     rule_ = rule;
+    cpu_difficulty_ = cpu_difficulty;
+    if (has_cpu()) {
+        cpu_.reset(*cpu_difficulty_, rng_seed);
+    }
     phase_ = VsPhase::Playing;
     rng_ = TrialRng(rng_seed == 0U ? 0x534D5348U : rng_seed);
     scene_ticks_ = 0;
@@ -408,7 +415,8 @@ void VsSession::tick(const KeyStateTracker& keys,
                     log_localized(TextKey::LogVsP1Win, localization, TextColor::Cyan);
                 } else if (phase_ == VsPhase::P2Win) {
                     ++p2_wins;
-                    log_localized(TextKey::LogVsP2Win, localization, TextColor::Magenta);
+                    log_localized(has_cpu() ? TextKey::LogVsCpuWin : TextKey::LogVsP2Win,
+                                  localization, TextColor::Magenta);
                 } else {
                     ++p1_wins;
                     ++p2_wins;
@@ -444,7 +452,8 @@ void VsSession::tick(const KeyStateTracker& keys,
                  game_data,
                  rng_.next_u32(),
                  active_music,
-                 audio_out);
+                 audio_out,
+                 cpu_difficulty_);
             result_out.restarted = true;
         };
 

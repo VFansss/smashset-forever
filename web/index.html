@@ -115,6 +115,17 @@
         <div id="stage" class="stage" data-state="loading">
           <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="SmashSet game screen" oncontextmenu="event.preventDefault()"></canvas>
 
+          <div class="touch-pad" role="group" aria-label="Touch controls">
+            <div>
+              <button type="button" data-touch-pad="1">Up</button>
+              <button type="button" data-touch-pad="2">Down</button>
+            </div>
+            <div>
+              <button type="button" data-touch-pad="8">Back</button>
+              <button type="button" data-touch-pad="4">Action</button>
+            </div>
+          </div>
+
           <!-- First visit: no archive yet -->
           <div id="onboarding-overlay" class="stage-panel panel-setup" aria-labelledby="setup-title">
             <h2 id="setup-title" class="visually-hidden">Set up the game</h2>

@@ -206,6 +206,9 @@ TEST_CASE("Gamepad START confirms menus without quitting, toggles pause in Trial
     tap_p1_pad(eng, [](auto& p) { p.down = true; }, true);    // 1 VS
     tap_p1_pad(eng, [](auto& p) { p.action = true; }, true);  // VsMenu
     advance_idle(eng, 12, true);
+    tap_p1_pad(eng, [](auto& p) { p.action = true; }, true);  // VS 2P
+    REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
+    advance_idle(eng, 12, true);
     tap_p1_pad(eng, [](auto& p) { p.action = true; }, true);  // VsGame
     REQUIRE(eng.current_scene() == smashset::SceneId::VsGame);
     REQUIRE(eng.vs_session().phase() == smashset::VsPhase::Playing);

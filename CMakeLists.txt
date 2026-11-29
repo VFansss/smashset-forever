@@ -166,7 +166,9 @@ add_library(smashset_core STATIC
     src/game/trial/trial_physics.cpp
     src/game/trial/trial_render.cpp
     src/game/trial/trial_session.cpp
+    src/game/vs/vs_cpu.cpp
     src/game/vs/vs_physics.cpp
+    src/game/vs/vs_prediction.cpp
     src/game/vs/vs_render.cpp
     src/game/vs/vs_session.cpp
     src/translations/localization.cpp
@@ -281,7 +283,7 @@ if(SMASHSET_BUILD_APP)
             "-sALLOW_MEMORY_GROWTH=1"
             "-sINITIAL_MEMORY=67108864"
             "-sMAXIMUM_MEMORY=536870912"
-            "-sEXPORTED_FUNCTIONS=_main,_smashset_web_is_private_bundle,_smashset_web_get_tick_count,_smashset_web_get_frame_hash,_smashset_web_flush_saves,_smashset_web_load_soundfont_file,_smashset_web_has_soundfont"
+            "-sEXPORTED_FUNCTIONS=_main,_smashset_web_set_touch_pad,_smashset_web_is_private_bundle,_smashset_web_get_tick_count,_smashset_web_get_frame_hash,_smashset_web_flush_saves,_smashset_web_load_soundfont_file,_smashset_web_has_soundfont"
             "-sEXPORTED_RUNTIME_METHODS=callMain,FS,HEAPF32,UTF8ToString,ccall"
             "-lidbfs.js"
         )

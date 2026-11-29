@@ -326,6 +326,9 @@ inline constexpr std::array<TextKeyNameEntry, static_cast<std::size_t>(TextKey::
         {TextKey::EasterEggMouseCommon, "EasterEggMouseCommon"},
         {TextKey::EasterEggMouseRareLeft, "EasterEggMouseRareLeft"},
         {TextKey::EasterEggMouseRareRight, "EasterEggMouseRareRight"},
+        {TextKey::DescVsSetupExit, "DescVsSetupExit"},
+        {TextKey::DescVsDifficulty, "DescVsDifficulty"},
+        {TextKey::LogVsCpuWin, "LogVsCpuWin"},
     }};
 
 constexpr bool verify_translation_tables_aligned() noexcept {
