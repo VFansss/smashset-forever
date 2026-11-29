@@ -313,6 +313,9 @@ inline constexpr std::array<TranslationEntry, static_cast<std::size_t>(TextKey::
         {TextKey::EasterEggMouseCommon, "Il mouse non si usa"},
         {TextKey::EasterEggMouseRareLeft, "Il mouse non si usa (^o^)"},
         {TextKey::EasterEggMouseRareRight, "Il mouse non si usa (-_-)"},
+        {TextKey::DescVsSetupExit, "[EXIT] Torna alla Scelta della Modalità VS"},
+        {TextKey::DescVsDifficulty, "[DIFFICULTY] Scegli il Livello della CPU"},
+        {TextKey::LogVsCpuWin, "VINCE LA CPU!"},
     }};
 
 }  // namespace smashset

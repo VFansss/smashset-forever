@@ -39,6 +39,8 @@ enum class SceneId : std::uint8_t {
     VsMenu = 6,
     VsRule = 7,
     VsGame = 8,
+    VsSetup = 9,
+    VsDifficulty = 10,
 };
 
 enum class MenuAction : std::uint8_t {
@@ -163,6 +165,7 @@ public:
 
     /// Platforms that do not offer two-player VS yet (Android) hide VS from the title menu.
     void set_vs_mode_available(bool available) noexcept { vs_mode_available_ = available; }
+    void set_vs_local_available(bool available) noexcept { vs_local_available_ = available; }
     [[nodiscard]] bool vs_mode_available() const noexcept { return vs_mode_available_; }
 
     /// Platforms without a keyboard to remap (Android: touch and controllers) hide KEY CONF.
@@ -178,9 +181,9 @@ public:
     [[nodiscard]] bool is_capturing_key_conf() const noexcept {
         return scene_ == SceneId::KeyConf && key_conf_step_ < 6U;
     }
-    [[nodiscard]] VsRule vs_rule() const noexcept { return vs_rule_; }
-    [[nodiscard]] std::int32_t vs_p1_wins() const noexcept { return vs_p1_wins_; }
-    [[nodiscard]] std::int32_t vs_p2_wins() const noexcept { return vs_p2_wins_; }
+    [[nodiscard]] VsRule vs_rule() const noexcept { return vs_settings_[vs_cpu_].rule; }
+    [[nodiscard]] std::int32_t vs_p1_wins() const noexcept { return vs_settings_[vs_cpu_].p1_wins; }
+    [[nodiscard]] std::int32_t vs_p2_wins() const noexcept { return vs_settings_[vs_cpu_].p2_wins; }
     [[nodiscard]] bool is_menu_open() const noexcept { return menu_.is_open(); }
     [[nodiscard]] bool debug_mode() const noexcept { return debug_mode_; }
     [[nodiscard]] bool infinite_items_mode() const noexcept { return infinite_items_mode_; }
@@ -234,9 +237,12 @@ private:
 
     void enter_vs_menu(const MenuAssets& assets,
                        const GameData& game_data,
-                       const Localization& localization,
                        std::vector<AudioCommand>& audio_out);
 
+    void enter_vs_setup(const GameData& game_data,
+                        const Localization& localization,
+                        std::vector<AudioCommand>& audio_out);
+    void enter_vs_difficulty();
     void enter_vs_rule(const MenuAssets& assets,
                        const GameData& game_data,
                        const Localization& localization,
@@ -333,7 +339,6 @@ private:
 
     void tick_vs_rule(const KeyStateTracker& keys,
                       const KeyConfig& key_config,
-                      const MenuAssets& assets,
                       const GameData& game_data,
                       const Localization& localization,
                       std::vector<AudioCommand>& audio_out);
@@ -391,9 +396,15 @@ private:
     std::size_t key_conf_step_ = 0;
     std::array<std::uint8_t, 6> key_conf_captured_{};
     bool key_conf_release_armed_ = false;
-    VsRule vs_rule_ = VsRule::Normal;
-    std::int32_t vs_p1_wins_ = 0;
-    std::int32_t vs_p2_wins_ = 0;
+    struct VsSettings {
+        VsRule rule = VsRule::Normal;
+        std::int32_t p1_wins = 0;
+        std::int32_t p2_wins = 0;
+    };
+    std::array<VsSettings, 2> vs_settings_{};
+    smashset::VsDifficulty vs_difficulty_ = smashset::VsDifficulty::Normal;
+    bool vs_cpu_ = false;
+    bool vs_local_available_ = true;
     bool fps_overlay_enabled_ = false;
     bool debug_spinner_enabled_ = false;
     std::uint32_t displayed_fps_ = 60;

@@ -92,6 +92,8 @@ struct AppContext {
     bool savedata_open = false;
     bool savedata_syncing = false;
     bool web_close_requested = false;
+    unsigned web_pad_held = 0;
+    unsigned web_pad_pending = 0;
     int savedata_selection = 0;
     std::optional<Uint64> savedata_reset_at;
     bool savedata_volume_reminder = false;
@@ -1089,11 +1091,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     ctx->engine.set_save_data_available(discovered.writable_save_root.has_value() &&
                                         !opts.debug_mode && !opts.no_audio);
 #ifdef __ANDROID__
-    // Android: the system owns full screen (the row is hidden, not just grayed out), VS is not offered yet
-    // and there is no keyboard to remap (KEY CONF). Set before init so the first title menu is built
-    // without them.
+    // Android uses system fullscreen and exposes the single-player VS option.
     ctx->engine.set_fullscreen_option_hidden(true);
-    ctx->engine.set_vs_mode_available(false);
+    ctx->engine.set_vs_local_available(false);
     ctx->engine.set_key_conf_available(false);
 #endif
     ctx->engine.init_with_source(std::move(discovered.source),
@@ -1374,9 +1374,22 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
 #endif
 
     const auto step_once = [&]() {
+#ifdef __EMSCRIPTEN__
+        const auto physical_pad = ctx->input.pads[0];
+        auto& p1 = ctx->input.pads[0];
+        const unsigned web_pad = ctx->web_pad_held | ctx->web_pad_pending;
+        ctx->web_pad_pending = 0;
+        p1.up |= (web_pad & 1U) != 0U;
+        p1.down |= (web_pad & 2U) != 0U;
+        p1.action |= (web_pad & 4U) != 0U;
+        p1.cancel |= (web_pad & 8U) != 0U;
+#endif
         ctx->input.mouse_left = ctx->mouse_left_held || ctx->mouse_left_pending;
         ctx->input.mouse_right = ctx->mouse_right_held || ctx->mouse_right_pending;
         ctx->engine.tick(ctx->input);
+#ifdef __EMSCRIPTEN__
+        ctx->input.pads[0] = physical_pad;
+#endif
         ctx->mouse_left_pending = false;
         ctx->mouse_right_pending = false;
         dispatch_audio_commands(*ctx);
@@ -1542,6 +1555,14 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result) {
 
 #ifdef __EMSCRIPTEN__
 extern "C" {
+
+EMSCRIPTEN_KEEPALIVE void smashset_web_set_touch_pad(unsigned buttons) {
+    if (g_emscripten_ctx != nullptr) {
+        auto& ctx = *g_emscripten_ctx;
+        ctx.web_pad_pending |= buttons & ~ctx.web_pad_held;
+        ctx.web_pad_held = buttons;
+    }
+}
 
 EMSCRIPTEN_KEEPALIVE void smashset_web_close_game() {
     if (g_emscripten_ctx != nullptr) {

@@ -135,9 +135,9 @@ void MenuSession::init(const MenuAssets& assets,
     key_conf_step_ = 0;
     key_conf_captured_.fill(0);
     key_conf_release_armed_ = false;
-    vs_rule_ = VsRule::Normal;
-    vs_p1_wins_ = 0;
-    vs_p2_wins_ = 0;
+    vs_settings_ = {};
+    vs_difficulty_ = VsDifficulty::Normal;
+    vs_cpu_ = true;
     fps_overlay_enabled_ = false;
     debug_spinner_enabled_ = false;
     displayed_fps_ = 60;
@@ -340,7 +340,6 @@ void MenuSession::enter_key_conf(const MenuAssets& assets,
 
 void MenuSession::enter_vs_menu(const MenuAssets& assets,
                                 const GameData& game_data,
-                                const Localization& localization,
                                 std::vector<AudioCommand>& audio_out) {
     scene_ = SceneId::VsMenu;
     debug_detector_.reset();
@@ -349,14 +348,38 @@ void MenuSession::enter_vs_menu(const MenuAssets& assets,
     bg_.reset(assets.resolve_bg_tile(bg_idx), dir);
 
     log_.clear();
-    std::vector<MenuItem> items{
-        MenuItem{"START", 0, false},
-        MenuItem{"RULE", 0, false},
-        MenuItem{"EXIT", 0, false},
-    };
+    std::vector<MenuItem> items;
+    items.emplace_back(MenuItem{"VS CPU", 0, false});
+    if (vs_local_available_) {
+        items.emplace_back(MenuItem{"VS 2P", 0, false});
+    }
+    items.emplace_back(MenuItem{"EXIT", 0, false});
+    menu_.configure(320, 240, saved_window_rect_, std::move(items),
+                    vs_local_available_ && !vs_cpu_ ? 1U : 0U);
+    ensure_music(MusicTrack::Select, game_data, audio_out);
+}
+
+void MenuSession::enter_vs_setup(const GameData& game_data,
+                                 const Localization& localization,
+                                 std::vector<AudioCommand>& audio_out) {
+    scene_ = SceneId::VsSetup;
+    log_.clear();
+    std::vector<MenuItem> items{{"START", 0, false}, {"RULE", 0, false}};
+    if (vs_cpu_) {
+        items.emplace_back(MenuItem{"DIFFICULTY", 0, false});
+    }
+    items.emplace_back(MenuItem{"EXIT", 0, false});
     menu_.configure(320, 240, saved_window_rect_, std::move(items));
     push_vs_menu_description(menu_.cursor(), localization);
     ensure_music(MusicTrack::Select, game_data, audio_out);
+}
+
+void MenuSession::enter_vs_difficulty() {
+    scene_ = SceneId::VsDifficulty;
+    log_.clear();
+    menu_.configure(320, 240, saved_window_rect_,
+                    {{"EASY", 0, false}, {"NORMAL", 0, false}, {"HARD", 0, false}},
+                    static_cast<std::size_t>(vs_difficulty_));
 }
 
 void MenuSession::enter_vs_rule(const MenuAssets& assets,
@@ -378,7 +401,7 @@ void MenuSession::enter_vs_rule(const MenuAssets& assets,
         MenuItem{"SURVIVAL", 0, false},
     };
     menu_.configure(
-        320, 240, saved_window_rect_, std::move(items), static_cast<std::size_t>(vs_rule_));
+        320, 240, saved_window_rect_, std::move(items), static_cast<std::size_t>(vs_settings_[vs_cpu_].rule));
     push_vs_rule_description(menu_.cursor(), localization);
     ensure_music(MusicTrack::Select, game_data, audio_out);
 }
@@ -397,7 +420,7 @@ void MenuSession::enter_vs_game(const MenuAssets& assets,
         audio_out.push_back(AudioCommand::stop_music());
         active_music_.reset();
     }
-    vs_.init(vs_rule_,
+    vs_.init(vs_settings_[vs_cpu_].rule,
              assets,
              gameplay_assets,
              stage_styles,
@@ -405,7 +428,8 @@ void MenuSession::enter_vs_game(const MenuAssets& assets,
              game_data,
              next_random(),
              active_music_,
-             audio_out);
+             audio_out,
+             vs_cpu_ ? std::optional{vs_difficulty_} : std::nullopt);
 }
 
 MenuSession::TitleEntry MenuSession::title_entry_at(std::size_t cursor) const noexcept {
@@ -656,11 +680,13 @@ void MenuSession::push_key_conf_menu_description(std::size_t cursor,
 }
 
 void MenuSession::push_vs_menu_description(std::size_t cursor, const Localization& localization) {
-    TextKey key = TextKey::DescVsExit;
+    TextKey key = TextKey::DescVsSetupExit;
     if (cursor == 0U) {
         key = TextKey::DescVsStart;
     } else if (cursor == 1U) {
         key = TextKey::DescVsRule;
+    } else if (vs_cpu_ && cursor == 2U) {
+        key = TextKey::DescVsDifficulty;
     }
     log_.push_blank_lines(3);
     log_.push_line(std::string(localization.get(key)), TextColor::White);
@@ -717,7 +743,7 @@ void MenuSession::handle_title_confirm(std::size_t index,
         case TitleEntry::Vs:
             saved_window_rect_ = menu_.current_window_rect();
             last_action_ = MenuAction::OpenVsMenu;
-            enter_vs_menu(assets, game_data, localization, audio_out);
+            enter_vs_menu(assets, game_data, audio_out);
             break;
         case TitleEntry::KeyConf:
             saved_window_rect_ = menu_.current_window_rect();
@@ -1095,51 +1121,59 @@ void MenuSession::tick_vs_menu(const KeyStateTracker& keys,
                                std::vector<AudioCommand>& audio_out) {
     ensure_music(MusicTrack::Select, game_data, audio_out);
     const MenuUpdateResult res = menu_.tick(keys, key_config, audio_out);
-    if (!menu_.is_open() && keys.just_pressed(dik::kEscape)) {
-        audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
-        saved_window_rect_ = menu_.current_window_rect();
-        last_action_ = MenuAction::ReturnToTitle;
-        enter_title(assets, game_data, localization, audio_out);
-        return;
-    }
-    if (res.cursor_changed) {
+    const bool setup = scene_ == SceneId::VsSetup;
+    if (res.cursor_changed && setup) {
         push_vs_menu_description(menu_.cursor(), localization);
     }
-    if (res.cancelled) {
-        saved_window_rect_ = menu_.current_window_rect();
-        last_action_ = MenuAction::ReturnToTitle;
-        enter_title(assets, game_data, localization, audio_out);
-        return;
+    const bool opening_escape = !menu_.is_open() && keys.just_pressed(dik::kEscape);
+    if (opening_escape) {
+        audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
     }
-    if (res.confirmed_index.has_value()) {
+    const bool exit_vs = !setup && res.confirmed_index &&
+                         *res.confirmed_index == (vs_local_available_ ? 2U : 1U);
+    if (res.cancelled || opening_escape || exit_vs) {
         saved_window_rect_ = menu_.current_window_rect();
-        if (*res.confirmed_index == 0U) {
-            enter_vs_game(
-                assets, gameplay_assets, stage_styles, stage_patterns, game_data, audio_out);
-        } else if (*res.confirmed_index == 1U) {
-            last_action_ = MenuAction::OpenVsRule;
-            enter_vs_rule(assets, game_data, localization, audio_out);
+        if (setup) {
+            enter_vs_menu(assets, game_data, audio_out);
         } else {
             last_action_ = MenuAction::ReturnToTitle;
             enter_title(assets, game_data, localization, audio_out);
+        }
+        return;
+    }
+    if (res.confirmed_index) {
+        saved_window_rect_ = menu_.current_window_rect();
+        const auto index = *res.confirmed_index;
+        if (!setup) {
+            vs_cpu_ = index == 0U;
+            enter_vs_setup(game_data, localization, audio_out);
+        } else if (index == 0U) {
+            enter_vs_game(
+                assets, gameplay_assets, stage_styles, stage_patterns, game_data, audio_out);
+        } else if (index == 1U) {
+            last_action_ = MenuAction::OpenVsRule;
+            enter_vs_rule(assets, game_data, localization, audio_out);
+        } else if (vs_cpu_ && index == 2U) {
+            enter_vs_difficulty();
+        } else {
+            enter_vs_menu(assets, game_data, audio_out);
         }
     }
 }
 
 void MenuSession::tick_vs_rule(const KeyStateTracker& keys,
                                const KeyConfig& key_config,
-                               const MenuAssets& assets,
                                const GameData& game_data,
                                const Localization& localization,
                                std::vector<AudioCommand>& audio_out) {
     ensure_music(MusicTrack::Select, game_data, audio_out);
     const MenuUpdateResult res = menu_.tick(keys, key_config, audio_out);
     if (!menu_.is_open() && keys.just_pressed(dik::kEscape)) {
-        vs_rule_ = static_cast<VsRule>(menu_.cursor());
+        vs_settings_[vs_cpu_].rule = static_cast<VsRule>(menu_.cursor());
         audio_out.push_back(AudioCommand::play_sfx(SfxId::Cat2));
         saved_window_rect_ = menu_.current_window_rect();
         last_action_ = MenuAction::ReturnToVsMenu;
-        enter_vs_menu(assets, game_data, localization, audio_out);
+        enter_vs_setup(game_data, localization, audio_out);
         return;
     }
     if (res.cursor_changed) {
@@ -1147,17 +1181,17 @@ void MenuSession::tick_vs_rule(const KeyStateTracker& keys,
     }
     if (res.cancelled) {
         // CVsRuleMenu dtor (0x00446437) saves current cursor on ESC as well as Confirm.
-        vs_rule_ = static_cast<VsRule>(menu_.cursor());
+        vs_settings_[vs_cpu_].rule = static_cast<VsRule>(menu_.cursor());
         saved_window_rect_ = menu_.current_window_rect();
         last_action_ = MenuAction::ReturnToVsMenu;
-        enter_vs_menu(assets, game_data, localization, audio_out);
+        enter_vs_setup(game_data, localization, audio_out);
         return;
     }
     if (res.confirmed_index.has_value()) {
-        vs_rule_ = static_cast<VsRule>(*res.confirmed_index);
+        vs_settings_[vs_cpu_].rule = static_cast<VsRule>(*res.confirmed_index);
         saved_window_rect_ = menu_.current_window_rect();
         last_action_ = MenuAction::ReturnToVsMenu;
-        enter_vs_menu(assets, game_data, localization, audio_out);
+        enter_vs_setup(game_data, localization, audio_out);
     }
 }
 
@@ -1185,12 +1219,14 @@ void MenuSession::refresh_description(const RankingData& ranking,
                 push_key_conf_menu_description(menu_.cursor(), localization);
             }
             break;
-        case SceneId::VsMenu:
+        case SceneId::VsSetup:
             push_vs_menu_description(menu_.cursor(), localization);
             break;
         case SceneId::VsRule:
             push_vs_rule_description(menu_.cursor(), localization);
             break;
+        case SceneId::VsMenu:
+        case SceneId::VsDifficulty:
         case SceneId::Trial:
         case SceneId::VsGame:
             break;
@@ -1246,8 +1282,12 @@ void MenuSession::tick(const KeyStateTracker& keys,
     }
 
     // Web/Android: BACKSPACE also opens the pause menu / leaves KEY-ITEM (ESC may be kept by the browser).
-    const KeyStateTracker escape_keys =
-        backspace_back_enabled_ ? keys.with_alias(dik::kBackspace, dik::kEscape) : keys;
+    const bool vs_scene = scene_ == SceneId::VsMenu || scene_ == SceneId::VsSetup ||
+                          scene_ == SceneId::VsRule || scene_ == SceneId::VsDifficulty ||
+                          scene_ == SceneId::VsGame;
+    const KeyStateTracker escape_keys = (backspace_back_enabled_ || vs_scene)
+        ? keys.with_alias(dik::kBackspace, dik::kEscape)
+        : keys;
 
     if (scene_ == SceneId::Trial) {
         TrialUpdateResult trial_res;
@@ -1284,14 +1324,14 @@ void MenuSession::tick(const KeyStateTracker& keys,
                  stage_patterns,
                  game_data,
                  localization,
-                 vs_p1_wins_,
-                 vs_p2_wins_,
+                 vs_settings_[vs_cpu_].p1_wins,
+                 vs_settings_[vs_cpu_].p2_wins,
                  active_music_,
                  audio_out,
                  vs_res);
         if (vs_res.request_exit) {
             last_action_ = MenuAction::ReturnToVsMenu;
-            enter_vs_menu(assets, game_data, localization, audio_out);
+            enter_vs_setup(game_data, localization, audio_out);
         }
         return;
     }
@@ -1335,8 +1375,8 @@ void MenuSession::tick(const KeyStateTracker& keys,
         return;
     }
 
-    if (scene_ == SceneId::VsMenu) {
-        tick_vs_menu(keys,
+    if (scene_ == SceneId::VsMenu || scene_ == SceneId::VsSetup) {
+        tick_vs_menu(escape_keys,
                      key_config,
                      assets,
                      gameplay_assets,
@@ -1348,8 +1388,21 @@ void MenuSession::tick(const KeyStateTracker& keys,
         return;
     }
 
+    if (scene_ == SceneId::VsDifficulty) {
+        const auto res = menu_.tick(escape_keys, key_config, audio_out);
+        if (res.confirmed_index) {
+            vs_difficulty_ = static_cast<VsDifficulty>(*res.confirmed_index);
+        }
+        if (res.confirmed_index || res.cancelled ||
+            (!menu_.is_open() && escape_keys.just_pressed(dik::kEscape))) {
+            saved_window_rect_ = menu_.current_window_rect();
+            enter_vs_setup(game_data, localization, audio_out);
+        }
+        return;
+    }
+
     if (scene_ == SceneId::VsRule) {
-        tick_vs_rule(keys, key_config, assets, game_data, localization, audio_out);
+        tick_vs_rule(escape_keys, key_config, game_data, localization, audio_out);
         return;
     }
 
@@ -1662,18 +1715,25 @@ void MenuSession::render(Framebuffer& fb,
                           text_renderer,
                           highlighted_hotbar_slot);
             break;
-        case SceneId::VsGame:
-            vs_.render(
-                fb, assets, gameplay_assets, game_data, vs_p1_wins_, vs_p2_wins_, text_renderer);
+        case SceneId::VsGame: {
+            const auto& settings = vs_settings_[vs_cpu_];
+            vs_.render(fb, assets, gameplay_assets, game_data, settings.p1_wins,
+                       settings.p2_wins, text_renderer);
             break;
+        }
         case SceneId::VsMenu:
+        case SceneId::VsSetup:
+        case SceneId::VsDifficulty:
         case SceneId::VsRule: {
             const bool simple_mode = game_data.is_simple_mode();
             bg_.render(fb, assets, true, simple_mode);
             log_.render(fb, assets.mini_font, text_renderer);
             const BitmapFont& hud_font =
                 assets.font_m1.valid() ? assets.font_m1 : gameplay_assets.font_m1;
-            draw_vs_hud(fb, hud_font, vs_rule_, vs_p1_wins_, vs_p2_wins_);
+            const auto& settings = vs_settings_[vs_cpu_];
+            if (scene_ != SceneId::VsMenu) {
+                draw_vs_hud(fb, hud_font, settings.rule, settings.p1_wins, settings.p2_wins, vs_cpu_);
+            }
             menu_.render(fb, assets);
             break;
         }

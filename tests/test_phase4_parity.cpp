@@ -368,6 +368,13 @@ TEST_CASE("2-player Gamepad input navigates menus, drives P1 Trial & 2P VS, and 
     }
     REQUIRE(eng.current_scene() == smashset::SceneId::VsMenu);
     advance_idle(eng, 12);
+    tap_key(eng, smashset::dik::kDown);  // VS 2P
+
+    smashset::InputState select_local;
+    select_local.pads[0].action = true;
+    eng.tick(select_local);
+    advance_idle(eng, 12);
+    REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
 
     // Start VS Game using P1 pad action.
     {
@@ -406,6 +413,9 @@ TEST_CASE("2-player Gamepad input navigates menus, drives P1 Trial & 2P VS, and 
         tap_key(eng, smashset::dik::kDown);
         tap_key(eng, smashset::dik::kReturn);  // EXIT VS
     }
+    REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
+    advance_idle(eng, 12);
+    tap_key(eng, smashset::dik::kEscape);
     REQUIRE(eng.current_scene() == smashset::SceneId::VsMenu);
     advance_idle(eng, 12);
     {

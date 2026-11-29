@@ -132,6 +132,10 @@ public:
 
     /// Called by the platform layer: false on Android, where two-player VS is not offered yet. Call it before
     /// init*() so the first title menu is built without VS (later calls apply from the next title visit).
+    void set_vs_local_available(bool available) noexcept {
+        session_.set_vs_local_available(available);
+    }
+
     void set_vs_mode_available(bool available) noexcept {
         session_.set_vs_mode_available(available);
     }

@@ -434,6 +434,52 @@ kbd {
   outline-offset: -3px;
 }
 
+.touch-pad {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .stage[data-state="running"] .touch-pad {
+    display: flex;
+    grid-area: 2 / 1;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px;
+    gap: 8px;
+    background: #15151d;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .touch-pad > div {
+    display: flex;
+    gap: 5px;
+  }
+
+  .touch-pad button {
+    min-width: 44px;
+    min-height: 48px;
+    padding: 4px 9px;
+    border: 1px solid #878798;
+    border-radius: 6px;
+    background: #282838;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+  }
+
+  .touch-pad button:active {
+    background: #fff;
+    color: #15151d;
+  }
+
+  .stage[data-state="running"]:fullscreen {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+
+}
+
 /* Full screen (feature/poc-recomp): the shell fullscreens the whole stage, SDL letterboxes the game, kept 4:3. */
 .stage:fullscreen {
   width: 100vw;
@@ -450,6 +496,13 @@ kbd {
   width: min(100vw, calc(100vh * 4 / 3));
   height: min(100vh, calc(100vw * 3 / 4));
   align-self: center;
+}
+
+@media (any-pointer: coarse) {
+  .stage[data-state="running"]:fullscreen #canvas {
+    width: min(100vw, calc((100dvh - 64px) * 4 / 3));
+    height: auto;
+  }
 }
 
 .stage-panel {

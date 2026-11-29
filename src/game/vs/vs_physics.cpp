@@ -50,10 +50,9 @@ void reflect_velocity(double& vx, double& vy, std::int32_t face) noexcept {
     }
 }
 
-[[nodiscard]] double compute_sine_delta(std::int32_t tick) noexcept {
+[[nodiscard]] double item_sine(std::int32_t tick) noexcept {
     const double t1 = (2.0 * kPi * static_cast<double>(tick)) / 100.0;
-    const double t0 = (2.0 * kPi * static_cast<double>(tick - 1)) / 100.0;
-    return std::sin(t1) - std::sin(t0);
+    return std::sin(t1);
 }
 
 void prune_dead_blocks(FieldTile& tile) noexcept {
@@ -254,39 +253,56 @@ void VsSession::cancel_ball_smash(Ball& ball) noexcept {
     set_ball_speed(ball, ball.base_speed);
 }
 
+std::optional<VsTileContact> VsSession::trace_tiles(
+    double x, double y, double vx, double vy, double radius) const noexcept {
+    TileSweepHit hit;
+    if (!find_earliest_tile_hit(grid_, x, y, x + vx, y + vy, vx, vy, radius, hit)) {
+        return std::nullopt;
+    }
+    const auto& block = tile(hit.col, hit.row).stack.front();
+    return VsTileContact{hit.hit_x, hit.hit_y, hit.face == kFaceTop || hit.face == kFaceBottom,
+                         block.kind, block.slider_player};
+}
+
+namespace {
+
+VsPaddleCommands read_paddle_commands(const KeyStateTracker& keys,
+                                      const PlayerKeyBindings& bindings,
+                                      bool sight_type_b) noexcept {
+    const auto up = bindings.up;
+    const auto down = bindings.down;
+    const bool chord = sight_type_b && keys.is_down(up) && keys.is_down(down) &&
+                       keys.hold_frames(up) < 3U && keys.hold_frames(down) < 3U &&
+                       (keys.just_pressed(up) || keys.just_pressed(down));
+    return {keys.is_down(up), keys.is_down(down), keys.just_pressed(bindings.action[0]) || chord};
+}
+
+}  // namespace
+
 void VsSession::tick_paddles(const KeyStateTracker& keys,
                              const KeyConfig& key_config,
                              const GameData& game_data,
                              const Localization& localization,
                              std::vector<AudioCommand>& audio_out) {
-    tick_player_paddle(0, p1_, keys, key_config, game_data, localization, audio_out);
-    tick_player_paddle(1, p2_, keys, key_config, game_data, localization, audio_out);
+    const auto p2_commands = has_cpu() ? cpu_.decide(*this, 1)
+                                       : read_paddle_commands(keys, key_config.p2,
+                                                              game_data.is_sight_type_b());
+    tick_player_paddle(0, p1_, read_paddle_commands(keys, key_config.p1, game_data.is_sight_type_b()),
+                       localization, audio_out);
+    tick_player_paddle(1, p2_, p2_commands, localization, audio_out);
 }
 
 void VsSession::tick_player_paddle(std::int32_t player_id,
                                    PaddleState& p,
-                                   const KeyStateTracker& keys,
-                                   const KeyConfig& key_config,
-                                   const GameData& game_data,
+                                   VsPaddleCommands commands,
                                    const Localization& localization,
                                    std::vector<AudioCommand>& audio_out) {
     ++p.pinch_anim_tick;
 
-    const PlayerKeyBindings& bindings = (player_id == 0) ? key_config.p1 : key_config.p2;
-    std::uint8_t up_key = bindings.up;
-    std::uint8_t down_key = bindings.down;
-    const std::uint8_t action_key = bindings.action[0];
-
     if (p.is_gauge_active(GaugeKind::Switch)) {
-        std::swap(up_key, down_key);
+        std::swap(commands.up, commands.down);
     }
-
-    const bool action_just_pressed = keys.just_pressed(action_key);
-    const bool dual_dir_just_pressed =
-        game_data.is_sight_type_b() && keys.is_down(up_key) && keys.is_down(down_key) &&
-        keys.hold_frames(up_key) < 3U && keys.hold_frames(down_key) < 3U &&
-        (keys.just_pressed(up_key) || keys.just_pressed(down_key));
-    const bool want_toggle = action_just_pressed || dual_dir_just_pressed;
+    const bool want_toggle = commands.action_pressed;
 
     const double min_ang = (player_id == 0) ? kSightP1MinAngle : kSightP2MinAngle;
     const double max_ang = (player_id == 0) ? kSightP1MaxAngle : kSightP2MaxAngle;
@@ -295,18 +311,18 @@ void VsSession::tick_player_paddle(std::int32_t player_id,
 
     auto steer_sight = [&]() {
         if (player_id == 0) {
-            if (keys.is_down(up_key)) {
+            if (commands.up) {
                 p.sight.angle = std::min(max_ang, p.sight.angle + kSightStepRad);
             }
-            if (keys.is_down(down_key)) {
+            if (commands.down) {
                 p.sight.angle = std::max(min_ang, p.sight.angle - kSightStepRad);
             }
         } else {
             // P2 Sight mirrors along +X (0x0040d119): Down increases toward +Y, Up decreases.
-            if (keys.is_down(down_key)) {
+            if (commands.down) {
                 p.sight.angle = std::min(max_ang, p.sight.angle + kSightStepRad);
             }
-            if (keys.is_down(up_key)) {
+            if (commands.up) {
                 p.sight.angle = std::max(min_ang, p.sight.angle - kSightStepRad);
             }
         }
@@ -374,10 +390,10 @@ void VsSession::tick_player_paddle(std::int32_t player_id,
                 }
             }
         } else if (!p.is_gauge_active(GaugeKind::Stop)) {
-            if (keys.is_down(up_key)) {
+            if (commands.up) {
                 p.vy -= p.speed;
             }
-            if (keys.is_down(down_key)) {
+            if (commands.down) {
                 p.vy += p.speed;
             }
         }
@@ -757,6 +773,64 @@ void VsSession::apply_falling_item_effect(std::int32_t player_id,
     }
 }
 
+void advance_vs_item(FallingItem& item, int ticks, int random_y) noexcept {
+    const auto previous_tick = item.tick;
+    item.tick += ticks;
+    const auto d = static_cast<double>(item.dir);
+    switch (item.move_pattern) {
+        case 0:
+            item.vx = 1.0 * d;
+            item.vy = 0.0;
+            break;
+        case 1:
+            item.vx = 3.0 * d;
+            item.vy = 0.0;
+            break;
+        case 2:
+            item.vx = 0.9 * d;
+            item.vy = 40.0 * d * (item_sine(item.tick) - item_sine(previous_tick));
+            break;
+        case 3:
+            item.vx = 0.9 * d;
+            item.vy = -40.0 * d * (item_sine(item.tick) - item_sine(previous_tick));
+            break;
+        case 4:
+            item.vx = 1.3 * d;
+            item.vy = 35.0 * d * (item_sine(item.tick) - item_sine(previous_tick));
+            break;
+        case 5:
+            item.vx = 1.3 * d;
+            item.vy = -35.0 * d * (item_sine(item.tick) - item_sine(previous_tick));
+            break;
+        case 6:
+            item.vx = 1.8 * d;
+            item.vy = 55.0 * d * (item_sine(item.tick) - item_sine(previous_tick));
+            break;
+        case 7:
+            item.vx = 1.8 * d;
+            item.vy = -55.0 * d * (item_sine(item.tick) - item_sine(previous_tick));
+            break;
+        case 8:
+            item.vx = 1.3 * d;
+            item.vy = static_cast<double>(random_y);
+            break;
+        case 10:
+            item.vx = 0.2 * d;
+            item.vy = 0.0;
+            break;
+        case 11:
+        default:
+            break;
+    }
+
+    item.x += item.vx * ticks;
+    if (item.move_pattern >= 2 && item.move_pattern <= 7) {
+        item.y += item.vy;
+    } else {
+        item.y += item.vy * ticks;
+    }
+}
+
 void VsSession::tick_falling_items(const Localization& localization,
                                    std::vector<AudioCommand>& audio_out) {
     for (std::size_t i = items_.size(); i > 0U; --i) {
@@ -766,56 +840,8 @@ void VsSession::tick_falling_items(const Localization& localization,
             continue;
         }
 
-        ++item.tick;
-        const auto d = static_cast<double>(item.dir);
-        switch (item.move_pattern) {
-            case 0:
-                item.vx = 1.0 * d;
-                item.vy = 0.0;
-                break;
-            case 1:
-                item.vx = 3.0 * d;
-                item.vy = 0.0;
-                break;
-            case 2:
-                item.vx = 0.9 * d;
-                item.vy = 40.0 * d * compute_sine_delta(item.tick);
-                break;
-            case 3:
-                item.vx = 0.9 * d;
-                item.vy = -40.0 * d * compute_sine_delta(item.tick);
-                break;
-            case 4:
-                item.vx = 1.3 * d;
-                item.vy = 35.0 * d * compute_sine_delta(item.tick);
-                break;
-            case 5:
-                item.vx = 1.3 * d;
-                item.vy = -35.0 * d * compute_sine_delta(item.tick);
-                break;
-            case 6:
-                item.vx = 1.8 * d;
-                item.vy = 55.0 * d * compute_sine_delta(item.tick);
-                break;
-            case 7:
-                item.vx = 1.8 * d;
-                item.vy = -55.0 * d * compute_sine_delta(item.tick);
-                break;
-            case 8:
-                item.vx = 1.3 * d;
-                item.vy = static_cast<double>(rng_.next_int(3) - 1);
-                break;
-            case 10:
-                item.vx = 0.2 * d;
-                item.vy = 0.0;
-                break;
-            case 11:
-            default:
-                break;
-        }
-
-        item.x += item.vx;
-        item.y += item.vy;
+        const int random_y = item.move_pattern == 8 ? rng_.next_int(3) - 1 : 0;
+        advance_vs_item(item, 1, random_y);
 
         auto handle_player_item = [&](std::int32_t player_id, PaddleState& p) -> bool {
             const TextColor log_color = (player_id == 0) ? TextColor::Cyan : TextColor::Magenta;
@@ -909,9 +935,7 @@ void VsSession::on_slider_ball_hit(Ball& ball,
         return;
     }
 
-    const bool damages = (slider_player == 0) ? (ball.owner == 1 || ball.owner == 3)
-                                              : (ball.owner == 0 || ball.owner == 3);
-    if (damages) {
+    if (vs_ball_can_damage(ball, slider_player)) {
         add_paddle_life(p, -1, audio_out);
         const double impact_x = (slider_player == 0) ? kP1BarX : kP2WallX;
         const double sx = static_cast<double>(world_to_screen_x(impact_x, ball.y));
@@ -1000,6 +1024,24 @@ void VsSession::on_tile_hit_by_ball(FieldTile& tile,
     }
 }
 
+void advance_vs_ball_speed(Ball& ball) noexcept {
+    const double cur_speed = std::hypot(ball.vx, ball.vy);
+    if (cur_speed > 1e-12) {
+        if (ball.smash_timer > 0 && cur_speed < ball.smash_max_speed) {
+            ball.vx *= 1.35;
+            ball.vy *= 1.35;
+        } else if (cur_speed < ball.base_speed) {
+            ball.vx *= 1.05;
+            ball.vy *= 1.05;
+        } else if (cur_speed > ball.base_speed) {
+            ball.vx *= 0.96;
+            ball.vy *= 0.96;
+        }
+    }
+
+    ball.base_speed += 0.00003;
+}
+
 void VsSession::tick_balls_and_bullets(const Localization& localization,
                                        std::vector<AudioCommand>& audio_out) {
     for (Ball& ball : balls_) {
@@ -1011,21 +1053,7 @@ void VsSession::tick_balls_and_bullets(const Localization& localization,
         ball.x += ball.vx;
         ball.y += ball.vy;
 
-        const double cur_speed = std::hypot(ball.vx, ball.vy);
-        if (cur_speed > 1e-12) {
-            if (ball.smash_timer > 0 && cur_speed < ball.smash_max_speed) {
-                ball.vx *= 1.35;
-                ball.vy *= 1.35;
-            } else if (cur_speed < ball.base_speed) {
-                ball.vx *= 1.05;
-                ball.vy *= 1.05;
-            } else if (cur_speed > ball.base_speed) {
-                ball.vx *= 0.96;
-                ball.vy *= 0.96;
-            }
-        }
-
-        ball.base_speed += 0.00003;
+        advance_vs_ball_speed(ball);
 
         if (ball.smash_timer > 0) {
             const std::int32_t trail_color =

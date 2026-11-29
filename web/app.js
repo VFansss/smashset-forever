@@ -1093,7 +1093,37 @@
     });
   }
 
+  function bindTouchPad() {
+    const pressed = new Map();
+    const update = () => {
+      if (!wasmModule || !gameRunning || gameExited) return;
+      let mask = 0;
+      for (const bit of pressed.values()) mask |= bit;
+      wasmModule._smashset_web_set_touch_pad(mask);
+    };
+    for (const button of document.querySelectorAll("[data-touch-pad]")) {
+      button.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        pressed.set(event.pointerId, Number(button.dataset.touchPad));
+        update();
+      });
+      const release = (event) => {
+        if (pressed.delete(event.pointerId)) update();
+      };
+      for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        button.addEventListener(event, release);
+      }
+    }
+    window.addEventListener("blur", () => {
+      pressed.clear();
+      update();
+    });
+  }
+
   function bindUiEvents() {
+    bindTouchPad();
     bindTabs();
     dom.dropzone.addEventListener("click", () => dom.zipInput.click());
     dom.dropzone.addEventListener("keydown", (ev) => {

@@ -319,6 +319,10 @@ enum class TextKey : std::uint16_t {
     EasterEggMouseRareLeft,
     EasterEggMouseRareRight,
 
+    DescVsSetupExit,
+    DescVsDifficulty,
+    LogVsCpuWin,
+
     kCount,
 };
 

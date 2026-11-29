@@ -133,7 +133,7 @@ void tap(smashset::Engine& eng,
     }
 }
 
-void enter_vs_game_with_rule(smashset::Engine& eng, smashset::VsRule rule) {
+void enter_vs_game_with_rule(smashset::Engine& eng, smashset::VsRule rule, bool cpu = false) {
     eng.init_synthetic(make_menu_assets(),
                        smashset::default_game_data(),
                        smashset::default_ranking_data(),
@@ -149,6 +149,13 @@ void enter_vs_game_with_rule(smashset::Engine& eng, smashset::VsRule rule) {
     REQUIRE(eng.current_scene() == smashset::SceneId::VsMenu);
     advance(eng, idle, 10);
 
+    if (!cpu) {
+        tap(eng, smashset::dik::kDown);
+    }
+    tap(eng, smashset::dik::kReturn);  // VS 2P or VS CPU
+    REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
+    advance(eng, idle, 10);
+
     tap(eng, smashset::dik::kDown);    // RULE (1)
     tap(eng, smashset::dik::kReturn);  // VsRule
     REQUIRE(eng.current_scene() == smashset::SceneId::VsRule);
@@ -156,8 +163,8 @@ void enter_vs_game_with_rule(smashset::Engine& eng, smashset::VsRule rule) {
     for (std::size_t step = 0; step < static_cast<std::size_t>(rule); ++step) {
         tap(eng, smashset::dik::kDown);
     }
-    tap(eng, smashset::dik::kReturn);  // Back to VsMenu with selected rule
-    REQUIRE(eng.current_scene() == smashset::SceneId::VsMenu);
+    tap(eng, smashset::dik::kReturn);  // Back to the selected VS setup
+    REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
     CHECK(eng.vs_rule() == rule);
     advance(eng, idle, 10);
 
@@ -166,6 +173,174 @@ void enter_vs_game_with_rule(smashset::Engine& eng, smashset::VsRule rule) {
 }
 
 }  // namespace
+
+TEST_CASE("VS CPU serves and plays all five rules deterministically without P2 input") {
+    using namespace smashset;
+    for (std::size_t i = 0; i < kVsRuleCount; ++i) {
+        const auto rule = static_cast<VsRule>(i);
+        Engine idle_match;
+        Engine input_match;
+        enter_vs_game_with_rule(idle_match, rule, true);
+        enter_vs_game_with_rule(input_match, rule, true);
+        REQUIRE(idle_match.vs_session().has_cpu());
+        REQUIRE(input_match.vs_session().has_cpu());
+
+        InputState p2_input;
+        p2_input.keys[input_match.key_config().p2.up] = true;
+        p2_input.keys[input_match.key_config().p2.action[0]] = true;
+        advance(idle_match, {}, 330);
+        advance(input_match, p2_input, 330);
+        const auto& a = idle_match.vs_session();
+        const auto& b = input_match.vs_session();
+        CHECK(a.p2_paddle().serve_timer == 0);
+        CHECK(a.p2_paddle().y == b.p2_paddle().y);
+        CHECK(a.p2_paddle().sight.angle == b.p2_paddle().sight.angle);
+        CHECK(a.p2_paddle().life == b.p2_paddle().life);
+    }
+}
+
+TEST_CASE("VS can forecast a nearby direct ball without anticipating a wall bounce") {
+    using namespace smashset;
+    Engine eng;
+    enter_vs_game_with_rule(eng, VsRule::Normal, true);
+    const auto& vs = eng.vs_session();
+    Ball ball = vs.balls().front();
+    ball.x = 50.0;
+    ball.y = 54.0;
+    ball.vx = -2.0;
+    ball.vy = 0.0;
+    REQUIRE(predict_vs_ball(vs, ball, 1, 26, 0).has_value());
+    CHECK(!predict_vs_ball(vs, ball, 1, 10, 0).has_value());
+
+    ball.y = 24.0;
+    ball.vy = -1.0;
+    CHECK(!predict_vs_ball(vs, ball, 1, 26, 0).has_value());
+    CHECK(predict_vs_ball(vs, ball, 1, 34, 1).has_value());
+}
+
+TEST_CASE("VS CPU fires at an open ball in GUN and evades a harmful item in SURVIVAL") {
+    using namespace smashset;
+    Engine eng;
+    enter_vs_game_with_rule(eng, VsRule::Gun, true);
+    advance(eng, {}, 190);
+    auto& gun = eng.mutable_vs_session();
+    auto& ball = gun.mutable_balls()[1];
+    gun.mutable_balls()[0].alive = false;
+    gun.mutable_p2_paddle().y = 54.0;
+    gun.mutable_p2_paddle().vy = 0.0;
+    gun.mutable_p2_paddle().sight.visible = false;
+    ball.x = 55.0;
+    ball.y = 54.0;
+    ball.vx = 0.5;
+    ball.vy = 0.0;
+    bool shot = false;
+    for (int i = 0; i < 36; ++i) {
+        advance(eng, {}, 1);
+        shot |= !gun.bullets().empty();
+    }
+    CHECK(shot);
+    CHECK(ball.x > 74.0);
+
+    enter_vs_game_with_rule(eng, VsRule::Survival, true);
+    advance(eng, {}, 193);
+    auto& survival = eng.mutable_vs_session();
+    auto& cpu = survival.mutable_p2_paddle();
+    cpu.y = 66.0;
+    cpu.vy = 0.0;
+    const auto life = cpu.life;
+    survival.spawn_falling_item_for_test(6, 63.0, 66.0, 0, -1);
+    advance(eng, {}, 60);
+    CHECK(cpu.life == life);
+}
+
+TEST_CASE("VS can expose CPU only and select a difficulty") {
+    using namespace smashset;
+    Engine eng;
+    eng.set_vs_local_available(false);
+    eng.init_synthetic(make_menu_assets(), default_game_data(), default_ranking_data(),
+                       default_key_config(), 0x5653474DU);
+    eng.set_gameplay_assets(make_gp_assets());
+    advance(eng, {}, 10);
+    tap(eng, dik::kDown);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsMenu);
+    advance(eng, {}, 10);
+    tap(eng, dik::kDown);
+    CHECK(eng.current_cursor() == 1U);  // EXIT is the only row after VS CPU.
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::Title);
+    advance(eng, {}, 16);
+    tap(eng, dik::kDown);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsMenu);
+    advance(eng, {}, 16);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsSetup);
+    advance(eng, {}, 10);
+    tap(eng, dik::kDown);
+    tap(eng, dik::kDown);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsDifficulty);
+    CHECK(eng.current_cursor() == 1U);
+    advance(eng, {}, 10);
+    tap(eng, dik::kDown);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsSetup);
+    advance(eng, {}, 10);
+    tap(eng, dik::kReturn);
+    REQUIRE(eng.current_scene() == SceneId::VsGame);
+    CHECK(eng.vs_session().has_cpu());
+}
+
+TEST_CASE("VS menu exits through EXIT, Backspace, or controller Back") {
+    using namespace smashset;
+    Engine eng;
+    const auto open_vs = [&] {
+        eng.init_synthetic(make_menu_assets(), default_game_data(), default_ranking_data(),
+                           default_key_config(), 0x5653474DU);
+        advance(eng, {}, 16);
+        tap(eng, dik::kDown);
+        tap(eng, dik::kReturn);
+        REQUIRE(eng.current_scene() == SceneId::VsMenu);
+        advance(eng, {}, 16);
+    };
+    open_vs();
+    tap(eng, dik::kUp);  // Wrap from VS CPU to EXIT.
+    CHECK(eng.current_cursor() == 2U);
+    tap(eng, dik::kReturn);
+    CHECK(eng.current_scene() == SceneId::Title);
+    open_vs();
+    tap(eng, dik::kBackspace);
+    CHECK(eng.current_scene() == SceneId::Title);
+    open_vs();
+    InputState back;
+    back.pads[0].cancel = true;
+    advance(eng, back, 1);
+    CHECK(eng.current_scene() == SceneId::Title);
+}
+
+TEST_CASE("BALLOON keeps the CPU from opening its GUN sight") {
+    using namespace smashset;
+    Engine eng;
+    enter_vs_game_with_rule(eng, VsRule::Gun, true);
+    advance(eng, {}, 190);
+    auto& gun = eng.mutable_vs_session();
+    auto& cpu = gun.mutable_p2_paddle();
+    cpu.y = 54.0;
+    cpu.vy = 0.0;
+    cpu.sight.visible = false;
+    cpu.gauges[static_cast<std::size_t>(GaugeKind::Blind)].remaining = 120;
+    gun.mutable_balls()[0].alive = false;
+    auto& ball = gun.mutable_balls()[1];
+    ball.x = 55.0;
+    ball.y = 54.0;
+    ball.vx = 0.5;
+    ball.vy = 0.0;
+    for (int i = 0; i < 36; ++i) {
+        advance(eng, {}, 1);
+        CHECK(!cpu.sight.visible);
+    }
+}
 
 TEST_CASE("VsMenu, VsRule cursor persistence, and NORMAL / SPEED / GUN / SURVIVAL / PANIC mechanics") {
     smashset::Engine eng;
@@ -284,7 +459,7 @@ TEST_CASE("VsMenu, VsRule cursor persistence, and NORMAL / SPEED / GUN / SURVIVA
     tap(eng, smashset::dik::kDown);
     tap(eng, smashset::dik::kDown);
     tap(eng, smashset::dik::kReturn);
-    CHECK(eng.current_scene() == smashset::SceneId::VsMenu);
+    CHECK(eng.current_scene() == smashset::SceneId::VsSetup);
 
     // SPEED rule: base_speed 2.2, smash_max 8.0, speed 2.0, segments 8.
     enter_vs_game_with_rule(eng, smashset::VsRule::Speed);
@@ -403,6 +578,10 @@ TEST_CASE("Integration check resolves all 7 P2 BMPs and renders KeyConf and VS s
     tap(eng, smashset::dik::kDown);
     tap(eng, smashset::dik::kReturn);
     CHECK(eng.current_scene() == smashset::SceneId::VsMenu);
+    advance(eng, idle, 10);
+    tap(eng, smashset::dik::kDown);  // VS 2P
+    tap(eng, smashset::dik::kReturn);
+    REQUIRE(eng.current_scene() == smashset::SceneId::VsSetup);
     eng.render();
     advance(eng, idle, 10);
     tap(eng, smashset::dik::kReturn);
