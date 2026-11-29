@@ -66,7 +66,7 @@ gh secret set SMASHSET_ANDROID_KEY_PASSWORD --repo VFansss/smashset-forever     
 
 The APK (`smashset-forever-X.Y.Z-android-universal-release.apk`) is a **required** release asset, like the
 Windows zip: without the secrets the Android job fails and nothing is published. Local signed builds use the
-same names as environment variables; see [`android/README.md`](android/README.md#release-signing).
+same names as environment variables; see [`BUILDING.md`](BUILDING.md#android-release-signing).
 
 ## Version label shown in the game
 

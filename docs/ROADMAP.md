@@ -84,11 +84,12 @@
   linked statically, 16 KB page aligned), version and links from `config/project_info.json`.
 - [x] First-run `.zip` import through the system file picker (no storage permission), with the download links
   and a "Change game files" launcher shortcut.
-- [x] Touch controls in the 16:9 side bands (hold-and-drag Key Item chords), controllers with the same layout as
-  the web/desktop versions, hidden VS, KEY CONF and Full Screen, saves flushed when the app goes to the background.
-- [x] `build.py -t android`, CI job (debug APK artifact + lint), signed release APK attached to tagged releases.
+- [x] Touch controls in the 16:9 side bands (hold-and-drag Key Item chords with equipped item icons, hold-to-back),
+  controllers with the same layout as the web/desktop versions, saves flushed when the app goes to the background.
+- [x] Web-styled app menu (steps, PLAY, links, About), in-game EXIT back to it, English/Italian/Japanese.
+- [x] `build.py -t android` (arm64 / x86_64 / universal profiles), required CI job (debug APK artifact + lint) and a
+  required signed universal APK (`android-universal-release`) in every tagged release, with Gradle/ccache caches.
 - [x] Verified on a real device (Retroid Pocket 6, touch and built-in controls); the CI Android job is required.
-- [ ] Two-player VS on Android; shoulder buttons / triggers; adaptive launcher icon.
 
 ## Phase B — CI/CD, Web Hosting & Releases
 

@@ -71,12 +71,58 @@ py build.py build --profile dev-android-x86_64   # -> build\android-debug\SmashS
 py build.py build -t android -c release --test   # -> build\android-release\SmashSetForever-universal.apk + lint
 ```
 
-Debug APKs need no setup. A **signed release** APK needs the release keystore on the building machine,
-passed through four `SMASHSET_ANDROID_*` environment variables or the matching `smashset.android.*` properties in
-your per-user `~/.gradle/gradle.properties` (never in the repository); without them the release APK is unsigned.
-Details, and how to set up another machine: [`android/README.md`](android/README.md#release-signing).
-
+Debug APKs need no setup; signed release APKs are covered in [Android release signing](#android-release-signing).
 Toolchain setup, the emulator and installing on a device: [`android/README.md`](android/README.md).
+
+### Android release signing
+
+Release APKs must always be signed with the same key, or installed copies can no longer be updated. Debug
+APKs are signed automatically with the Android debug key and need nothing.
+
+**Where the key lives.** Never in Git and never in a path the build assumes. Each machine that builds signed
+releases needs its own copy of the keystore file (`.jks`) plus its passwords, kept safe by the owner (the
+original is in a private folder on the owner's main PC, with a README). CI gets them from repository secrets.
+
+**How the build finds it.** `android/app/build.gradle.kts` reads four values, each from a Gradle property
+first and otherwise from the environment variable of the same name:
+
+| Environment variable | Gradle property | Value |
+| :--- | :--- | :--- |
+| `SMASHSET_ANDROID_KEYSTORE_PATH` | `smashset.android.keystore.path` | Absolute path to the `.jks` file on this machine |
+| `SMASHSET_ANDROID_KEYSTORE_PASSWORD` | `smashset.android.keystore.password` | Keystore password |
+| `SMASHSET_ANDROID_KEY_ALIAS` | `smashset.android.key.alias` | Key alias |
+| `SMASHSET_ANDROID_KEY_PASSWORD` | `smashset.android.key.password` | Key password |
+
+Without them, release builds are unsigned and `py build.py ... --package` refuses them.
+
+**Setting up another machine** (pick one):
+
+1. *Per user, persistent*: copy the `.jks` somewhere private and add the four properties to the per-user Gradle
+   file `~/.gradle/gradle.properties` (`%USERPROFILE%\.gradle\gradle.properties` on Windows). It lives outside
+   the repository, so it is never committed:
+   ```properties
+   smashset.android.keystore.path=C:/Users/me/.smashset-forever-signing/smashset-forever-release.jks
+   smashset.android.keystore.password=...
+   smashset.android.key.alias=smashset-forever
+   smashset.android.key.password=...
+   ```
+2. *Per shell session*: set the environment variables before building:
+   ```powershell
+   $env:SMASHSET_ANDROID_KEYSTORE_PATH = "C:\path\to\smashset-forever-release.jks"
+   $env:SMASHSET_ANDROID_KEYSTORE_PASSWORD = "..."
+   $env:SMASHSET_ANDROID_KEY_ALIAS = "smashset-forever"
+   $env:SMASHSET_ANDROID_KEY_PASSWORD = "..."
+   py build.py build --profile release-android
+   ```
+
+Check the result with `apksigner verify --print-certs build\android-release\SmashSetForever-universal.apk`: the
+certificate SHA-256 must be the same for every release.
+
+**CI.** The tag-driven release workflow uses the repository secrets `SMASHSET_ANDROID_KEYSTORE_BASE64` (the
+keystore file, base64-encoded), `SMASHSET_ANDROID_KEYSTORE_PASSWORD`, `SMASHSET_ANDROID_KEY_ALIAS` and
+`SMASHSET_ANDROID_KEY_PASSWORD` (see [`RELEASING.md`](RELEASING.md#android-signing-secrets)). It decodes the
+keystore into a temporary file for the build and deletes it afterwards. The universal APK is a required release
+asset (`smashset-forever-X.Y.Z-android-universal-release.apk`): without the secrets no release is published.
 
 ### Packaging & private builds
 
