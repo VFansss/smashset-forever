@@ -19,10 +19,11 @@
 </p>
 
 <p align="center">
-  <a href="media/screenshots/screenshot-1.png"><img src="media/screenshots/screenshot-1.png" width="24%" alt="Title menu" /></a>
-  <a href="media/screenshots/screenshot-2.png"><img src="media/screenshots/screenshot-2.png" width="24%" alt="Stage 4: a bomb chain breaking coloured blocks" /></a>
-  <a href="media/screenshots/screenshot-3.png"><img src="media/screenshots/screenshot-3.png" width="24%" alt="Stage 17: the office stage with photocopiers and salarymen" /></a>
-  <a href="media/screenshots/screenshot-4.png"><img src="media/screenshots/screenshot-4.png" width="24%" alt="Stage 20: boss stage" /></a>
+  <a href="media/screenshots/screenshot-1.png"><img src="media/screenshots/screenshot-1.png" width="40%" alt="Title menu" /></a>
+  <a href="media/screenshots/screenshot-2.png"><img src="media/screenshots/screenshot-2.png" width="40%" alt="Stage 4: a bomb chain breaking coloured blocks" /></a>
+  <br />
+  <a href="media/screenshots/screenshot-3.png"><img src="media/screenshots/screenshot-3.png" width="40%" alt="Stage 17: the office stage with photocopiers and salarymen" /></a>
+  <a href="media/screenshots/screenshot-4.png"><img src="media/screenshots/screenshot-4.png" width="40%" alt="Stage 20: boss stage" /></a>
   <br />
   <sub>Screenshots of SmashSet Forever running with the original <i>SmashSet</i> v2.3 game data supplied by the player. Click to enlarge.</sub>
 </p>
