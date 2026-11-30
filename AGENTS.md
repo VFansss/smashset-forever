@@ -16,6 +16,7 @@ This document defines mandatory rules, architecture boundaries, legal and reimpl
 1. **No Original Assets or Binaries in Git**:
    - NEVER stage, commit, copy, or embed any file from `_original_gamefiles/`, `Data/`, `Save/`, `SmashSet.exe`, `D3D9.dll`, `dgVoodoo.conf`, `.sav`, `.mid`, or `.sf2` files.
    - `_original_gamefiles/` is for local reverse engineering and developer testing only and must remain ignored by `.gitignore`.
+   - Exception: in-game screenshots of the engine running (README/docs gallery) are allowed under `media/screenshots/`. Keep them few, at native 640×480 resolution, and never commit extracted sprites, textures, or other raw asset files.
 2. **Independent Engine Reimplementation (Not a Formal Clean-Room, Not a 1:1 Translation)**:
    - This project does **not** claim formal two-team "clean-room" isolation. Instead, it follows the standard open-source engine reimplementation model (comparable to OpenMW, OpenRCT2, OpenXCOM, and ScummVM).
    - Use reverse engineering (`Ghidra` / `REA`) to document verified behavioral specifications—virtual addresses (`0x004xxxxx`), data formats, state transitions, formulas, and invariants—under `docs/re/`.
