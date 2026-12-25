@@ -14,7 +14,7 @@
 namespace {
 
 using namespace smashset;
-const std::filesystem::path kSaveRoot = "/storage/smashset-forever/SmashSetForever";
+const std::filesystem::path kSaveRoot = "/smashset-forever/saves";
 std::optional<SaveModemReceiver> receiver;
 std::optional<SaveTransferManager::Payload> received;
 std::vector<float> outgoing;
@@ -22,8 +22,8 @@ std::array<float, 16384> microphone{};
 std::string description;
 
 EM_JS(void, mount_save_volume, (), {
-    FS.mkdirTree("/storage");
-    FS.mount(IDBFS, {autoPersist: true}, "/storage");
+    FS.mkdirTree("/smashset-forever/saves");
+    FS.mount(IDBFS, {autoPersist: true}, "/smashset-forever/saves");
 });
 
 }  // namespace

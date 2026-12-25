@@ -61,8 +61,8 @@ py build.py serve -c release --port 8080
 
 Once open in your browser:
 1. Drag and drop your own legal `SmashSet.zip` archive onto the onboarding panel (or click to browse, or use one of the synchronized historical archive links).
-2. Optionally keep **Remember `SmashSet.zip` in browser (IndexedDB)** checked so you do not have to re-select it on future visits.
-3. Click **Start Game** (also unlocks browser WebAudio for all 51 WAV SFX).
+2. Optionally check **Remember it in this browser for next time** (off by default) so you do not have to re-select it on future visits.
+3. Click **Play** (also unlocks browser WebAudio for all 51 WAV SFX and asks the browser for persistent storage).
 
 ### Offline Single-File HTML Build (`--single-file`, no webserver)
 
@@ -98,7 +98,8 @@ Private bundles stay strictly inside gitignored `build/private/`, carry the `PRI
 - **Unicode / Japanese / Italian Rendering**:
   - `SoftwareTextRenderer` (`src/core/software_text_renderer.cpp`) renders outlined (`RGB(50,50,50)`) English, Italian, Japanese (249/249 original strings via portable CP932 decoder), and external `Lang/` UI text via compressed GNU Unifont JP `16.0.04`.
 - **Persistent Saves (`IDBFS`)**:
-  - The portal mounts the existing `/storage` IndexedDB volume before Play. The browser and the game use the same save directory.
+  - The portal mounts the project-namespaced `/smashset-forever/saves` IndexedDB volume before Play (isolated from other sites hosted on the same GitHub Pages origin). The browser and the game use the same save directory (`/smashset-forever/saves/Save`).
+  - On Play, after a ZIP import, and after receiving an audio save, the page asks the browser for persistent storage (`navigator.storage.persist()`) and shows the protection status in **Memory Card**.
   - The **Memory Card** panel works without game assets. Use **Send audio** or **Receive audio**, or open **File** to export a ZIP backup or import a ZIP or individual save files. File backup includes saved controls and Forever settings when present.
   - Use **Close game** beside **Full screen** to finish the session and return to the portal controls. While the game is running, sound transfer is available from **SAVEDATA** on the title screen.
   - The hosted app can cache its files for offline use after the initial online visit. Export a ZIP backup to retain progress outside browser storage before clearing the site's data.
