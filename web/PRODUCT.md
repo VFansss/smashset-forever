@@ -29,7 +29,7 @@ The game runs fully in the browser on the visitor's own copy of the original fre
   - **Game already loaded (archive cached):** the preparatory/onboarding content steps back. **Play** is the primary element. Archive management is reduced to a single "remove game from memory" action.
 - Under the Play button: a **"Start in full screen"** checkbox whose state is remembered in `localStorage`.
 - An icon/indicator states the input model: **play with keyboard or gamepad, no mouse needed** (gamepads via the SDL3 Gamepad API, up to two players; the mouse is never used in-game).
-- Saves persist in browser IndexedDB (`/storage` via IDBFS); Export/Import of `.sav`/`Forever.dat` files already exists.
+- Saves persist in browser IndexedDB (`/smashset-forever/saves` via IDBFS); Export/Import of `.sav`/`Forever.dat` files already exists.
 - The canvas is 640×480 (original resolution); the WASM runtime exposes `window.SmashSetWeb` for telemetry and save flushing.
 
 ## Capabilities and Constraints

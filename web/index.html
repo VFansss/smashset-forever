@@ -155,8 +155,8 @@
                     <span id="zip-status" class="dropzone-sub" role="status" aria-live="polite">Nothing selected yet.</span>
                   </div>
                   <label class="check">
-                    <input id="remember-zip" type="checkbox" checked />
-                    <span>Remember it in this browser, so next time you just press Play</span>
+                    <input id="remember-zip" type="checkbox" />
+                    <span>Remember it in this browser for next time (uses <span id="zip-size">about 8 MB</span>)</span>
                   </label>
                 </div>
               </li>
@@ -334,6 +334,7 @@
           </div>
         </div>
         <p id="saves-hint" class="saves-hint" hidden>Use SAVEDATA from the game title menu, or close the game to manage saves here.</p>
+        <p id="storage-status" class="storage-status" aria-live="polite"></p>
         <div id="save-notice" class="notice hidden" role="status" aria-live="polite"></div>
         <dialog id="save-confirm" class="save-confirm" aria-labelledby="save-confirm-title">
           <form method="dialog">

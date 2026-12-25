@@ -1016,7 +1016,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
         discover_asset_config(opts, env_dir, std::filesystem::current_path(), exe_dir);
 #ifdef __EMSCRIPTEN__
     if (discovered.source != nullptr && !opts.smoke_frames.has_value()) {
-        discovered.writable_save_root = "/storage/smashset-forever/SmashSetForever";
+        discovered.writable_save_root = "/smashset-forever/saves";
     }
 #endif
     if (!discovered.writable_save_root.has_value() && discovered.source != nullptr &&

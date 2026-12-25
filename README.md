@@ -76,7 +76,7 @@ can move them freely between the desktop and web versions. Nothing is ever writt
 | **macOS** (game from a `.zip`) | `~/Library/Application Support/smashset-forever/SmashSetForever/Save/` |
 | **Desktop** (extracted game folder) | The `Save/` folder inside the game folder, exactly like the original game, so existing *SmashSet* progress carries over |
 | **Android** | App storage (`files/Save/`), included in Android backup. Removed if you uninstall the app or clear its data |
-| **Web** | Your browser's storage for the site (IndexedDB). It survives closing the page, but only in that browser on that device, and clearing the site's data erases it |
+| **Web** | Browser storage (IndexedDB). The page asks the browser to protect it, but clearing the site's data deletes it: export a ZIP backup |
 
 - **Move saves by sound**. Open **SAVEDATA** on the game's title screen or **Memory Card** on the web page before Play.
   Choose **Receive audio** on one device and **Send audio** on the other. Review the changes before overwriting your save.

@@ -1178,6 +1178,16 @@ kbd {
   font-size: 0.9rem;
 }
 
+.storage-status {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.storage-status:empty {
+  display: none;
+}
+
 .notice {
   margin-top: 14px;
   padding: 10px 14px;

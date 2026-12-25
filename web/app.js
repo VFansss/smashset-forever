@@ -9,8 +9,14 @@
     "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2";
   const DEFAULT_SOUNDFONT_BYTES = 32319396;
   const SOUNDFONT_TMP_PATH = "/tmp/generaluser_gs.sf2";
-  const SAVE_DIR = "/storage/smashset-forever/SmashSetForever/Save";
+  const SAVE_MOUNT = "/smashset-forever/saves";
+  const SAVE_DIR = "/smashset-forever/saves/Save";
   const MODEM_SAMPLE_RATE = 48000;
+  const STORAGE_TEXT = Object.freeze({
+    protected: "Storage: protected from automatic cleanup. Clearing this site's data still deletes your saves.",
+    "not protected": "Storage: not protected. The browser may delete your saves when space runs low, so export a ZIP backup.",
+    unsupported: "Storage: this browser cannot protect it. Export a ZIP backup of your saves.",
+  });
 
   const KNOWN_SAVE_FILES = Object.freeze({
     "gamedata.sav": { canonical: "GameData.sav", exactBytes: 13 },
@@ -59,6 +65,7 @@
     dropzone: document.getElementById("dropzone"),
     zipInput: document.getElementById("zip-file-input"),
     zipStatus: document.getElementById("zip-status"),
+    zipSize: document.getElementById("zip-size"),
     rememberZip: document.getElementById("remember-zip"),
     btnClearZip: document.getElementById("btn-clear-zip"),
     btnStart: document.getElementById("btn-start"),
@@ -75,6 +82,7 @@
     btnStartLabel: document.getElementById("btn-start-label"),
     playReason: document.getElementById("play-reason"),
     savesHint: document.getElementById("saves-hint"),
+    storageStatus: document.getElementById("storage-status"),
     tabs: Array.from(document.querySelectorAll('.tabs [role="tab"]')),
     startFullscreen: document.getElementById("start-fullscreen"),
     repoLink: document.getElementById("repo-link"),
@@ -99,6 +107,46 @@
   let soundfontPreparation = null;
   let soundfontState = "fallback";
   let telemetryTimer = null;
+  let storageState = "unknown";
+  let storageAsked = false;
+
+  function setStorageState(next) {
+    storageState = next;
+    if (dom.storageStatus) {
+      dom.storageStatus.textContent = STORAGE_TEXT[next] || "";
+    }
+  }
+
+  async function refreshStorageStatus() {
+    const manager = navigator.storage;
+    if (!manager || typeof manager.persisted !== "function" || typeof manager.persist !== "function") {
+      setStorageState("unsupported");
+      return false;
+    }
+    try {
+      const kept = await manager.persisted();
+      setStorageState(kept ? "protected" : "not protected");
+      return kept;
+    } catch {
+      setStorageState("unsupported");
+      return false;
+    }
+  }
+
+  // Call from a click: Firefox may show a permission prompt. Never throws, and asks at most once per visit.
+  async function protectStorage() {
+    if (await refreshStorageStatus() || storageState === "unsupported" || storageAsked) {
+      return storageState === "protected";
+    }
+    storageAsked = true;
+    try {
+      const kept = await navigator.storage.persist();
+      setStorageState(kept ? "protected" : "not protected");
+    } catch (err) {
+      appendLog(`[web] Could not ask for persistent storage: ${err}`);
+    }
+    return storageState === "protected";
+  }
 
   // Engine status is shown only while loading or when something is wrong; "ready" stays quiet.
   function setStatus(text, tone = "neutral") {
@@ -112,17 +160,17 @@
     dom.midiPill.textContent = text;
   }
 
-  function readPref(key) {
+  function readFullscreenPref() {
     try {
-      return window.localStorage.getItem(key);
+      return window.localStorage.getItem(PREF_FULLSCREEN) === "1";
     } catch {
-      return null;
+      return false;
     }
   }
 
-  function writePref(key, value) {
+  function writeFullscreenPref(enabled) {
     try {
-      window.localStorage.setItem(key, value);
+      window.localStorage.setItem(PREF_FULLSCREEN, enabled ? "1" : "0");
     } catch {
       // Storage can be blocked (private mode); the checkbox still works for this visit.
     }
@@ -612,7 +660,9 @@
     selectedZipName = file.name;
     selectedZipBytes = bytes;
     zipFromCache = false;
-    dom.zipStatus.textContent = `${file.name} · ${formatSize(bytes.byteLength)} · ready`;
+    const sizeText = formatSize(bytes.byteLength);
+    dom.zipStatus.textContent = `${file.name} · ${sizeText} · ready`;
+    if (dom.zipSize) dom.zipSize.textContent = sizeText;
     if (dom.rememberZip.checked) {
       await saveCachedZip(file.name, bytes);
     }
@@ -749,7 +799,7 @@
     try {
       await syncSaves(true, module);
     } catch (error) {
-      module.FS.unmount("/storage");
+      module.FS.unmount(SAVE_MOUNT);
       module.saveVolatile = true;
       showSaveNotice("Browser storage is unavailable. Export a ZIP to keep your save after closing this page.", true);
       appendLog("[web] Could not read IndexedDB: " + error);
@@ -955,7 +1005,7 @@
       const error = wasmModule.ccall("smashset_web_apply_memory_card", "string", [], []);
       if (error) throw new Error(error);
       await syncSaves(false);
-      void navigator.storage?.persist?.().catch(() => {});
+      void protectStorage();
       refreshSaveSummary();
       showSaveNotice(wasmModule.saveVolatile ? "Memory Card loaded for this visit. Export a ZIP to keep it." :
         "Memory Card saved.");
@@ -1150,6 +1200,15 @@
       if (file) acceptZipFile(file);
     });
 
+    dom.rememberZip.addEventListener("change", () => {
+      if (!selectedZipBytes || zipFromCache) return;
+      if (dom.rememberZip.checked) {
+        void saveCachedZip(selectedZipName, selectedZipBytes);
+      } else {
+        void clearCachedZip();
+      }
+    });
+
     dom.btnClearZip.addEventListener("click", async () => {
       await clearCachedZip();
       selectedZipName = "";
@@ -1161,12 +1220,14 @@
       dom.dropzone.focus();
     });
 
-    dom.startFullscreen.checked = readPref(PREF_FULLSCREEN) === "1";
+    dom.startFullscreen.checked = readFullscreenPref();
     dom.startFullscreen.addEventListener("change", () => {
-      writePref(PREF_FULLSCREEN, dom.startFullscreen.checked ? "1" : "0");
+      writeFullscreenPref(dom.startFullscreen.checked);
     });
 
     dom.btnStart.addEventListener("click", () => {
+      // Not awaited: the game starts whatever the browser answers.
+      void protectStorage();
       // Must run inside the click: browsers only grant full screen during a user gesture.
       if (dom.startFullscreen.checked && dom.stage.requestFullscreen) {
         dom.stage.requestFullscreen().catch(() => {});
@@ -1329,7 +1390,7 @@
         const importedNames = files.map((item) => item.canonical).join(", ");
         const skipNote = rejected.length > 0 ? ` Skipped: ${rejected.join("; ")}.` : "";
         await syncSaves(false);
-        void navigator.storage?.persist?.().catch(() => {});
+        void protectStorage();
         refreshSaveSummary();
         showSaveNotice(`Imported ${importedNames}. Ready to play.${skipNote}`, rejected.length > 0);
       } catch (err) {
@@ -1388,6 +1449,7 @@
 
   async function init() {
     bindUiEvents();
+    void refreshStorageStatus();
     document.getElementById("audio-probe-link").hidden = Boolean(window.SMASHSET_PROJECT_INFO);
     const mobile = window.matchMedia("(max-width: 640px)");
     const stageArea = dom.stage.closest("section");
@@ -1453,6 +1515,7 @@
       zipName: selectedZipName,
       soundfontLoaded: wasmModule ? wasmModule._smashset_web_has_soundfont() === 1 : false,
       soundfontState,
+      storageState,
       tickCount: wasmModule ? wasmModule._smashset_web_get_tick_count() : 0,
       frameHashHex: wasmModule
         ? "0x" +
